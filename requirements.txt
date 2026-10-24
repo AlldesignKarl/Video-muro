@@ -1,0 +1,6 @@
+pycairo
+uharfbuzz
+numpy
+scipy
+soundfile
+kokoro-onnx
