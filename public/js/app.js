@@ -659,6 +659,22 @@ function enter(data) {
   route();
 }
 
+/* Sin clic derecho ni atajos de «Inspeccionar» en la tablet (en los campos de texto sí, para pegar).
+   Es solo un freno: las zonas las protege el servidor, que comprueba el puesto en cada petición. */
+const typing = (el) => el instanceof Element && !!el.closest('input, textarea, select, [contenteditable="true"]');
+document.addEventListener('contextmenu', (e) => { if (!typing(e.target)) e.preventDefault(); });
+document.addEventListener('keydown', (e) => {
+  const k = e.key.toLowerCase();
+  const mod = e.ctrlKey || e.metaKey;
+  if (e.key === 'F12'
+    || (mod && e.shiftKey && ['i', 'j', 'c', 'k'].includes(k))
+    || (e.metaKey && e.altKey && ['i', 'j', 'c', 'u'].includes(k))
+    || (mod && !e.shiftKey && !e.altKey && k === 'u')) {
+    e.preventDefault(); e.stopPropagation();
+  }
+}, true);
+document.addEventListener('dragstart', (e) => { if (e.target instanceof HTMLImageElement) e.preventDefault(); });
+
 async function boot() {
   try {
     const data = await api('/me');
