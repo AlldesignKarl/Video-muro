@@ -2,6 +2,21 @@
 // sacados de Wikimedia Commons, o de la imagen principal del artículo de Wikipedia si no se encuentra el archivo.
 // Se piden una vez y la caché de Vercel los guarda; si Wikimedia no responde se sirve un emblema de reserva.
 // Wikimedia solo sirve miniaturas en tamaños estándar (120, 250, 330, 500...).
+// Copias de los logos oficiales guardadas en public/img/logos: se sirven primero, sin depender de Wikimedia.
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const BUNDLED_DIR = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'public', 'img', 'logos');
+const BUNDLED_TYPES = { png: 'image/png', svg: 'image/svg+xml', webp: 'image/webp', jpg: 'image/jpeg' };
+function bundled(name) {
+  for (const [ext, type] of Object.entries(BUNDLED_TYPES)) {
+    const file = path.join(BUNDLED_DIR, `${name}.${ext}`);
+    try { return { type, bytes: fs.readFileSync(file), source: `bundled:${name}.${ext}` }; } catch { /* no está */ }
+  }
+  return null;
+}
+
 const UA = 'RPTablet/1.0 (roleplay tablet; logo cache)';
 const SIZE = 330;
 const TIMEOUT = 7000;
@@ -65,6 +80,8 @@ const lastTry = new Map(); // name -> { at, attempts } (para no insistir si fall
 
 async function load(name) {
   if (cache.has(name)) return cache.get(name);
+  const local = bundled(name);
+  if (local) { cache.set(name, local); return local; }
   const prev = lastTry.get(name);
   if (prev && Date.now() - prev.at < 60e3) return { attempts: prev.attempts };
   const attempts = [];
@@ -93,6 +110,11 @@ async function load(name) {
 /** GET /img/logo/:name -> imagen del logo (PNG). Con ?info=1 dice de dónde sale. */
 export async function logo(req, res) {
   const name = String(req.params.name || '').replace(/\.(png|svg)$/, '');
+  if (name === '_all' && req.query.b64) {
+    const all = {};
+    for (const k of Object.keys(SOURCES)) { const f = await load(k); all[k] = f?.bytes ? { type: f.type, source: f.source, b64: f.bytes.toString('base64') } : null; }
+    return res.set('Cache-Control', 'no-store').json(all);
+  }
   if (!SOURCES[name]) return res.status(404).end();
   const found = await load(name);
   if (req.query.info) return res.set('Cache-Control', 'no-store').json({ name, source: found?.source || null, attempts: found?.attempts });
