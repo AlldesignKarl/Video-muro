@@ -81,10 +81,38 @@ export async function loadUser(req, res, next) {
 
 export const requireAuth = (req, res, next) => (req.user ? next() : res.status(401).json({ error: 'Sesión caducada. Vuelve a iniciar sesión.' }));
 export const requireRegistered = (req, res, next) => (req.user?.registered ? next() : res.status(403).json({ error: 'Primero tienes que sacarte el DNI.' }));
-export const requirePolice = (req, res, next) => (req.perms?.police ? next() : res.status(403).json({ error: 'Acceso restringido a la Policía.' }));
-export const requireEmergency = (req, res, next) => (req.perms?.emergency || req.perms?.police ? next() : res.status(403).json({ error: 'Acceso restringido a los servicios de emergencia.' }));
-export const requireAdmin = (req, res, next) => (req.perms?.admin ? next() : res.status(403).json({ error: 'Solo administración.' }));
-export const requireOwner = (req, res, next) => (req.perms?.owner ? next() : res.status(403).json({ error: 'Solo el propietario del servidor.' }));
+/**
+ * Comprueba un permiso. En Vercel hay varias copias del servidor y cada una refresca los datos
+ * cada pocos minutos: si a alguien le acaban de dar el puesto en otra copia, antes de negarle
+ * el acceso se recargan los datos y se vuelve a comprobar.
+ */
+export function needPerm(test, message) {
+  return async (req, res, next) => {
+    if (!req.user) return res.status(401).json({ error: 'Sesión caducada. Vuelve a iniciar sesión.' });
+    if (test(req.perms, req)) return next();
+    if (res.locals.recheck) {
+      try {
+        if (await res.locals.recheck()) {
+          const user = q.user(req.user.id);
+          if (!user || user.banned) return res.status(401).json({ error: 'Sesión caducada. Vuelve a iniciar sesión.' });
+          req.user = user;
+          req.perms = permsOf(user);
+          if (test(req.perms, req)) return next();
+        }
+      } catch (err) {
+        console.error('No se pudo recargar la base de datos:', err.message);
+      }
+    }
+    return res.status(403).json({ error: message });
+  };
+}
+
+export const requirePolice = needPerm((p) => p.police, 'Acceso restringido a la Policía.');
+export const requireEmergency = needPerm((p) => p.emergency, 'Acceso restringido a los servicios de emergencia.');
+export const requireAdmin = needPerm((p) => p.admin, 'Solo administración.');
+export const requireOwner = needPerm((p) => p.owner, 'Solo el propietario del servidor.');
+export const requireJoint = needPerm((p) => p.joint, 'La radio conjunta es solo para los servicios (policía, bomberos, sanitarios y grúa).');
+export const requireService = needPerm((p) => p.services.length > 0, 'Acceso restringido a los servicios.');
 
 export const authRouter = express.Router();
 

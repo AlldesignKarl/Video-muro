@@ -524,7 +524,8 @@ async function route() {
     await r.view(el, params, ctx);
   } catch (err) {
     console.error(err);
-    el.innerHTML = emptyState('alert', 'No se ha podido cargar', esc(err.message));
+    el.innerHTML = html`${emptyState('alert', 'No se ha podido cargar', esc(err.message))}<div style="text-align:center"><button class="btn btn-primary" id="retry-view">${icon('refresh')} Reintentar</button></div>`;
+    el.querySelector('#retry-view').onclick = () => route();
   }
 }
 

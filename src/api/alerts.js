@@ -1,7 +1,7 @@
 import express from 'express';
 import { SERVICES } from '../config.js';
 import { db, q, log, rpName } from '../db.js';
-import { requireAuth } from '../auth.js';
+import { requireAuth, requireService } from '../auth.js';
 import { toService, sendTo } from '../events.js';
 import { bad, HttpError, avatarUrl } from '../util.js';
 import { officerLabel } from './common.js';
@@ -23,7 +23,7 @@ export function serializeAlert(a) {
 }
 
 export const alerts = express.Router();
-alerts.use(requireAuth, (req, res, next) => (req.perms?.services?.length ? next() : res.status(403).json({ error: 'Acceso restringido a los servicios.' })));
+alerts.use(requireAuth, requireService);
 
 alerts.get('/', (req, res) => {
   let services = req.perms.services;

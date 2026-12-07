@@ -3,7 +3,7 @@
 import express from 'express';
 import { FACTIONS } from '../config.js';
 import { db, q, rpName } from '../db.js';
-import { requireAuth, requireRegistered } from '../auth.js';
+import { requireAuth, requireRegistered, needPerm, requireJoint } from '../auth.js';
 import { toZone, onlineIds } from '../events.js';
 import { bad, HttpError, avatarUrl } from '../util.js';
 import { jobOf } from './common.js';
@@ -38,7 +38,7 @@ function unitOf(u, online) {
 export const units = express.Router();
 
 /** GET /units?zone=police -> todo el personal de esa zona con su estado. */
-units.get('/units', requireAuth, (req, res) => {
+units.get('/units', requireAuth, needPerm((p, req) => !!p[String(req.query.zone)], 'No tienes acceso a esta zona.'), (req, res) => {
   const zone = String(req.query.zone || '');
   if (!ZONES.includes(zone)) throw bad('Zona no válida.');
   if (!req.perms[zone]) throw new HttpError(403, 'No tienes acceso a esta zona.');
@@ -54,7 +54,7 @@ units.get('/units', requireAuth, (req, res) => {
 });
 
 /** POST /my/duty {status} -> cada uno solo puede cambiar su propio estado. */
-units.post('/my/duty', requireAuth, requireRegistered, (req, res) => {
+units.post('/my/duty', requireAuth, requireRegistered, requireJoint, (req, res) => {
   const status = String(req.body?.status || '');
   if (!DUTY[status]) throw bad('Estado no válido.');
   const job = jobOf(req.user);

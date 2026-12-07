@@ -265,6 +265,8 @@ function scheduleFlush() {
 
 let lastResync = 0;
 
+let lastRecheck = 0;
+
 const BUSY = 'El servidor estaba ocupado guardando otro cambio. Inténtalo otra vez.';
 const DOWN = 'No se puede conectar con la base de datos. Inténtalo en unos segundos.';
 const LIMIT = 'La tablet ha llegado al límite gratuito de guardado de este mes. Mientras tanto solo se puede consultar. El propietario puede conectar una base de datos gratuita en Vercel para quitar el límite.';
@@ -303,6 +305,27 @@ export async function persistence(req, res, next) {
   }
 
   let before = totalChanges();
+  // Para needPerm: antes de negar un acceso, se recargan los datos por si a esa persona le acaban
+  // de dar el puesto (o el permiso) en otra instancia. Como mucho una vez cada 10 s por instancia.
+  res.locals.recheck = async () => {
+    if (Date.now() - lastRecheck < 10000) return false;
+    lastRecheck = Date.now();
+    if (pending) {
+      // Hay cambios propios sin subir: se suben ya. Si otra instancia guardó antes, se cargan sus
+      // datos (lo mismo que pasaría al subirlos unos segundos después).
+      try {
+        await save();
+      } catch (err) {
+        if (!(err instanceof Conflict)) throw err;
+        console.error('Otra instancia guardó antes: se cargan sus datos.');
+        pending = false;
+        version = DIRTY;
+      }
+    }
+    await pull(true);
+    before = totalChanges();
+    return true;
+  };
   if (settings.frugal) {
     // Para loadUser: si no encuentra la sesión, puede que la haya creado otra instancia hace poco.
     res.locals.resync = async () => {
@@ -321,7 +344,7 @@ export async function persistence(req, res, next) {
     }
     // Modo ahorro: se responde ya y el cambio se sube junto con los siguientes. Los inicios de
     // sesión se guardan al momento para que la sesión valga aunque la atienda otra instancia.
-    if (settings.frugal && !isAuth) {
+    if (settings.frugal && !isAuth && !res.locals.saveNow) {
       pending = true;
       scheduleFlush();
       done();

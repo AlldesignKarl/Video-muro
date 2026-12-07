@@ -9,7 +9,12 @@ import { permsOf } from '../perms.js';
 import { storeUsage } from '../store.js';
 
 export const admin = express.Router();
-admin.use(requireAuth, requireAdmin);
+admin.use(requireAuth, requireAdmin, (req, res, next) => {
+  // Los cambios del panel (puestos, cargos, permisos...) se guardan al momento para que
+  // las demás copias del servidor los vean enseguida.
+  if (req.method !== 'GET') res.locals.saveNow = true;
+  next();
+});
 
 const fmt = (n) => new Intl.NumberFormat('es-ES').format(n) + ' €';
 

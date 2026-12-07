@@ -3,7 +3,7 @@
 import express from 'express';
 import { FACTIONS, SERVICES, JOINT_HELP } from '../config.js';
 import { db, q, rpName } from '../db.js';
-import { requireAuth, requireRegistered } from '../auth.js';
+import { requireAuth, requireRegistered, requireJoint } from '../auth.js';
 import { toJoint } from '../events.js';
 import { bad, HttpError, avatarUrl, str, text } from '../util.js';
 import { jobOf } from './common.js';
@@ -40,7 +40,7 @@ export function serializeJoint(r) {
 }
 
 export const joint = express.Router();
-joint.use(requireAuth, requireRegistered, (req, res, next) => (req.perms?.joint ? next() : res.status(403).json({ error: 'La radio conjunta es solo para los servicios.' })));
+joint.use(requireAuth, requireRegistered, requireJoint);
 
 const get = (id) => {
   const r = db.prepare('SELECT * FROM joint_requests WHERE id = ?').get(Number(id));
