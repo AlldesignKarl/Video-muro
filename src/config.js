@@ -9,22 +9,29 @@ const env = process.env;
 //  - 'blob':     Vercel Blob (BLOB_READ_WRITE_TOKEN). Funciona en Vercel sin configurar nada más.
 //  - 'dir':      carpeta local compartida (SNAPSHOT_DIR), solo para pruebas.
 //  - 'file':     archivo SQLite local (DATABASE_FILE). Para un servidor propio, Docker, Railway...
+//  - 'redis':    Upstash Redis por REST (KV_REST_API_URL + KV_REST_API_TOKEN, o UPSTASH_REDIS_REST_*).
 const postgresUrl = env.POSTGRES_URL || env.DATABASE_URL || '';
+const redisUrl = env.KV_REST_API_URL || env.UPSTASH_REDIS_REST_URL || '';
+const redisToken = env.KV_REST_API_TOKEN || env.UPSTASH_REDIS_REST_TOKEN || '';
 const storage = postgresUrl ? 'postgres'
-  : (env.BLOB_READ_WRITE_TOKEN || env.BLOB_STORE_ID) ? 'blob'
-    : env.SNAPSHOT_DIR ? 'dir' : 'file';
+  : (redisUrl && redisToken) ? 'redis'
+    : (env.BLOB_READ_WRITE_TOKEN || env.BLOB_STORE_ID) ? 'blob'
+      : env.SNAPSHOT_DIR ? 'dir' : 'file';
 const vercelUrl = env.VERCEL_PROJECT_PRODUCTION_URL || env.VERCEL_URL;
 
 export const SERVER_NAME = 'Castelldefels RP';
 
 export const settings = {
   port: Number(env.PORT) || 3000,
-  baseUrl: (env.BASE_URL || (vercelUrl ? `https://${vercelUrl}` : `http://localhost:${Number(env.PORT) || 3000}`)).replace(/\/+$/, ''),
+  baseUrl: (env.CRP_BASE_URL || env.BASE_URL || (vercelUrl ? `https://${vercelUrl}` : `http://localhost:${Number(env.PORT) || 3000}`)).replace(/\/+$/, ''),
   discordClientId: env.DISCORD_CLIENT_ID || '',
   discordClientSecret: env.DISCORD_CLIENT_SECRET || '',
   ownerIds: (env.OWNER_DISCORD_IDS || '').split(',').map((s) => s.trim()).filter(Boolean),
   storage,
   postgresUrl,
+  redisUrl,
+  redisToken,
+  redisPrefix: env.CRP_REDIS_PREFIX || 'castelldefels-rp',
   snapshotDir: env.SNAPSHOT_DIR || '',
   databaseFile: storage === 'file' ? (env.DATABASE_FILE || './data/tablet.db') : `${env.TMPDIR || '/tmp'}/crp-tablet-${process.pid}.db`,
   // Cada cuánto (ms) se comprueba si otra instancia ha guardado cambios al leer datos.

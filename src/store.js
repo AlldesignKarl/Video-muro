@@ -80,6 +80,45 @@ async function postgresAdapter() {
   return adapter;
 }
 
+// Upstash Redis por su API REST. La versión y los datos se guardan juntos con un script atómico.
+function redisAdapter() {
+  const k = (name) => `${settings.redisPrefix}:${name}`;
+  const keys = [k('version'), k('db'), k('counter')];
+  async function command(args) {
+    const res = await fetch(settings.redisUrl, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${settings.redisToken}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify(args),
+    });
+    const out = await res.json().catch(() => ({}));
+    if (!res.ok || out.error) throw new Error(`Redis: ${out.error || res.status}`);
+    return out.result;
+  }
+  const FETCH = `local v = redis.call('GET', KEYS[1])
+if not v then return {'', ''} end
+if v == ARGV[1] then return {v, ''} end
+return {v, redis.call('GET', KEYS[2]) or ''}`;
+  const SAVE = `local v = redis.call('GET', KEYS[1]) or ''
+if v ~= ARGV[1] then return '' end
+local n = tostring(redis.call('INCR', KEYS[3]))
+redis.call('SET', KEYS[2], ARGV[2])
+redis.call('SET', KEYS[1], n)
+return n`;
+  return {
+    async fetch(version) {
+      const [v, data] = await command(['EVAL', FETCH, '3', ...keys, version ?? '']);
+      if (!v) return { changed: version !== null, version: null, bytes: null };
+      if (v === version) return { changed: false };
+      return { changed: true, version: v, bytes: data ? Buffer.from(data, 'base64') : null };
+    },
+    async save(bytes, version) {
+      const n = await command(['EVAL', SAVE, '3', ...keys, version ?? '', bytes.toString('base64')]);
+      if (!n) throw new Conflict();
+      return String(n);
+    },
+  };
+}
+
 // Carpeta compartida entre procesos (solo para probar varias instancias en local).
 function dirAdapter() {
   const dir = path.resolve(settings.snapshotDir);
@@ -108,7 +147,8 @@ let adapterPromise = null;
 function adapter() {
   if (!adapterPromise) {
     adapterPromise = (settings.storage === 'postgres' ? postgresAdapter()
-      : settings.storage === 'blob' ? blobAdapter() : Promise.resolve(dirAdapter()));
+      : settings.storage === 'redis' ? Promise.resolve(redisAdapter())
+        : settings.storage === 'blob' ? blobAdapter() : Promise.resolve(dirAdapter()));
     adapterPromise.catch(() => { adapterPromise = null; });
   }
   return adapterPromise;

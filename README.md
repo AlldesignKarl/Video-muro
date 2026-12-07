@@ -67,7 +67,8 @@ El botón crea el proyecto y un almacén Vercel Blob privado para los datos. Al 
 Vercel no tiene disco persistente, así que la tablet guarda una copia comprimida de la base de datos fuera:
 
 - **Postgres** (recomendado): en el proyecto de Vercel, *Storage → Create Database → Neon (gratis) → Connect*. Crea `POSTGRES_URL`/`DATABASE_URL` y la tablet la usa sola (si antes usabas Blob, copia los datos automáticamente).
-- **Vercel Blob**: si no hay Postgres pero sí `BLOB_READ_WRITE_TOKEN`, se usa Blob. Funciona sin configurar nada más, pero el plan gratuito tiene un límite mensual de operaciones.
+- **Upstash Redis**: si hay `KV_REST_API_URL` y `KV_REST_API_TOKEN` (o `UPSTASH_REDIS_REST_*`), guarda los datos bajo las claves `castelldefels-rp:*`.
+- **Vercel Blob**: si no hay Postgres ni Redis pero sí `BLOB_READ_WRITE_TOKEN`, se usa Blob. Funciona sin configurar nada más, pero el plan gratuito tiene un límite mensual de operaciones.
 
 Variables en *Settings → Environment Variables*: `DISCORD_CLIENT_ID`, `DISCORD_CLIENT_SECRET`, `OWNER_DISCORD_IDS` y, si quieres, `OWNER_KEY` y `BASE_URL` (si no, se usa el dominio de producción de Vercel). La redirección de Discord es `https://TU-PROYECTO.vercel.app/auth/discord/callback`.
 
@@ -95,7 +96,7 @@ src/config.js        Facciones, sueldos, reglas y código penal
 src/db.js            Base de datos SQLite
 src/auth.js          Login con Discord y sesiones
 src/events.js        Notificaciones (la tablet consulta cada 3 s)
-src/store.js         Guardado en Postgres o Vercel Blob (para Vercel)
+src/store.js         Guardado en Postgres, Upstash Redis o Vercel Blob (para Vercel)
 src/api/             Rutas: ciudadano, avisos 112, policía y administración
 public/              La tablet (HTML, CSS y JS sin compilar)
 ```
