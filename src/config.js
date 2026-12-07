@@ -4,16 +4,36 @@ try { process.loadEnvFile(); } catch { /* sin .env: se usan las variables del si
 
 const env = process.env;
 
+// Dónde se guardan los datos:
+//  - 'postgres': base de datos Postgres (Neon, Supabase...) con POSTGRES_URL o DATABASE_URL. La mejor opción en Vercel.
+//  - 'blob':     Vercel Blob (BLOB_READ_WRITE_TOKEN). Funciona en Vercel sin configurar nada más.
+//  - 'dir':      carpeta local compartida (SNAPSHOT_DIR), solo para pruebas.
+//  - 'file':     archivo SQLite local (DATABASE_FILE). Para un servidor propio, Docker, Railway...
+const postgresUrl = env.POSTGRES_URL || env.DATABASE_URL || '';
+const storage = postgresUrl ? 'postgres'
+  : (env.BLOB_READ_WRITE_TOKEN || env.BLOB_STORE_ID) ? 'blob'
+    : env.SNAPSHOT_DIR ? 'dir' : 'file';
+const vercelUrl = env.VERCEL_PROJECT_PRODUCTION_URL || env.VERCEL_URL;
+
 export const SERVER_NAME = 'Castelldefels RP';
 
 export const settings = {
   port: Number(env.PORT) || 3000,
-  baseUrl: (env.BASE_URL || `http://localhost:${Number(env.PORT) || 3000}`).replace(/\/+$/, ''),
+  baseUrl: (env.BASE_URL || (vercelUrl ? `https://${vercelUrl}` : `http://localhost:${Number(env.PORT) || 3000}`)).replace(/\/+$/, ''),
   discordClientId: env.DISCORD_CLIENT_ID || '',
   discordClientSecret: env.DISCORD_CLIENT_SECRET || '',
   ownerIds: (env.OWNER_DISCORD_IDS || '').split(',').map((s) => s.trim()).filter(Boolean),
-  databaseFile: env.DATABASE_FILE || './data/tablet.db',
-  devLogin: env.DEV_LOGIN === 'true' && env.NODE_ENV !== 'production',
+  storage,
+  postgresUrl,
+  snapshotDir: env.SNAPSHOT_DIR || '',
+  databaseFile: storage === 'file' ? (env.DATABASE_FILE || './data/tablet.db') : `${env.TMPDIR || '/tmp'}/crp-tablet-${process.pid}.db`,
+  // Cada cuánto (ms) se comprueba si otra instancia ha guardado cambios al leer datos.
+  syncMs: Number(env.SYNC_MS) || (storage === 'blob' ? 10000 : 1500),
+  // Clave secreta para convertirse en propietario desde /auth/owner?key=...
+  ownerKey: env.OWNER_KEY || '',
+  // Acceso provisional sin Discord (solo con un nombre). Por defecto, solo mientras Discord no esté configurado.
+  guestLogin: env.GUEST_LOGIN ? env.GUEST_LOGIN === 'true' : !(env.DISCORD_CLIENT_ID && env.DISCORD_CLIENT_SECRET),
+  devLogin: env.DEV_LOGIN === 'true' && env.NODE_ENV !== 'production' && !env.VERCEL,
 };
 
 // Reglas de juego

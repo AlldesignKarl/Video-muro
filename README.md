@@ -32,7 +32,7 @@ Las notificaciones llegan al momento, con sonido, y también al navegador si la 
 
 ## Puesta en marcha
 
-Necesitas **Node.js 22.13 o superior** (o Docker) y un servidor encendido 24/7 con HTTPS.
+Necesitas **Node.js 22** (o Docker) y un servidor encendido 24/7 con HTTPS, o una cuenta de **Vercel** (ver más abajo).
 
 1. **Crea la aplicación de Discord** en <https://discord.com/developers/applications> → *New Application*.
    En **OAuth2** copia el *Client ID* y el *Client Secret*, y en *Redirects* añade:
@@ -58,6 +58,20 @@ Necesitas **Node.js 22.13 o superior** (o Docker) y un servidor encendido 24/7 c
 
 La base de datos es un archivo SQLite (`data/tablet.db`). Si lo alojas en Railway, Render o similar, monta un **volumen persistente** en `data/` para no perder los datos al reiniciar.
 
+### En Vercel
+
+Vercel no tiene disco persistente, así que la tablet guarda una copia comprimida de la base de datos fuera:
+
+- **Postgres** (recomendado): en el proyecto de Vercel, *Storage → Create Database → Neon (gratis) → Connect*. Crea `POSTGRES_URL`/`DATABASE_URL` y la tablet la usa sola (si antes usabas Blob, copia los datos automáticamente).
+- **Vercel Blob**: si no hay Postgres pero sí `BLOB_READ_WRITE_TOKEN`, se usa Blob. Funciona sin configurar nada más, pero el plan gratuito tiene un límite mensual de operaciones.
+
+Variables en *Settings → Environment Variables*: `DISCORD_CLIENT_ID`, `DISCORD_CLIENT_SECRET`, `OWNER_DISCORD_IDS` y, si quieres, `OWNER_KEY` y `BASE_URL` (si no, se usa el dominio de producción de Vercel). La redirección de Discord es `https://TU-PROYECTO.vercel.app/auth/discord/callback`.
+
+### Acceso provisional y propietario
+
+- Mientras Discord no esté configurado, la pantalla de inicio deja entrar **solo con un nombre** (cada acceso es una cuenta nueva). Se desactiva sola al poner las claves de Discord (o con `GUEST_LOGIN=false`).
+- Con `OWNER_KEY`, el enlace `/auth/owner?key=TU_CLAVE` convierte en propietario la cuenta con la que hayas entrado. Guárdalo en privado.
+
 ### Probar en local sin Discord
 
 Pon `DEV_LOGIN=true` en `.env` y aparecerá un acceso de pruebas en la pantalla de inicio. **No lo actives nunca en el servidor real.**
@@ -76,7 +90,8 @@ server.js            Servidor Express
 src/config.js        Facciones, sueldos, reglas y código penal
 src/db.js            Base de datos SQLite
 src/auth.js          Login con Discord y sesiones
-src/events.js        Notificaciones en tiempo real
+src/events.js        Notificaciones (la tablet consulta cada 3 s)
+src/store.js         Guardado en Postgres o Vercel Blob (para Vercel)
 src/api/             Rutas: ciudadano, avisos 112, policía y administración
 public/              La tablet (HTML, CSS y JS sin compilar)
 ```

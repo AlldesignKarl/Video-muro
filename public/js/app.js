@@ -9,7 +9,11 @@ import * as E from './views/emergency.js';
 import * as A from './views/admin.js';
 
 const root = document.getElementById('root');
-let events = null;
+// Avisos en tiempo real: la tablet pregunta al servidor cada pocos segundos.
+const poller = { gen: 0, timer: null, last: null, tick: null };
+const events = {
+  close() { poller.gen++; poller.tick = null; clearTimeout(poller.timer); },
+};
 let current = { ctx: null };
 
 /* =========================================================
@@ -142,14 +146,32 @@ function toggleNotifPanel() {
    Tiempo real
    ========================================================= */
 function connectEvents() {
-  events?.close();
-  events = new EventSource('/api/events');
-  const on = (type, fn) => events.addEventListener(type, (e) => {
-    let d = {};
-    try { d = JSON.parse(e.data); } catch { /* vacío */ }
-    fn?.(d);
+  events.close();
+  const gen = poller.gen;
+  poller.last = null;
+  const handlers = {};
+  const on = (type, fn) => { handlers[type] = fn || null; };
+  const dispatch = (type, d) => {
+    if (!(type in handlers)) return;
+    handlers[type]?.(d);
     try { current.ctx?.onEvent?.(type, d); } catch (err) { console.error(err); }
-  });
+  };
+  let busy = false;
+  const tick = async () => {
+    if (gen !== poller.gen || busy) return;
+    busy = true;
+    clearTimeout(poller.timer);
+    try {
+      const data = await api(`/events${poller.last === null ? '' : `?after=${poller.last}`}`);
+      if (gen !== poller.gen) return;
+      poller.last = data.last;
+      for (const e of data.events) dispatch(e.type, e.data || {});
+    } catch { /* sin conexión: se reintenta */ } finally {
+      busy = false;
+    }
+    if (gen === poller.gen) poller.timer = setTimeout(tick, document.hidden ? 15000 : 3000);
+  };
+  poller.tick = tick;
   on('alert:new', (a) => {
     const s = state.config.services[a.service] || {};
     notify({
@@ -175,7 +197,12 @@ function connectEvents() {
     await refreshMe(!!d.refresh);
   });
   on('kicked', () => kicked());
+  tick();
 }
+
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden) poller.tick?.();
+});
 
 async function refreshMe(full = false) {
   try {
@@ -217,11 +244,17 @@ const LOGIN_ERRORS = {
   state: 'La solicitud ha caducado. Vuelve a intentarlo.',
   discord: 'Discord no ha respondido. Vuelve a intentarlo.',
   banned: 'La administración ha bloqueado tu acceso a la tablet.',
+  busy: 'El servidor estaba ocupado. Vuelve a intentarlo.',
+  owner: 'El enlace de propietario no es válido.',
+};
+const LOGIN_INFO = {
+  owner_login: 'Enlace de propietario aceptado: inicia sesión y tu cuenta tendrá el Panel de Administración.',
 };
 
 function renderLogin() {
   const params = new URLSearchParams(location.search);
   const error = LOGIN_ERRORS[params.get('error')];
+  const info = LOGIN_INFO[params.get('error')];
   if (params.has('error')) history.replaceState(null, '', '/');
   const { auth, config } = state;
   root.innerHTML = html`
@@ -235,8 +268,16 @@ function renderLogin() {
         <h1>Bienvenido/a</h1>
         <p>Inicia sesión con tu cuenta de Discord para acceder a la tablet: tu DNI, el banco, tu empleo y los servicios de la ciudad.</p>
         ${error ? html`<div class="form-error mb">${error}</div>` : ''}
-        ${!auth.discordConfigured ? html`<div class="form-error mb">Falta configurar DISCORD_CLIENT_ID y DISCORD_CLIENT_SECRET en el servidor.</div>` : ''}
-        <a class="btn-discord" href="/auth/discord">${icon('discord')} Iniciar sesión con Discord</a>
+        ${info ? html`<div class="form-info mb">${info}</div>` : ''}
+        ${!auth.discordConfigured && !auth.guestLogin ? html`<div class="form-error mb">Falta configurar DISCORD_CLIENT_ID y DISCORD_CLIENT_SECRET en el servidor.</div>` : ''}
+        <a class="btn-discord${auth.discordConfigured ? '' : ' is-off'}" href="/auth/discord">${icon('discord')} ${auth.discordConfigured ? 'Iniciar sesión con Discord' : 'Discord · muy pronto'}</a>
+        ${auth.guestLogin ? html`
+          <form class="login-guest" id="guest-form">
+            <div class="login-sep"><span>${auth.discordConfigured ? 'o entra sin Discord' : 'Mientras tanto, entra con tu nombre'}</span></div>
+            <div class="flex"><input class="input" name="name" placeholder="Tu nombre o usuario de Roblox" required minlength="2" maxlength="24" autocomplete="nickname"><button class="btn btn-primary">Entrar</button></div>
+            <small>Acceso provisional: se guarda en este dispositivo. ${auth.discordConfigured ? '' : 'Cuando se active Discord, entra con Discord y tendrás tu foto de perfil en el DNI.'}</small>
+            <div class="form-error mt" hidden></div>
+          </form>` : ''}
         <div class="login-feats">
           <div>${icon('id')} DNI con tu foto</div>
           <div>${icon('bank')} Banco y nóminas</div>
@@ -251,6 +292,29 @@ function renderLogin() {
       </div>
     </div>`;
   tickClock();
+  const gf = document.getElementById('guest-form');
+  if (gf) {
+    gf.onsubmit = async (e) => {
+      e.preventDefault();
+      const btn = gf.querySelector('button');
+      const err = gf.querySelector('.form-error');
+      btn.disabled = true;
+      err.hidden = true;
+      try {
+        const res = await fetch('/auth/guest', {
+          method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ name: gf.elements.name.value }),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.error || 'No se ha podido entrar. Inténtalo otra vez.');
+        location.replace('/');
+      } catch (ex) {
+        err.textContent = ex.message;
+        err.hidden = false;
+        btn.disabled = false;
+      }
+    };
+  }
 }
 
 /* =========================================================

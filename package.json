@@ -10,9 +10,14 @@
     "dev": "node --disable-warning=ExperimentalWarning --watch server.js"
   },
   "engines": {
-    "node": ">=22.13"
+    "node": "22.x"
   },
   "dependencies": {
-    "express": "^4.21.2"
+    "@vercel/blob": "^2.9.0",
+    "express": "^4.21.2",
+    "pg": "^8.23.1"
+  },
+  "overrides": {
+    "zod": "^4.6.6"
   }
 }

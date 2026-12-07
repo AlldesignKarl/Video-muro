@@ -174,6 +174,14 @@ svg { flex-shrink: 0; }
 .login-feats .i { width: 16px; height: 16px; color: var(--brand-2); }
 .login-dev { margin-top: 22px; padding-top: 18px; border-top: 1px dashed var(--line-2); }
 .login-dev small { display: block; color: var(--warn); margin-bottom: 8px; font-size: 12px; }
+.btn-discord.is-off { opacity: .55; pointer-events: none; filter: grayscale(.3); }
+.login-guest { margin-top: 20px; }
+.login-sep { display: flex; align-items: center; gap: 10px; color: var(--dim); font-size: 12.5px; margin-bottom: 12px; }
+.login-sep::before, .login-sep::after { content: ""; flex: 1; height: 1px; background: var(--line-2); }
+.login-guest .flex { gap: 8px; }
+.login-guest .input { flex: 1; }
+.login-guest small { display: block; color: var(--dim); font-size: 12px; margin-top: 8px; line-height: 1.45; }
+.form-info { color: #bfdbfe; font-size: 13.5px; background: rgba(59, 130, 246, .12); border: 1px solid rgba(59, 130, 246, .35); padding: 10px 12px; border-radius: 10px; }
 @media (max-width: 900px) { .lock { grid-template-columns: 1fr; gap: 24px; padding: 30px 20px 50px; } .lock-brand { margin-top: 20px; } }
 
 /* ---------- Estructura de la app ---------- */

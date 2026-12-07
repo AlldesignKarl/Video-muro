@@ -3,12 +3,56 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { settings, rules } from './config.js';
 
-fs.mkdirSync(path.dirname(path.resolve(settings.databaseFile)), { recursive: true });
+const file = path.resolve(settings.databaseFile);
+const snapshot = settings.storage !== 'file';
+fs.mkdirSync(path.dirname(file), { recursive: true });
 
-export const db = new DatabaseSync(settings.databaseFile);
-db.exec('PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 3000;');
+// La conexión real puede cambiar (al cargar los datos guardados por otra instancia),
+// así que el resto del código usa `db`, que siempre apunta a la conexión actual.
+let conn = null;
+export const db = new Proxy({}, {
+  get(_t, prop) {
+    const v = conn[prop];
+    return typeof v === 'function' ? v.bind(conn) : v;
+  },
+});
 
-db.exec(`
+function removeFiles() {
+  for (const f of [file, `${file}-journal`, `${file}-wal`, `${file}-shm`]) fs.rmSync(f, { force: true });
+}
+
+function open() {
+  conn = new DatabaseSync(file);
+  conn.exec(`PRAGMA auto_vacuum = FULL; PRAGMA journal_mode = ${snapshot ? 'DELETE' : 'WAL'}; PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 3000;`);
+  conn.exec(SCHEMA);
+  migrate();
+}
+
+/** Sustituye la base de datos local por una copia (bytes de un archivo SQLite) o por una vacía (null). */
+export function replaceDatabase(bytes) {
+  conn?.close();
+  removeFiles();
+  if (bytes) fs.writeFileSync(file, bytes);
+  open();
+}
+
+/** Bytes del archivo SQLite actual (para guardarlo fuera). */
+export function databaseBytes() {
+  return fs.readFileSync(file);
+}
+
+/** Número de cambios hechos desde que se abrió la conexión. */
+export function totalChanges() {
+  return conn.prepare('SELECT total_changes() AS n').get().n;
+}
+
+function migrate() {
+  const cols = new Set(conn.prepare('PRAGMA table_info(users)').all().map((c) => c.name));
+  if (!cols.has('is_owner')) conn.exec('ALTER TABLE users ADD COLUMN is_owner INTEGER NOT NULL DEFAULT 0');
+  if (!cols.has('guest')) conn.exec('ALTER TABLE users ADD COLUMN guest INTEGER NOT NULL DEFAULT 0');
+}
+
+const SCHEMA = `
 CREATE TABLE IF NOT EXISTS users (
   id TEXT PRIMARY KEY,
   username TEXT NOT NULL,
@@ -115,8 +159,19 @@ CREATE INDEX IF NOT EXISTS idx_fines_user ON fines(user_id, status);
 CREATE INDEX IF NOT EXISTS idx_arrests_user ON arrests(user_id);
 CREATE INDEX IF NOT EXISTS idx_seizures_user ON seizures(user_id);
 CREATE INDEX IF NOT EXISTS idx_tx_user ON transactions(user_id, created_at);
+CREATE TABLE IF NOT EXISTS events (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  type TEXT NOT NULL,
+  audience TEXT NOT NULL,
+  data TEXT,
+  created_at INTEGER NOT NULL
+);
+
 CREATE INDEX IF NOT EXISTS idx_alerts_status ON alerts(status, service);
-`);
+`;
+
+if (snapshot) removeFiles();
+open();
 
 /** Ejecuta fn dentro de una transacción. */
 export function tx(fn) {
@@ -158,6 +213,7 @@ export function addTransaction(userId, amount, type, description) {
 export function log(actor, action, target, details) {
   db.prepare('INSERT INTO logs (actor_id, actor_label, action, target_id, target_label, details, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)')
     .run(actor?.id || null, actor ? labelOf(actor) : 'Sistema', action, target?.id || null, target ? labelOf(target) : null, details || null, Date.now());
+  db.prepare('DELETE FROM logs WHERE id <= (SELECT MAX(id) FROM logs) - 3000').run();
 }
 
 export function rpName(u) {

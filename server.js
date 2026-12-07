@@ -3,6 +3,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { settings, SERVER_NAME } from './src/config.js';
 import './src/db.js';
+import { persistence } from './src/store.js';
 import { authRouter, loadUser } from './src/auth.js';
 import { api } from './src/api/index.js';
 
@@ -42,15 +43,21 @@ app.use((req, res, next) => {
 });
 
 app.use(express.json({ limit: '32kb' }));
-app.use(loadUser);
+app.use(['/api', '/auth'], persistence, loadUser);
 app.use(authRouter);
 app.use('/api', api);
+// En Vercel la carpeta public/ la sirve directamente su CDN.
 app.use(express.static(path.join(root, 'public'), { index: 'index.html' }));
 app.get('*', (_req, res) => res.sendFile(path.join(root, 'public', 'index.html')));
 
-app.listen(settings.port, () => {
-  console.log(`📱 Tablet de ${SERVER_NAME} en ${settings.baseUrl} (puerto ${settings.port})`);
-  if (!settings.discordClientId) console.warn('⚠️  Falta DISCORD_CLIENT_ID / DISCORD_CLIENT_SECRET en .env: el login con Discord no funcionará.');
-  if (!settings.ownerIds.length) console.warn('⚠️  Falta OWNER_DISCORD_IDS en .env: nadie verá el Panel de Administración.');
-  if (settings.devLogin) console.warn('🧪 DEV_LOGIN activado: se puede entrar sin Discord. Desactívalo en el servidor real.');
-});
+export default app;
+
+if (!process.env.VERCEL) {
+  app.listen(settings.port, () => {
+    console.log(`📱 Tablet de ${SERVER_NAME} en ${settings.baseUrl} (puerto ${settings.port}, datos: ${settings.storage})`);
+    if (!settings.discordClientId) console.warn('⚠️  Falta DISCORD_CLIENT_ID / DISCORD_CLIENT_SECRET: el login con Discord no funcionará.');
+    if (!settings.ownerIds.length && !settings.ownerKey) console.warn('⚠️  Falta OWNER_DISCORD_IDS u OWNER_KEY: nadie verá el Panel de Administración.');
+    if (settings.guestLogin) console.warn('👤 Acceso provisional sin Discord activado.');
+    if (settings.devLogin) console.warn('🧪 DEV_LOGIN activado: se puede entrar sin Discord. Desactívalo en el servidor real.');
+  });
+}

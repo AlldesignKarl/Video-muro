@@ -1,7 +1,7 @@
 import express from 'express';
 import { settings } from './config.js';
 import { db, q, log } from './db.js';
-import { randomHex, sha256, asyncRoute } from './util.js';
+import { randomHex, sha256, asyncRoute, safeEqual } from './util.js';
 import { permsOf } from './perms.js';
 
 const SESSION_DAYS = 30;
@@ -25,6 +25,7 @@ const cookieOpts = (maxAgeMs) => ({ httpOnly: true, sameSite: 'lax', secure, pat
 function createSession(res, userId) {
   const token = randomHex(32);
   const now = Date.now();
+  db.prepare('DELETE FROM sessions WHERE expires_at < ?').run(now);
   db.prepare('INSERT INTO sessions (token_hash, user_id, created_at, expires_at) VALUES (?, ?, ?, ?)')
     .run(sha256(token), userId, now, now + SESSION_DAYS * 864e5);
   res.cookie('sid', token, cookieOpts(SESSION_DAYS * 864e5));
@@ -122,6 +123,7 @@ authRouter.get('/auth/discord/callback', asyncRoute(async (req, res) => {
   });
   if (user.banned) return res.redirect('/?error=banned');
   createSession(res, user.id);
+  claimPendingOwner(req, res, user);
   log(user, 'login', null, 'Inicio de sesión con Discord');
   res.redirect('/');
 }));
@@ -132,6 +134,45 @@ authRouter.post('/auth/logout', (req, res) => {
   res.clearCookie('sid', { path: '/' });
   res.json({ ok: true });
 });
+
+// Acceso provisional sin Discord: solo con un nombre. Cada acceso crea una cuenta nueva
+// (no se puede entrar en la cuenta de otro). Se desactiva solo al configurar Discord.
+authRouter.post('/auth/guest', (req, res) => {
+  if (!settings.guestLogin) return res.status(404).json({ error: 'No disponible' });
+  const name = String(req.body?.name || '').trim().replace(/[^\p{L}\p{N}_ .-]/gu, '').slice(0, 24);
+  if (name.length < 2) return res.status(400).json({ error: 'Escribe un nombre de al menos 2 letras.' });
+  const id = `g_${randomHex(8)}`;
+  const now = Date.now();
+  db.prepare('INSERT INTO users (id, username, display_name, avatar, created_at, last_login, guest) VALUES (?, ?, ?, NULL, ?, ?, 1)')
+    .run(id, name.toLowerCase().replace(/\s+/g, '_'), name, now, now);
+  const user = q.user(id);
+  createSession(res, id);
+  claimPendingOwner(req, res, user);
+  log(user, 'login', null, 'Acceso provisional sin Discord');
+  res.json({ ok: true });
+});
+
+// Convertirse en propietario con la clave secreta (OWNER_KEY): /auth/owner?key=...
+authRouter.get('/auth/owner', (req, res) => {
+  if (!settings.ownerKey || !safeEqual(String(req.query.key || ''), settings.ownerKey)) return res.redirect('/?error=owner');
+  if (!req.user) {
+    res.cookie('owner_key', String(req.query.key), cookieOpts(30 * 60 * 1000));
+    return res.redirect('/?error=owner_login');
+  }
+  db.prepare('UPDATE users SET is_owner = 1, is_admin = 1 WHERE id = ?').run(req.user.id);
+  log(req.user, 'propietario', req.user, 'Acceso de propietario con la clave secreta');
+  res.clearCookie('owner_key', { path: '/' });
+  res.redirect('/#/admin');
+});
+
+/** Si entró con el enlace de propietario antes de iniciar sesión, se aplica ahora. */
+export function claimPendingOwner(req, res, user) {
+  const key = parseCookies(req).owner_key;
+  if (!key || !settings.ownerKey || !safeEqual(key, settings.ownerKey)) return;
+  db.prepare('UPDATE users SET is_owner = 1, is_admin = 1 WHERE id = ?').run(user.id);
+  log(user, 'propietario', user, 'Acceso de propietario con la clave secreta');
+  res.clearCookie('owner_key', { path: '/' });
+}
 
 // Login de pruebas sin Discord (solo si DEV_LOGIN=true y no es producción).
 authRouter.get('/auth/dev', (req, res) => {
@@ -146,4 +187,5 @@ authRouter.get('/auth/dev', (req, res) => {
 export const authInfo = () => ({
   discordConfigured: !!(settings.discordClientId && settings.discordClientSecret),
   devLogin: settings.devLogin,
+  guestLogin: settings.guestLogin,
 });
