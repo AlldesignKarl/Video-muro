@@ -57,7 +57,7 @@ export async function usersView(el, _p, ctx) {
         <div class="card stat" style="--c:#ef4444"><div class="stat-ico">${icon('logo:bombers')}</div><div class="stat-val">${count((u) => u.job.zone === 'emergency')}</div><div class="stat-lbl">Bomberos y sanitarios</div></div>
       </div>
       ${storage?.mode === 'turso' && state.perms.owner ? html`<div class="form-info form-ok mb">${icon('check')} Guardado en Turso: cada cambio se guarda al momento y sin límite de guardados.</div>` : ''}
-      ${storage?.usage && state.perms.owner ? html`<div class="form-info mb">${icon('info')} Guardado en modo ahorro: ${storage.usage.writes} de ${storage.usage.maxWrites} guardados gratuitos este mes${storage.usage.writes >= storage.usage.maxWrites * 0.8 ? ' · casi en el límite: conecta Turso (gratis) para quitarlo' : ''}.</div>` : ''}
+      ${storage?.usage && state.perms.owner && storage.usage.writes >= storage.usage.maxWrites * 0.8 ? html`<div class="form-info mb">${icon('info')} Guardado en modo ahorro: ${storage.usage.writes} de ${storage.usage.maxWrites} guardados gratuitos este mes · casi en el límite: conecta Turso (gratis) para quitarlo.</div>` : ''}
       <div class="flex wrap mb">
         <div class="input-icon grow" style="min-width:240px">${icon('search')}<input class="input" id="uq" placeholder="Buscar jugador por nombre, Discord, DNI, Roblox o ID..." value="${q}"></div>
         <select class="input" id="uf" style="width:auto">${Object.entries(FILTERS).map(([k, [label]]) => html`<option value="${k}" ${k === filter ? 'selected' : ''}>${label}</option>`)}</select>

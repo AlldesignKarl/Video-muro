@@ -72,7 +72,9 @@ admin.post('/users/:id/job', (req, res) => {
 
 admin.post('/users/:id/money', (req, res) => {
   const u = target(req);
-  const amount = int(req.body?.amount, { min: -10_000_000, max: 10_000_000, field: 'Importe' });
+  // Los moderadores ingresan o quitan hasta 10 millones de una vez; el dueño, hasta 1.000 millones.
+  const cap = req.perms.owner ? 1_000_000_000 : 10_000_000;
+  const amount = int(req.body?.amount, { min: -cap, max: cap, field: 'Importe' });
   if (amount === 0) throw bad('El importe no puede ser 0.');
   const reason = str(req.body?.reason || 'Ajuste de administración', { max: 80, field: 'Motivo' });
   db.prepare('UPDATE users SET money = money + ? WHERE id = ?').run(amount, u.id);
