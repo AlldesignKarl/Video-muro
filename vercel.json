@@ -1,5 +1,9 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": "express",
+  "installCommand": "npm install",
+  "buildCommand": null,
+  "outputDirectory": null,
   "headers": [
     {
       "source": "/(.*)",
