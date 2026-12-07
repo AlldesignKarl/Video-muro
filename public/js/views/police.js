@@ -2,7 +2,8 @@
 import { state, api, post, del } from '../api.js';
 import { html, raw, icon, money, num, timeAgo, toast, emptyState, loading, modal, confirmDialog, debounce, plate, colorSwatch, age } from '../ui.js';
 import { dniCard, bindDniFlip } from '../dni.js';
-import { policeBanner, policeTabs, alertCard, personCard, recordsTable, tabs } from './common.js';
+import { policeBanner, policeTabs, alertCard, personCard, recordsTable, tabs, dutyPill } from './common.js';
+import { unitsBoard } from './units.js';
 
 const head = (active) => html`${policeBanner()}${policeTabs(active)}`;
 
@@ -11,7 +12,8 @@ const head = (active) => html`${policeBanner()}${policeTabs(active)}`;
    ========================================================= */
 export async function dashboardView(el, _p, ctx) {
   const load = async () => {
-    const [s, alerts] = await Promise.all([api('/police/stats'), api('/alerts?service=policia')]);
+    const [s, alerts, team] = await Promise.all([api('/police/stats'), api('/alerts?service=policia'), api('/units?zone=police')]);
+    const onDuty = team.units.filter((u) => u.duty !== 'fuera');
     const KIND = { multa: ['receipt', '#f59e0b', 'Multa'], arresto: ['gavel', '#ef4444', 'Arresto'], incautacion: ['package', '#a855f7', 'Incautación'] };
     el.innerHTML = html`
       ${head('policia')}
@@ -19,7 +21,12 @@ export async function dashboardView(el, _p, ctx) {
         <div class="card stat clickable" style="--c:#ef4444" data-go="policia/avisos"><div class="stat-ico">${icon('siren')}</div><div class="stat-val">${s.activeAlerts}</div><div class="stat-lbl">Avisos 112 activos</div></div>
         <div class="card stat clickable" style="--c:#f43f5e" data-go="policia/busca-captura"><div class="stat-ico">${icon('target')}</div><div class="stat-val">${s.wanted}</div><div class="stat-lbl">En busca y captura</div></div>
         <div class="card stat clickable" style="--c:#2f6bff" data-go="policia/vehiculos"><div class="stat-ico">${icon('car')}</div><div class="stat-val">${s.vehicles}</div><div class="stat-lbl">Vehículos buscados</div></div>
-        <div class="card stat clickable" style="--c:#22c55e" data-go="policia/buscar"><div class="stat-ico">${icon('users')}</div><div class="stat-val">${s.citizens}</div><div class="stat-lbl">Ciudadanos registrados</div></div>
+        <div class="card stat clickable" style="--c:#22c55e" data-go="policia/agentes"><div class="stat-ico">${icon('users')}</div><div class="stat-val">${team.units.filter((u) => u.duty === 'disponible').length}<span class="dim" style="font-size:16px"> / ${team.units.length}</span></div><div class="stat-lbl">Agentes disponibles · ${team.units.filter((u) => u.online).length} en línea</div></div>
+      </div>
+      <div class="card mt">
+        <div class="card-head"><h2>${icon('users')} Agentes en servicio</h2><button class="btn btn-sm btn-ghost" data-go="policia/agentes">Ver todos los agentes ${icon('chevron', 'i-sm')}</button></div>
+        ${onDuty.length ? html`<div class="units-strip">${onDuty.map((u) => html`<div class="unit-chip" style="--f:${u.job.color}"><img src="${u.avatar}" alt="" referrerpolicy="no-referrer"><div><b>${u.name}</b><span>${u.job.rankName} · ${u.job.short}</span></div>${dutyPill(u.duty)}</div>`)}</div>`
+          : html`<p class="muted" style="margin:0">Ningún agente se ha puesto disponible u ocupado. Cada agente elige su estado arriba a la derecha.</p>`}
       </div>
       <div class="grid grid-2 mt">
         <div class="card">
@@ -40,12 +47,51 @@ export async function dashboardView(el, _p, ctx) {
       </div>
       <div class="btn-row mt">
         <button class="btn btn-primary" data-go="policia/buscar">${icon('search')} Buscar persona</button>
+        <button class="btn" id="plate-check">${icon('card')} Consultar matrícula</button>
         <button class="btn" id="new-vehicle">${icon('car')} Nuevo vehículo buscado</button>
       </div>`;
     el.querySelector('#new-vehicle').onclick = () => vehicleForm(load);
+    el.querySelector('#plate-check').onclick = () => plateLookup(ctx);
   };
   await load();
-  ctx.onEvent = (type) => { if (/^(alert|vehicle|wanted|record)/.test(type)) load(); };
+  ctx.onEvent = (type) => { if (/^(alert|vehicle|wanted|record|duty)/.test(type)) load(); };
+}
+
+/** Consulta de matrícula en la DGT: vehículo y titular. */
+function plateLookup(ctx) {
+  modal({
+    title: 'Consultar matrícula · DGT', iconName: 'card', color: '#2f6bff', submitText: 'Consultar', cancelText: 'Cerrar',
+    body: html`<div class="form">
+      <div class="field"><span>Matrícula</span><input class="input mono" name="plate" maxlength="12" required placeholder="1234 BCD" style="text-transform:uppercase;font-size:18px"></div>
+      <div id="plate-res"></div>
+    </div>`,
+    onSubmit: async (b, form) => {
+      const box = form.querySelector('#plate-res');
+      try {
+        const v = await api(`/police/plate/${encodeURIComponent(b.plate.trim())}`);
+        box.innerHTML = html`<div class="row-item clickable" data-person="${v.owner?.id || ''}" style="margin-top:6px">
+          ${plate(v.plate)}
+          <div class="row-main"><b>${v.model} ${colorSwatch(v.color)}</b><span>${v.type} · ${v.color}</span>
+            ${v.owner ? html`<div class="flex" style="margin-top:6px"><img class="avatar" src="${v.owner.avatar}" alt="" referrerpolicy="no-referrer" style="width:28px;height:28px"><b>${v.owner.name}</b><span class="mono dim">${v.owner.dni || ''}</span></div>` : ''}
+          </div>${v.owner ? icon('chevron') : ''}
+        </div>`.toString();
+        box.querySelector('[data-person]')?.addEventListener('click', (e) => {
+          const id = e.currentTarget.dataset.person;
+          if (id) { form.closest('.modal-backdrop').remove(); ctx.go(`policia/persona/${id}`); }
+        });
+      } catch (e) {
+        box.innerHTML = html`<div class="form-error">${e.message}</div>`.toString();
+      }
+      return true;
+    },
+  });
+}
+
+/* =========================================================
+   Agentes (todos los policías registrados y su estado)
+   ========================================================= */
+export async function unitsView(el, _p, ctx) {
+  await unitsBoard(el, ctx, { zone: 'police', header: () => head('policia/agentes') });
 }
 
 /* =========================================================
@@ -56,7 +102,7 @@ export async function alertsBoard(el, ctx, { service, header, services }) {
   let svc = service;
   const load = async () => {
     const q = new URLSearchParams();
-    if (svc) q.set('service', svc);
+    if (svc || services) q.set('service', svc || services.join(','));
     if (closed) q.set('status', 'closed');
     const list = await api(`/alerts?${q}`);
     const pending = list.filter((a) => a.status === 'pendiente').length;
@@ -93,7 +139,7 @@ export async function searchView(el, _p, ctx) {
   el.innerHTML = html`
     ${head('policia/buscar')}
     <div class="card mb">
-      <div class="input-icon">${icon('search')}<input class="input" id="q" placeholder="Buscar por nombre, apellidos, DNI, usuario de Roblox o de Discord..." autocomplete="off" style="font-size:16px;padding-top:14px;padding-bottom:14px"></div>
+      <div class="input-icon">${icon('search')}<input class="input" id="q" placeholder="Buscar por nombre, apellidos, DNI, matrícula, usuario de Roblox o de Discord..." autocomplete="off" style="font-size:16px;padding-top:14px;padding-bottom:14px"></div>
     </div>
     <div id="results">${loading()}</div>`;
   const input = el.querySelector('#q');
@@ -163,12 +209,18 @@ export async function personView(el, { id }, ctx) {
         <div class="card stat" style="--c:#f43f5e"><div class="stat-ico">${icon('gavel')}</div><div class="stat-val">${t.arrests}</div><div class="stat-lbl">Arrestos · ${num(t.months)} meses</div></div>
         <div class="card stat" style="--c:#a855f7"><div class="stat-ico">${icon('package')}</div><div class="stat-val">${t.seizures}</div><div class="stat-lbl">Incautaciones</div></div>
       </div>
+      <div class="grid grid-2 mt">
+        <div class="card stat clickable" style="--c:#2f6bff" data-tab="vehicles"><div class="stat-ico">${icon('car')}</div><div class="stat-val">${t.vehicles}</div><div class="stat-lbl">Vehículos a su nombre</div></div>
+        <div class="card stat clickable" style="--c:#0ea5e9" data-tab="licenses"><div class="stat-ico">${icon('gun')}</div><div class="stat-val">${t.licenses}</div><div class="stat-lbl">Licencias de armas en vigor ${t.licenses ? html`· ${data.licenses.filter((l) => l.status === 'activa').map((l) => l.weapon).join(', ')}` : '· no puede llevar ningún arma'}</div></div>
+      </div>
       <div class="mt">${tabs([
         { key: 'fines', label: 'Multas', icon: 'receipt' },
         { key: 'arrests', label: 'Arrestos', icon: 'gavel' },
         { key: 'seizures', label: 'Artículos incautados', icon: 'package' },
+        { key: 'vehicles', label: 'Vehículos', icon: 'car', count: t.vehicles },
+        { key: 'licenses', label: 'Licencias de armas', icon: 'gun', count: t.licenses },
       ], tab, 'tab')}</div>
-      ${recordsTable(tab, data[tab], { admin: isAdmin })}`;
+      ${tab === 'vehicles' ? vehiclesList(data.vehicles) : tab === 'licenses' ? licensesList(data.licenses) : recordsTable(tab, data[tab], { admin: isAdmin })}`;
 
     bindDniFlip(el);
     el.querySelectorAll('[data-tab]').forEach((b) => { b.onclick = () => { tab = b.dataset.tab; load(); }; });
@@ -200,6 +252,21 @@ export async function personView(el, { id }, ctx) {
         try { await post(`/police/fines/${b.dataset.annul}/annul`); toast('Multa anulada', 'success'); load(); } catch (e) { toast(e.message, 'danger'); }
       };
     });
+    el.querySelectorAll('[data-revoke]').forEach((b) => {
+      b.onclick = () => {
+        const l = data.licenses.find((x) => x.id === Number(b.dataset.revoke));
+        modal({
+          title: 'Retirar licencia de armas', iconName: 'gun', color: '#ef4444', submitText: 'Retirar licencia', submitClass: 'btn-solid-danger',
+          body: html`<div class="form">
+            ${targetLine(p)}
+            <p class="muted" style="margin:0">Licencia <b class="mono">${l.number}</b> · ${l.weapon} (nº de serie <span class="mono">${l.serial}</span>). Dejará de poder llevar esa arma.</p>
+            <div class="field"><span>Motivo</span><textarea class="input" name="reason" maxlength="200" required placeholder="Ej: Uso indebido del arma en la vía pública"></textarea></div>
+            ${officerLine()}
+          </div>`,
+          onSubmit: async (bd) => { await post(`/police/licenses/${l.id}/revoke`, { reason: bd.reason }); toast(`Licencia de la ${l.weapon} retirada`, 'danger', { iconName: 'gun' }); load(); },
+        });
+      };
+    });
     el.querySelectorAll('[data-del]').forEach((b) => {
       b.onclick = async () => {
         const [kind, rid] = b.dataset.del.split(':');
@@ -210,6 +277,29 @@ export async function personView(el, { id }, ctx) {
   };
   await load();
   ctx.onEvent = (type, d) => { if ((type === 'record:new' && d.personId === id) || (type.startsWith('wanted') && d.person?.id === id)) load(); };
+}
+
+function vehiclesList(list) {
+  if (!list.length) return emptyState('car', 'Sin vehículos', 'No tiene ningún vehículo matriculado a su nombre.');
+  return html`<div class="list">${list.map((v) => html`<div class="row-item">
+    ${plate(v.plate)}
+    <div class="row-main"><b>${v.model} ${colorSwatch(v.color)}</b><span>${v.type} · ${v.color}${v.custom ? ' · matrícula personalizada' : ''}</span></div>
+    <div class="row-end dim" style="font-size:12.5px">Matriculado ${timeAgo(v.createdAt)}</div>
+  </div>`)}</div>`;
+}
+
+function licensesList(list) {
+  if (!list.length) return emptyState('gun', 'Sin licencias de armas', 'No puede llevar ningún arma: si lleva una, es tenencia ilícita.');
+  return html`<div class="list">${list.map((l) => html`<div class="row-item" style="${l.status === 'activa' ? '' : 'opacity:.65'}">
+    <div style="width:42px;height:42px;border-radius:12px;display:grid;place-items:center;background:rgba(14,165,233,.14);color:#7dd3fc">${icon('gun')}</div>
+    <div class="row-main"><b>${l.weapon} <span class="dim">· ${l.weaponType}</span></b>
+      <span class="mono">${l.number} · nº de serie ${l.serial}</span>
+      <div class="dim" style="font-size:12px;margin-top:3px">${l.licenseName} · expedida ${timeAgo(l.createdAt)}${l.status !== 'activa' ? ` · retirada por ${l.revokedLabel || 'la policía'}: ${l.revokedReason || ''}` : ''}</div>
+    </div>
+    <div class="row-end">${l.status === 'activa'
+      ? html`<span class="pill pill-ok">${icon('check')} En vigor</span><button class="btn btn-sm btn-danger" data-revoke="${l.id}">${icon('ban')} Retirar</button>`
+      : html`<span class="pill pill-danger">Retirada</span>`}</div>
+  </div>`)}</div>`;
 }
 
 /* ---------- Formularios ---------- */
@@ -388,6 +478,8 @@ export async function vehiclesView(el, _p, ctx) {
             <b>${[v.model, v.color].filter(Boolean).join(' · ') || 'Vehículo'} ${colorSwatch(v.color)}</b>
             <span>${v.reason}</span>
             <div class="dim" style="font-size:12px;margin-top:3px">${v.officer_label} · ${timeAgo(v.created_at)}${v.resolved_at ? ` · localizado por ${v.resolved_by} ${timeAgo(v.resolved_at)}` : ''}</div>
+            ${v.registered?.owner ? html`<div class="flex clickable-owner" data-go="policia/persona/${v.registered.owner.id}" style="margin-top:6px;cursor:pointer"><img class="avatar" src="${v.registered.owner.avatar}" alt="" referrerpolicy="no-referrer" style="width:24px;height:24px"><span>Titular (DGT): <b>${v.registered.owner.name}</b> <span class="mono dim">${v.registered.owner.dni || ''}</span> · ${v.registered.model}</span></div>`
+              : v.plate ? html`<div class="dim" style="font-size:12px;margin-top:3px">${icon('alert', 'i-sm')} Matrícula sin registrar en la DGT</div>` : ''}
           </div>
           <div class="row-end">${resolved ? html`<span class="pill pill-ok">${icon('check')} Localizado</span>` : html`<button class="btn btn-sm btn-ok" data-found="${v.id}">${icon('check')} Localizado</button>`}</div>
         </div>`) : emptyState(resolved ? 'list' : 'car', resolved ? 'Ningún vehículo localizado' : 'Ningún vehículo buscado', resolved ? '' : 'Pulsa «Nuevo» para emitir una alerta a todas las unidades.')}</div>`;

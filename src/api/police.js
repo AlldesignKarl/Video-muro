@@ -6,6 +6,7 @@ import { toPolice, sendTo } from '../events.js';
 import { str, text, int, bad, HttpError, avatarUrl } from '../util.js';
 import { dniOf, personSummary, officerLabel } from './common.js';
 import { notifyWantedChange } from './wanted.js';
+import { serializeVehicle as serializeOwnVehicle, serializeLicense, vehicleByPlate, plateKey } from './assets.js';
 
 export const police = express.Router();
 police.use(requireAuth, requirePolice);
@@ -57,10 +58,15 @@ police.get('/search', (req, res) => {
     const like = `%${term.replace(/[%_]/g, '')}%`;
     rows = db.prepare(`SELECT * FROM users WHERE registered = 1 AND (
       lower(first_name || ' ' || last_name1 || ' ' || COALESCE(last_name2, '')) LIKE ?
-      OR lower(dni) LIKE ? OR lower(roblox) LIKE ? OR lower(username) LIKE ? OR lower(display_name) LIKE ?)
-      ORDER BY last_name1, first_name LIMIT 100`).all(like, like, like, like, like);
+      OR lower(dni) LIKE ? OR lower(roblox) LIKE ? OR lower(username) LIKE ? OR lower(display_name) LIKE ?
+      OR id IN (SELECT user_id FROM vehicles WHERE plate_key LIKE ?))
+      ORDER BY last_name1, first_name LIMIT 100`).all(like, like, like, like, like, `%${plateKey(term)}%`);
   }
-  res.json(rows.map((u) => personSummary(u)));
+  const key = plateKey(term);
+  res.json(rows.map((u) => {
+    const v = key.length >= 2 ? db.prepare('SELECT plate FROM vehicles WHERE user_id = ? AND plate_key LIKE ? LIMIT 1').get(u.id, `%${key}%`) : null;
+    return personSummary(u, v ? { matchedPlate: v.plate } : {});
+  }));
 });
 
 police.get('/person/:id', (req, res) => {
@@ -68,7 +74,11 @@ police.get('/person/:id', (req, res) => {
   const finesQ = db.prepare('SELECT * FROM fines WHERE user_id = ? ORDER BY id DESC').all(u.id);
   const arrestsQ = db.prepare('SELECT * FROM arrests WHERE user_id = ? ORDER BY id DESC').all(u.id);
   const seizuresQ = db.prepare('SELECT * FROM seizures WHERE user_id = ? ORDER BY id DESC').all(u.id);
+  const vehiclesQ = db.prepare('SELECT * FROM vehicles WHERE user_id = ? ORDER BY id DESC').all(u.id);
+  const licensesQ = db.prepare("SELECT * FROM weapon_licenses WHERE user_id = ? ORDER BY status = 'activa' DESC, id DESC").all(u.id);
   res.json({
+    vehicles: vehiclesQ.map((v) => serializeOwnVehicle(v)),
+    licenses: licensesQ.map(serializeLicense),
     person: personSummary(u, { dniCard: dniOf(u), wantedBy: u.wanted_by, wantedAt: u.wanted_at }),
     fines: finesQ,
     arrests: arrestsQ,
@@ -79,6 +89,8 @@ police.get('/person/:id', (req, res) => {
       months: arrestsQ.reduce((s, a) => s + a.months, 0),
       arrests: arrestsQ.length,
       seizures: seizuresQ.length,
+      vehicles: vehiclesQ.length,
+      licenses: licensesQ.filter((l) => l.status === 'activa').length,
     },
   });
 });
@@ -155,7 +167,10 @@ police.post('/person/:id/wanted', (req, res) => {
 });
 
 /* ---------- Vehículos buscados ---------- */
-const serializeVehicle = (v) => ({ ...v });
+const serializeVehicle = (v) => {
+  const reg = v.plate ? vehicleByPlate(v.plate) : null;
+  return { ...v, registered: reg ? serializeOwnVehicle(reg, { owner: true }) : null };
+};
 
 police.get('/vehicles', (req, res) => {
   const resolved = req.query.status === 'localizado';

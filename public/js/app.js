@@ -2,11 +2,12 @@
 import { state, api, post, saveNotifications } from './api.js';
 import { html, icon, toast, timeAgo, emptyState, esc } from './ui.js';
 import { dniCard, bindDniFlip } from './dni.js';
-import { SERVICE_ICON } from './views/common.js';
+import { SERVICE_ICON, changeDuty } from './views/common.js';
 import * as C from './views/citizen.js';
 import * as P from './views/police.js';
 import * as E from './views/emergency.js';
 import * as A from './views/admin.js';
+import * as V from './views/assets.js';
 
 const root = document.getElementById('root');
 // Avisos en tiempo real: la tablet pregunta al servidor cada pocos segundos.
@@ -177,9 +178,10 @@ function connectEvents() {
     notify({
       title: `Aviso 112 · ${s.name || a.service}`, message: `${a.location} — ${a.message}`,
       color: s.color, iconName: SERVICE_ICON[a.service] || 'siren', urgent: true, sound: 'alert',
-      link: a.service === 'policia' && state.perms.police ? 'policia/avisos' : 'emergencias',
+      link: a.service === 'policia' ? 'policia/avisos' : a.service === 'grua' ? 'taller' : 'emergencias',
     });
   });
+  on('duty:update');
   on('alert:update');
   on('vehicle:new', (v) => notify({
     title: 'Vehículo buscado', message: `${[v.plate, v.model, v.color].filter(Boolean).join(' · ')} — ${v.reason}`,
@@ -442,14 +444,21 @@ const ROUTES = [
   { path: 'banco', title: 'Banco', view: C.bankView },
   { path: 'empleo', title: 'Mi empleo', view: C.jobView },
   { path: 'multas', title: 'Multas y antecedentes', view: C.recordView },
+  { path: 'vehiculos', title: 'Mis vehículos', view: V.vehiclesView },
+  { path: 'armas', title: 'Licencias de armas', view: V.weaponsView },
   { path: '112', title: 'Emergencias 112', view: C.emergencyView },
+  { path: 'grua', title: 'Llamar a la grúa', view: V.towView },
   { path: 'policia', title: 'Zona Policial', view: P.dashboardView, perm: 'police', zone: '#2f6bff' },
   { path: 'policia/avisos', title: 'Zona Policial · Avisos', view: P.alertsView, perm: 'police', zone: '#2f6bff' },
   { path: 'policia/buscar', title: 'Zona Policial · Buscar persona', view: P.searchView, perm: 'police', zone: '#2f6bff' },
   { path: 'policia/persona/:id', title: 'Zona Policial · Ficha', view: P.personView, perm: 'police', zone: '#2f6bff' },
   { path: 'policia/busca-captura', title: 'Zona Policial · Busca y captura', view: P.wantedView, perm: 'police', zone: '#2f6bff' },
   { path: 'policia/vehiculos', title: 'Zona Policial · Vehículos buscados', view: P.vehiclesView, perm: 'police', zone: '#2f6bff' },
+  { path: 'policia/agentes', title: 'Zona Policial · Agentes', view: P.unitsView, perm: 'police', zone: '#2f6bff' },
   { path: 'emergencias', title: 'Zona de Emergencias', view: E.alertsView, perm: 'emergency', zone: '#ef4444' },
+  { path: 'emergencias/personal', title: 'Zona de Emergencias · Personal', view: E.staffView, perm: 'emergency', zone: '#ef4444' },
+  { path: 'taller', title: 'Zona Grúa', view: E.towAlertsView, perm: 'tow', zone: '#a855f7' },
+  { path: 'taller/personal', title: 'Zona Grúa · Gruistas', view: E.towStaffView, perm: 'tow', zone: '#a855f7' },
   { path: 'admin', title: 'Panel de Administración', view: A.usersView, perm: 'admin', zone: '#f2b84b' },
   { path: 'admin/registro', title: 'Administración · Registro', view: A.logsView, perm: 'admin', zone: '#f2b84b' },
 ];
@@ -475,7 +484,8 @@ async function route() {
   const main = document.getElementById('main');
   if (!main) return;
   let m = match(location.hash);
-  if (!m) { history.replaceState(null, '', '#/dni'); m = match('#/dni'); }
+  // Las zonas sin permiso no existen para esa persona: vuelve al inicio.
+  if (!m || (m.r.perm && !state.perms[m.r.perm])) { history.replaceState(null, '', '#/dni'); m = match('#/dni'); }
   const { r, params } = m;
   current.ctx?.cleanup?.();
   closeDrawer();
@@ -489,10 +499,6 @@ async function route() {
   main.scrollTop = 0;
   const ctx = { params, onEvent: null, cleanup: null, go, notify, me: () => state.me };
   current = { ctx, route: r };
-  if (r.perm && !state.perms[r.perm]) {
-    main.innerHTML = lockedScreen(r.perm);
-    return;
-  }
   main.innerHTML = '';
   const el = document.createElement('div');
   el.className = 'view-enter';
@@ -505,26 +511,13 @@ async function route() {
   }
 }
 
-function lockedScreen(perm) {
-  const t = {
-    police: ['Zona Policial', 'Solo los agentes de la Policía Nacional, Guardia Civil, Mossos d\'Esquadra y Policía Local pueden entrar. Si eres agente, pide a la administración que te dé de alta.'],
-    emergency: ['Zona de Emergencias', 'Solo Bomberos y Sanitarios pueden entrar. Pide a la administración que te dé de alta en tu servicio.'],
-    admin: ['Panel de Administración', 'Esta zona es solo para la administración del servidor.'],
-  }[perm];
-  return html`<div class="locked-screen view-enter">
-    <div class="ls-ico">${icon('lock')}</div>
-    <h2>${t[0]} · Acceso restringido</h2>
-    <p>${t[1]}</p>
-  </div>`.toString();
-}
-
 /* =========================================================
    Estructura principal (barra superior + menú de 3 rayas)
    ========================================================= */
-function navItem(path, label, iconName, color, { locked = false, end = '' } = {}) {
-  return html`<a class="nav-item ${locked ? 'locked' : ''}" data-go="${path}" style="--c:${color}">
+function navItem(path, label, iconName, color, { end = '' } = {}) {
+  return html`<a class="nav-item" data-go="${path}" style="--c:${color}">
     <span class="nav-ico">${icon(iconName)}</span>${label}
-    <span class="nav-end">${end}${locked ? icon('lock', 'i-sm') : ''}</span>
+    <span class="nav-end">${end}</span>
   </a>`;
 }
 
@@ -556,11 +549,15 @@ function renderShell() {
           ${navItem('banco', 'Banco', 'bank', '#22c55e')}
           ${navItem('empleo', 'Empleo', 'briefcase', '#a855f7')}
           ${navItem('multas', 'Multas y antecedentes', 'receipt', '#f59e0b', { end: html`<span id="nav-unpaid"></span>` })}
+          ${navItem('vehiculos', 'Mis vehículos', 'car', '#38bdf8')}
+          ${navItem('armas', 'Licencias de armas', 'gun', '#0ea5e9')}
           ${navItem('112', 'Emergencias 112', 'siren', '#ef4444')}
-          <div class="nav-sec">Servicios</div>
-          ${navItem('policia', 'Zona Policial', 'shield', '#2f6bff', { locked: !p.police })}
-          ${navItem('emergencias', 'Zona de Emergencias', 'flame', '#ef4444', { locked: !p.emergency })}
-          ${p.admin ? html`<div class="nav-sec">Administración</div>${navItem('admin', 'Panel de Administración', 'crown', '#f2b84b', { end: p.owner ? html`<span class="pill pill-gold">Dueño</span>` : '' })}` : ''}
+          ${navItem('grua', 'Llamar a la grúa', 'truck', '#a855f7')}
+          ${p.police || p.emergency || p.tow ? html`<div class="nav-sec">Servicios</div>` : ''}
+          ${p.police ? navItem('policia', 'Zona Policial', 'logo:cnp', '#2f6bff') : ''}
+          ${p.emergency ? navItem('emergencias', 'Zona de Emergencias', me.job.faction === 'sanitarios' ? 'logo:sem' : 'logo:bombers', '#ef4444') : ''}
+          ${p.tow ? navItem('taller', 'Zona Grúa', 'truck', '#a855f7') : ''}
+          ${p.admin ? html`<div class="nav-sec">Administración</div>${navItem('admin', 'Panel de Administración', 'crown', '#f2b84b', { end: p.owner ? html`<span class="pill pill-gold">${p.mainOwner ? 'Dueño' : 'Control total'}</span>` : '' })}` : ''}
         </nav>
         <div class="drawer-foot"><a class="nav-item" id="logout"><span class="nav-ico" style="--c:#ef4444">${icon('logout')}</span>Cerrar sesión</a></div>
       </aside>
@@ -568,7 +565,14 @@ function renderShell() {
   updateChrome();
   updateBell();
   const app = root.querySelector('.app');
-  app.addEventListener('click', (e) => {
+  app.addEventListener('click', async (e) => {
+    const d = e.target.closest('.duty-switch [data-duty]');
+    if (d) {
+      e.preventDefault();
+      const unit = await changeDuty(d);
+      if (unit) { try { current.ctx?.onEvent?.('duty:update', unit); } catch (err) { console.error(err); } }
+      return;
+    }
     const g = e.target.closest('[data-go]');
     if (g) { e.preventDefault(); go(g.dataset.go); }
   });

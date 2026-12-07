@@ -65,9 +65,13 @@ export const rules = {
   startingMoney: 2000,         // dinero con el que empieza cada ciudadano al sacarse el DNI
   maxArrestMonths: 300,
   maxTransfer: 100000,
+  plateFee: 250,               // matricular un vehículo con matrícula aleatoria (€)
+  customPlateFee: 1500,        // matrícula personalizada (€)
+  maxVehicles: 6,              // vehículos por persona
+  weaponMinAge: 21,            // edad mínima del personaje para una licencia de armas
 };
 
-// zone: 'police' da acceso a la Zona Policial, 'emergency' a la Zona de Emergencias.
+// zone: 'police' da acceso a la Zona Policial, 'emergency' a la Zona de Emergencias y 'tow' a la Zona Grúa.
 // service: tipo de aviso 112 que recibe esa facción en la Zona de Emergencias.
 // El sueldo es por cada cobro (cada 24 h). Cuanto más alto el rango, más cobra.
 export const FACTIONS = {
@@ -76,7 +80,7 @@ export const FACTIONS = {
     ranks: [{ name: 'Desempleado', salary: 500 }],
   },
   policia_nacional: {
-    name: 'Policía Nacional', short: 'CNP', zone: 'police', service: 'policia', color: '#2f6bff', icon: 'shield',
+    name: 'Policía Nacional', short: 'CNP', zone: 'police', service: 'policia', color: '#2f6bff', icon: 'shield', logo: 'cnp',
     ranks: [
       { name: 'Policía', salary: 1200 },
       { name: 'Oficial de Policía', salary: 1400 },
@@ -123,7 +127,7 @@ export const FACTIONS = {
     ],
   },
   bomberos: {
-    name: 'Bomberos', short: 'BOM', zone: 'emergency', service: 'bomberos', color: '#ef4444', icon: 'flame',
+    name: 'Bomberos', short: 'BOM', zone: 'emergency', service: 'bomberos', color: '#ef4444', icon: 'flame', logo: 'bombers',
     ranks: [
       { name: 'Bombero', salary: 1100 },
       { name: 'Cabo', salary: 1300 },
@@ -134,7 +138,7 @@ export const FACTIONS = {
     ],
   },
   sanitarios: {
-    name: 'Sanitarios (SEM)', short: 'SEM', zone: 'emergency', service: 'sanitarios', color: '#f59e0b', icon: 'cross',
+    name: 'Sanitarios (SEM)', short: 'SEM', zone: 'emergency', service: 'sanitarios', color: '#f59e0b', icon: 'cross', logo: 'sem',
     ranks: [
       { name: 'Técnico en Emergencias', salary: 1050 },
       { name: 'Enfermero/a', salary: 1300 },
@@ -144,10 +148,10 @@ export const FACTIONS = {
     ],
   },
   mecanico: {
-    name: 'Taller Mecánico', short: 'MEC', zone: null, color: '#a855f7', icon: 'wrench',
+    name: 'Taller y Grúa', short: 'GRÚA', zone: 'tow', service: 'grua', color: '#a855f7', icon: 'truck',
     ranks: [
       { name: 'Aprendiz', salary: 750 },
-      { name: 'Mecánico/a', salary: 950 },
+      { name: 'Mecánico/a · Gruista', salary: 950 },
       { name: 'Jefe/a de taller', salary: 1250 },
     ],
   },
@@ -161,10 +165,33 @@ export const FACTIONS = {
 };
 
 export const SERVICES = {
-  policia: { name: 'Policía', color: '#2f6bff' },
-  bomberos: { name: 'Bomberos', color: '#ef4444' },
-  sanitarios: { name: 'Sanitarios', color: '#f59e0b' },
+  policia: { name: 'Policía', color: '#2f6bff', logo: 'cnp' },
+  bomberos: { name: 'Bomberos', color: '#ef4444', logo: 'bombers' },
+  sanitarios: { name: 'Sanitarios', color: '#f59e0b', logo: 'sem' },
+  grua: { name: 'Grúa', color: '#a855f7' },
 };
+
+// Vehículos: tipos que se pueden matricular.
+export const VEHICLE_TYPES = ['Turismo', 'Todoterreno / SUV', 'Deportivo', 'Furgoneta', 'Pick-up', 'Moto', 'Camión'];
+
+// Licencias de armas. Cada licencia autoriza UN arma concreta (y solo esa).
+// license = clase de licencia (como en España): B armas cortas, D rifles de caza, E escopetas, F tiro deportivo.
+export const LICENSE_CLASSES = {
+  B: 'Licencia B · Armas cortas',
+  D: 'Licencia D · Rifles de caza',
+  E: 'Licencia E · Escopetas',
+  F: 'Licencia F · Tiro deportivo',
+};
+export const WEAPONS = [
+  { id: 'glock17', name: 'Glock 17', type: 'Pistola', license: 'B', price: 3500 },
+  { id: 'm9', name: 'Beretta M9', type: 'Pistola', license: 'B', price: 3500 },
+  { id: 'm1911', name: 'Colt M1911', type: 'Pistola', license: 'B', price: 4000 },
+  { id: 'revolver', name: 'Revólver .357 Magnum', type: 'Revólver', license: 'B', price: 5000 },
+  { id: 'deagle', name: 'Desert Eagle', type: 'Pistola', license: 'B', price: 8000 },
+  { id: 'r870', name: 'Remington 870', type: 'Escopeta', license: 'E', price: 6000 },
+  { id: 'rifle_caza', name: 'Rifle de caza de cerrojo', type: 'Rifle', license: 'D', price: 7500 },
+  { id: 'ar15', name: 'AR-15 semiautomático', type: 'Rifle', license: 'F', price: 15000 },
+];
 
 // Código penal rápido: al elegir uno en la tablet se rellenan motivo, importe y meses.
 // fine = multa sugerida (€), months = meses de prisión sugeridos (0 = no conlleva arresto).
@@ -212,5 +239,8 @@ export function rankOf(user) {
 
 // Lo que se manda al navegador (sin datos sensibles).
 export function publicConfig() {
-  return { serverName: SERVER_NAME, rules, factions: FACTIONS, services: SERVICES, penalCode: PENAL_CODE };
+  return {
+    serverName: SERVER_NAME, rules, factions: FACTIONS, services: SERVICES, penalCode: PENAL_CODE,
+    vehicleTypes: VEHICLE_TYPES, weapons: WEAPONS, licenseClasses: LICENSE_CLASSES,
+  };
 }

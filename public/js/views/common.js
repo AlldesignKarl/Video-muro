@@ -1,9 +1,57 @@
 // Piezas compartidas entre zonas.
-import { state } from '../api.js';
-import { html, icon, money, timeAgo, dateTime } from '../ui.js';
+import { state, post } from '../api.js';
+import { html, icon, money, timeAgo, dateTime, toast } from '../ui.js';
 
-export const SERVICE_ICON = { policia: 'shield', bomberos: 'flame', sanitarios: 'cross' };
-export const FACTION_ICON = { user: 'user', shield: 'shield', flame: 'flame', cross: 'cross', wrench: 'wrench', car: 'car' };
+// Policía, Bomberos y Sanitarios llevan su logo oficial; la grúa un icono.
+export const SERVICE_ICON = { policia: 'logo:cnp', bomberos: 'logo:bombers', sanitarios: 'logo:sem', grua: 'truck' };
+export const FACTION_ICON = { user: 'user', shield: 'shield', flame: 'flame', cross: 'cross', wrench: 'wrench', car: 'car', truck: 'truck' };
+/** Icono (o logo oficial) de un empleo. */
+export function factionIcon(key) {
+  const f = state.config.factions[key];
+  return f?.logo ? `logo:${f.logo}` : FACTION_ICON[f?.icon] || 'briefcase';
+}
+
+/* ---------- Estado de servicio (cada uno el suyo) ---------- */
+export const DUTY = {
+  disponible: { label: 'Disponible', color: '#22c55e', icon: 'check' },
+  ocupado: { label: 'Ocupado', color: '#f59e0b', icon: 'clock' },
+  fuera: { label: 'Fuera de servicio', color: '#64748b', icon: 'ban' },
+};
+export const dutyPill = (d) => { const x = DUTY[d] || DUTY.fuera; return html`<span class="pill pill-c duty-pill" style="--c:${x.color}"><span class="duty-dot"></span>${x.label}</span>`; };
+
+/** Selector «Mi estado» (solo para quien trabaja en un servicio). */
+export function dutySwitch() {
+  if (!state.me.job.zone) return '';
+  const cur = state.me.duty || 'fuera';
+  return html`<div class="duty-switch" role="group" aria-label="Mi estado de servicio">
+    ${Object.entries(DUTY).map(([k, x]) => html`<button type="button" class="${k === cur ? 'on' : ''}" data-duty="${k}" style="--c:${x.color}"><span class="duty-dot"></span>${x.label}</button>`)}
+  </div>`;
+}
+/** Cambia mi estado de servicio (lo llama el menú al pulsar cualquier botón data-duty). */
+export async function changeDuty(btn) {
+  const status = btn.dataset.duty;
+  if (!DUTY[status] || status === state.me.duty) return null;
+  const all = document.querySelectorAll('.duty-switch [data-duty]');
+  all.forEach((x) => { x.disabled = true; });
+  try {
+    const unit = await post('/my/duty', { status });
+    state.me.duty = status;
+    document.querySelectorAll('.duty-switch [data-duty]').forEach((x) => x.classList.toggle('on', x.dataset.duty === status));
+    toast(`Tu estado: ${DUTY[status].label}`, 'success', { iconName: DUTY[status].icon, color: DUTY[status].color });
+    return unit;
+  } catch (e) {
+    toast(e.message, 'danger');
+    return null;
+  } finally {
+    document.querySelectorAll('.duty-switch [data-duty]').forEach((x) => { x.disabled = false; });
+  }
+}
+
+/** Lo de la derecha del cartel de cada zona: rango, nombre y «Mi estado». */
+export function zoneEnd(inZone) {
+  const j = state.me.job;
+  return html`<span class="pill pill-c" style="--c:${inZone ? j.color : '#f2b84b'}">${inZone ? `${j.rankName} · ${j.short}` : 'Administración'}</span><div style="margin-top:6px">${state.me.name}</div>${inZone ? html`<div style="margin-top:8px">${dutySwitch()}</div>` : ''}`;
+}
 
 export function zoneBanner({ color, iconName, title, subtitle, end = '' }) {
   return html`<div class="zone-banner" style="--zone:${color}">
@@ -27,16 +75,49 @@ export function policeTabs(active) {
     { key: 'policia/buscar', label: 'Buscar persona', icon: 'search' },
     { key: 'policia/busca-captura', label: 'Busca y captura', icon: 'target' },
     { key: 'policia/vehiculos', label: 'Vehículos buscados', icon: 'car' },
+    { key: 'policia/agentes', label: 'Agentes', icon: 'users' },
   ], active);
+}
+
+export const emergencyTabs = (active) => tabs([
+  { key: 'emergencias', label: 'Avisos 112', icon: 'siren' },
+  { key: 'emergencias/personal', label: 'Personal', icon: 'users' },
+], active);
+
+export const towTabs = (active) => tabs([
+  { key: 'taller', label: 'Avisos de grúa', icon: 'truck' },
+  { key: 'taller/personal', label: 'Gruistas', icon: 'users' },
+], active);
+
+export function emergencyBanner() {
+  const j = state.me.job;
+  const inService = j.zone === 'emergency';
+  return zoneBanner({
+    color: inService ? j.color : '#ef4444',
+    iconName: j.faction === 'sanitarios' ? 'logo:sem' : 'logo:bombers',
+    title: 'Zona de Emergencias · Central 112',
+    subtitle: inService ? `Avisos para ${j.factionName}. Atiende y cierra los avisos de los ciudadanos.` : 'Avisos de todos los servicios de emergencia.',
+    end: zoneEnd(inService),
+  });
+}
+
+export function towBanner() {
+  const j = state.me.job;
+  const inService = j.zone === 'tow';
+  return zoneBanner({
+    color: '#a855f7', iconName: 'truck', title: 'Zona Grúa · Taller',
+    subtitle: 'Avisos de grúa de los ciudadanos: vehículos averiados, accidentados o mal aparcados.',
+    end: zoneEnd(inService),
+  });
 }
 
 export function policeBanner() {
   const j = state.me.job;
   const inForce = j.zone === 'police';
   return zoneBanner({
-    color: '#2f6bff', iconName: 'shield', title: 'Zona Policial',
+    color: '#2f6bff', iconName: 'logo:cnp', title: 'Zona Policial',
     subtitle: 'Acceso restringido · Uso exclusivo de agentes de la autoridad',
-    end: html`<span class="pill pill-c" style="--c:${inForce ? j.color : '#f2b84b'}">${inForce ? `${j.rankName} · ${j.short}` : 'Administración'}</span><div style="margin-top:6px">${state.me.name}</div>`,
+    end: zoneEnd(inForce),
   });
 }
 
@@ -81,6 +162,7 @@ export function personCard(p) {
         <span class="pill pill-c" style="--c:${p.job.color}">${p.job.short}</span>
         ${p.wanted ? html`<span class="pill pill-danger">${icon('target')} Busca y captura</span>` : ''}
         ${p.unpaid ? html`<span class="pill pill-warn">${money(p.unpaid)}</span>` : ''}
+        ${p.matchedPlate ? html`<span class="pill pill-c" style="--c:#2f6bff">${icon('car')} ${p.matchedPlate}</span>` : ''}
       </div>
     </div>
     ${icon('chevron')}

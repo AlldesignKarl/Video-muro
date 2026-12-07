@@ -40,7 +40,7 @@ function maybeFirstOwner(userId) {
   if (settings.ownerIds.length) return;
   const owners = db.prepare('SELECT COUNT(*) AS n FROM users WHERE is_owner = 1').get().n;
   if (owners) return;
-  db.prepare('UPDATE users SET is_owner = 1, is_admin = 1 WHERE id = ?').run(userId);
+  db.prepare('UPDATE users SET is_owner = 1, is_admin = 1, owner_by = NULL WHERE id = ?').run(userId);
   log(q.user(userId), 'propietario', q.user(userId), 'Primera cuenta de la tablet: propietario automático');
 }
 
@@ -175,7 +175,7 @@ authRouter.get('/auth/owner', (req, res) => {
     res.cookie('owner_key', String(req.query.key), cookieOpts(30 * 60 * 1000));
     return res.redirect('/?error=owner_login');
   }
-  db.prepare('UPDATE users SET is_owner = 1, is_admin = 1 WHERE id = ?').run(req.user.id);
+  db.prepare('UPDATE users SET is_owner = 1, is_admin = 1, owner_by = NULL WHERE id = ?').run(req.user.id);
   log(req.user, 'propietario', req.user, 'Acceso de propietario con la clave secreta');
   res.clearCookie('owner_key', { path: '/' });
   res.redirect('/#/admin');
@@ -185,7 +185,7 @@ authRouter.get('/auth/owner', (req, res) => {
 export function claimPendingOwner(req, res, user) {
   const key = parseCookies(req).owner_key;
   if (!key || !settings.ownerKey || !safeEqual(key, settings.ownerKey)) return;
-  db.prepare('UPDATE users SET is_owner = 1, is_admin = 1 WHERE id = ?').run(user.id);
+  db.prepare('UPDATE users SET is_owner = 1, is_admin = 1, owner_by = NULL WHERE id = ?').run(user.id);
   log(user, 'propietario', user, 'Acceso de propietario con la clave secreta');
   res.clearCookie('owner_key', { path: '/' });
 }

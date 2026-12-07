@@ -1,7 +1,7 @@
 import express from 'express';
 import { SERVICES } from '../config.js';
 import { db, q, log, rpName } from '../db.js';
-import { requireAuth, requireEmergency } from '../auth.js';
+import { requireAuth } from '../auth.js';
 import { toService, sendTo } from '../events.js';
 import { bad, HttpError, avatarUrl } from '../util.js';
 import { officerLabel } from './common.js';
@@ -23,11 +23,12 @@ export function serializeAlert(a) {
 }
 
 export const alerts = express.Router();
-alerts.use(requireAuth, requireEmergency);
+alerts.use(requireAuth, (req, res, next) => (req.perms?.services?.length ? next() : res.status(403).json({ error: 'Acceso restringido a los servicios.' })));
 
 alerts.get('/', (req, res) => {
   let services = req.perms.services;
-  if (req.query.service && services.includes(String(req.query.service))) services = [String(req.query.service)];
+  // ?service=bomberos o ?service=bomberos,sanitarios (solo los que puede ver).
+  if (req.query.service) services = String(req.query.service).split(',').filter((k) => services.includes(k));
   if (!services.length) return res.json([]);
   const closed = req.query.status === 'closed';
   const marks = services.map(() => '?').join(',');

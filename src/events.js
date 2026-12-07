@@ -31,6 +31,8 @@ export const sendTo = (userId, type, data) => push(type, data, `user:${userId}`)
 export const toPolice = (type, data) => push(type, data, 'police');
 /** Envía a quien atiende un servicio del 112 (policia, bomberos, sanitarios). */
 export const toService = (service, type, data) => push(type, data, `service:${service}`);
+/** Envía a quien tiene acceso a una zona (police, emergency o tow). */
+export const toZone = (zone, type, data) => push(type, data, `zone:${zone}`);
 /** Al expulsar a alguien: su tablet lo detecta en la siguiente consulta (sesión cerrada). */
 export function disconnect(userId) {
   seen.delete(userId);
@@ -41,6 +43,7 @@ function canSee(audience, user, perms) {
   if (audience === 'police') return perms.police;
   if (audience.startsWith('user:')) return audience.slice(5) === user.id;
   if (audience.startsWith('service:')) return perms.services.includes(audience.slice(8));
+  if (audience.startsWith('zone:')) return !!perms[audience.slice(5)];
   return false;
 }
 

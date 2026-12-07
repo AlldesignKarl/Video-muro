@@ -5,12 +5,17 @@ import { citizen } from './citizen.js';
 import { alerts } from './alerts.js';
 import { police } from './police.js';
 import { admin } from './admin.js';
+import { assets, policeAssets } from './assets.js';
+import { units } from './units.js';
 
 export const api = express.Router();
 
 api.use((_req, res, next) => { res.set('Cache-Control', 'no-store'); next(); });
 api.get('/events', requireAuth, poll);
 api.use('/', citizen);
+api.use('/', assets);
+api.use('/', units);
+api.use('/police', policeAssets);
 api.use('/alerts', alerts);
 api.use('/police', police);
 api.use('/admin', admin);

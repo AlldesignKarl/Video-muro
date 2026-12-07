@@ -18,7 +18,9 @@ function target(req, { protect = false } = {}) {
   if (!u) throw new HttpError(404, 'Jugador no encontrado.');
   if (protect) {
     if (u.id === req.user.id) throw bad('No puedes hacerte esto a ti mismo.');
-    if (settings.ownerIds.includes(u.id)) throw new HttpError(403, 'No se puede actuar sobre el propietario.');
+    const tp = permsOf(u);
+    if (tp.mainOwner) throw new HttpError(403, 'No se puede actuar sobre el propietario principal.');
+    if (tp.owner && !req.perms.mainOwner) throw new HttpError(403, 'Solo el propietario principal puede actuar sobre otros propietarios.');
     if (u.is_admin && !req.perms.owner) throw new HttpError(403, 'Solo el propietario puede actuar sobre otros administradores.');
   }
   return u;
@@ -33,6 +35,7 @@ admin.get('/users', (req, res) => {
       money: u.money,
       isAdmin: !!u.is_admin,
       isOwner: p.owner,
+      mainOwner: p.mainOwner,
       banned: !!u.banned,
       online: online.has(u.id),
       lastLogin: u.last_login,
@@ -49,7 +52,9 @@ admin.post('/users/:id/job', (req, res) => {
   const faction = String(req.body?.faction || '');
   if (!FACTIONS[faction]) throw bad('Facción no válida.');
   const rank = int(req.body?.rank ?? 0, { min: 0, max: FACTIONS[faction].ranks.length - 1, field: 'Rango' });
-  db.prepare('UPDATE users SET faction = ?, rank = ? WHERE id = ?').run(faction, rank, u.id);
+  // Al cambiar de cuerpo empieza fuera de servicio.
+  db.prepare("UPDATE users SET faction = ?, rank = ?, duty_status = CASE WHEN faction = ? THEN duty_status ELSE 'fuera' END WHERE id = ?")
+    .run(faction, rank, faction, u.id);
   const fresh = q.user(u.id);
   const job = jobOf(fresh);
   log(req.user, 'cambio_empleo', fresh, `${job.factionName} · ${job.rankName}`);
@@ -99,6 +104,24 @@ admin.post('/users/:id/admin', requireOwner, (req, res) => {
     kind: 'info', refresh: true,
   });
   res.json({ ok: true, isAdmin });
+});
+
+// Control total (acceso de propietario). Lo da cualquier propietario; solo el principal lo quita.
+admin.post('/users/:id/owner', requireOwner, (req, res) => {
+  const u = target(req, { protect: true });
+  const isOwner = !!req.body?.isOwner;
+  if (isOwner) {
+    db.prepare('UPDATE users SET is_owner = 1, is_admin = 1, owner_by = ? WHERE id = ?').run(req.user.id, u.id);
+  } else {
+    if (!req.perms.mainOwner) throw new HttpError(403, 'Solo el propietario principal puede quitar el control total.');
+    db.prepare('UPDATE users SET is_owner = 0, owner_by = NULL WHERE id = ?').run(u.id);
+  }
+  log(req.user, isOwner ? 'acceso_propietario' : 'quitar_propietario', u, null);
+  sendTo(u.id, 'me:update', {
+    message: isOwner ? 'Te han dado el control total de la tablet (acceso de propietario).' : 'Ya no tienes el control total de la tablet.',
+    kind: 'info', refresh: true,
+  });
+  res.json({ ok: true, isOwner });
 });
 
 admin.post('/users/:id/reset-dni', (req, res) => {

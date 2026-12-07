@@ -34,6 +34,7 @@ function meOf(u, perms) {
       wantedReason: w.reason,
       unpaid: w.unpaid,
       salary: salaryStatus(u),
+      duty: u.duty_status || 'fuera',
     },
     perms,
   };

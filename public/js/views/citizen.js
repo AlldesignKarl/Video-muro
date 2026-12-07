@@ -2,7 +2,7 @@
 import { state, api, post } from '../api.js';
 import { html, raw, icon, money, dateTime, date, timeAgo, toast, emptyState, duration, age, loading, confirmDialog } from '../ui.js';
 import { dniCard, bindDniFlip } from '../dni.js';
-import { SERVICE_ICON, FACTION_ICON, alertCard, recordsTable, tabs } from './common.js';
+import { SERVICE_ICON, factionIcon, alertCard, recordsTable, tabs } from './common.js';
 
 /* =========================================================
    DNI (pantalla de inicio)
@@ -29,7 +29,7 @@ export async function dniView(el, _p, ctx) {
         <div class="grid">
           <div class="quick">
             <div class="q" data-go="banco" style="--c:#22c55e"><div class="q-ico">${icon('wallet')}</div><span>Saldo</span><b>${money(me.money)}</b></div>
-            <div class="q" data-go="empleo" style="--c:${j.color}"><div class="q-ico">${icon(FACTION_ICON[state.config.factions[j.faction]?.icon] || 'briefcase')}</div><span>Empleo</span><b style="font-size:16px">${j.rankName}</b></div>
+            <div class="q" data-go="empleo" style="--c:${j.color}"><div class="q-ico">${icon(factionIcon(j.faction))}</div><span>Empleo</span><b style="font-size:16px">${j.rankName}</b></div>
             <div class="q" data-go="banco" style="--c:#7c9bff"><div class="q-ico">${icon('coins')}</div><span>Nómina</span><b>${me.salary.available ? 'Disponible' : duration(me.salary.nextClaim - Date.now()).slice(0, 5) + ' h'}</b></div>
             <div class="q" data-go="multas" style="--c:${me.unpaid ? '#ef4444' : '#22c55e'}"><div class="q-ico">${icon('receipt')}</div><span>Multas</span><b>${me.unpaid ? money(me.unpaid) : 'Ninguna'}</b></div>
           </div>
@@ -164,11 +164,11 @@ export async function jobView(el, _p, ctx) {
   const draw = () => {
     const j = state.me.job;
     const f = state.config.factions[j.faction];
-    const zoneTxt = j.zone === 'police' ? 'Acceso a la Zona Policial' : j.zone === 'emergency' ? 'Acceso a la Zona de Emergencias' : 'Sin acceso a zonas de servicio';
+    const zoneTxt = { police: 'Acceso a la Zona Policial', emergency: 'Acceso a la Zona de Emergencias', tow: 'Acceso a la Zona Grúa' }[j.zone] || 'Sin acceso a zonas de servicio';
     el.innerHTML = html`
       <div class="page-head"><div><h1>Mi empleo</h1><p>Tu puesto de trabajo y tu sueldo en ${state.config.serverName}</p></div></div>
       <div class="job-hero" style="--c:${j.color}">
-        <div class="jh-ico">${icon(FACTION_ICON[f.icon] || 'briefcase')}</div>
+        <div class="jh-ico">${icon(factionIcon(j.faction))}</div>
         <div class="grow"><h2>${j.rankName}</h2><p>${j.factionName} · ${zoneTxt}</p></div>
         <div style="text-align:right"><div class="muted" style="font-size:12px;text-transform:uppercase;letter-spacing:.1em">Sueldo / 24 h</div><div style="font-size:30px;font-weight:800">${money(j.salary)}</div></div>
       </div>
@@ -183,7 +183,7 @@ export async function jobView(el, _p, ctx) {
           <div class="card-head"><h2>${icon('briefcase')} Empleos de la ciudad</h2></div>
           <div class="list">
             ${Object.entries(state.config.factions).map(([k, x]) => html`<div class="row-item" style="--c:${x.color}">
-              <div style="width:36px;height:36px;border-radius:10px;display:grid;place-items:center;background:color-mix(in srgb,var(--c) 18%,transparent);color:var(--c)">${icon(FACTION_ICON[x.icon] || 'briefcase', 'i-sm')}</div>
+              <div style="width:36px;height:36px;border-radius:10px;display:grid;place-items:center;background:color-mix(in srgb,var(--c) 18%,transparent);color:var(--c)">${icon(factionIcon(k), 'i-sm')}</div>
               <div class="row-main"><b>${x.name}</b><span>${x.ranks.length} rango${x.ranks.length > 1 ? 's' : ''}${k === j.faction ? ' · tu empleo actual' : ''}</span></div>
               <div class="row-end money">${x.ranks.length > 1 ? `${money(x.ranks[0].salary)} – ${money(x.ranks[x.ranks.length - 1].salary)}` : money(x.ranks[0].salary)}</div>
             </div>`)}
@@ -261,7 +261,8 @@ export async function recordView(el, _p, ctx) {
    ========================================================= */
 export async function emergencyView(el, _p, ctx) {
   let mine = await api('/my/alerts');
-  const svc = state.config.services;
+  // La grúa tiene su propia página («Llamar a la grúa»).
+  const svc = Object.fromEntries(Object.entries(state.config.services).filter(([k]) => k !== 'grua'));
   const draw = () => {
     el.innerHTML = html`
       <div class="page-head"><div><h1>Emergencias 112</h1><p>Avisa a la Policía, a los Bomberos o a los Sanitarios</p></div></div>
@@ -282,7 +283,7 @@ export async function emergencyView(el, _p, ctx) {
         </div>
         <div class="card">
           <div class="card-head"><h2>${icon('phone')} Mis avisos</h2></div>
-          <div class="list">${mine.length ? mine.map((a) => alertCard(a, { actions: false })) : emptyState('siren', 'Sin avisos', 'Aquí verás el estado de tus avisos.')}</div>
+          <div class="list">${mine.filter((a) => a.service !== 'grua').length ? mine.filter((a) => a.service !== 'grua').map((a) => alertCard(a, { actions: false })) : emptyState('siren', 'Sin avisos', 'Aquí verás el estado de tus avisos.')}</div>
         </div>
       </div>`;
     const form = el.querySelector('#alert-form');
@@ -293,7 +294,7 @@ export async function emergencyView(el, _p, ctx) {
       err.hidden = true; btn.disabled = true;
       try {
         const a = await post('/alerts', Object.fromEntries(new FormData(form).entries()));
-        toast(`Aviso enviado a ${svc[a.service].name}. Mantén la calma, una unidad lo atenderá.`, 'success', { title: '112', iconName: 'siren' });
+        toast(`Aviso enviado a ${state.config.services[a.service].name}. Mantén la calma, una unidad lo atenderá.`, 'success', { title: '112', iconName: 'siren' });
         mine = await api('/my/alerts');
         draw();
       } catch (ex) { err.textContent = ex.message; err.hidden = false; btn.disabled = false; }

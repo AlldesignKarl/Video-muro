@@ -10,22 +10,36 @@ Se entra con Discord y cada jugador tiene su DNI con su foto de perfil de Discor
 - **Banco**: saldo, IBAN, movimientos, **nómina cada 24 h** según empleo y rango (desempleado: 500 €) y Bizum entre ciudadanos por DNI.
 - **Empleo**: puesto, rango, escalafón y sueldos. Solo lo cambia la administración.
 - **Multas y antecedentes**: ver y pagar multas, arrestos e incautaciones.
+- **Mis vehículos** (DGT): matricular hasta 6 vehículos con matrícula española aleatoria (250 €) o personalizada (1.500 €). La policía ve de quién es cada matrícula.
+- **Licencias de armas**: cada licencia autoriza **un arma concreta** del catálogo (Glock 17, Beretta M9, Remington 870...) y solo esa, con su número de licencia y número de serie. Edad mínima del personaje 21 años; no se puede sacar estando en busca y captura.
 - **Emergencias 112**: avisos a Policía, Bomberos o Sanitarios con ubicación y descripción.
+- **Llamar a la grúa**: aviso al Taller y Grúa eligiendo uno de tus vehículos, el motivo y la ubicación.
 
-**Zona Policial** (bloqueada salvo para agentes)
+Las zonas de servicio y el panel **solo aparecen en el menú de quien tiene permiso**; al resto ni les salen.
+
+En cada zona, **cada miembro se pone a sí mismo Disponible, Ocupado o Fuera de servicio**, y en la pestaña de personal se ven todos los registrados, quién está en línea y su estado.
+
+**Zona Policial** (logo de la Policía Nacional)
 - Avisos del 112 en tiempo real (atender, asignarse, cerrar).
-- Buscar a cualquier persona registrada (nombre, DNI, Roblox o Discord) y ver su ficha con su DNI.
+- Buscar a cualquier persona registrada (nombre, DNI, **matrícula**, Roblox o Discord) y ver su ficha con su DNI, sus **vehículos** y sus **licencias de armas** (se pueden retirar con motivo).
+- **Consultar matrícula** en la DGT: vehículo y titular.
+- **Agentes**: todos los policías registrados, en línea y su estado.
 - Poner **multas** (máximo 25.000 € cada una), **arrestos** (meses, motivo y descripción) e **incautaciones**. Queda guardado qué agente lo hizo. Hay un código penal rápido que rellena el motivo, el importe y los meses.
 - **Busca y captura**: automática con **más de 25.000 €** en multas sin pagar, o por orden manual de un agente. Se avisa a todos los policías.
 - **Vehículos buscados** (matrícula, o tipo de coche y color): todos los agentes reciben una notificación.
 
-**Zona de Emergencias** (Bomberos y Sanitarios): avisos del 112 de su servicio en tiempo real.
+**Zona de Emergencias** (logos de Bombers y SEM): avisos del 112 de su servicio en tiempo real y su personal.
+
+**Zona Grúa** (Taller y Grúa): avisos de grúa de los ciudadanos y lista de gruistas.
+
+Los logos oficiales se sirven desde Wikimedia Commons a través de `/img/logo/cnp`, `/img/logo/bombers` y `/img/logo/sem` (con un emblema de reserva si no responde).
 
 **Panel de Administración** (solo lo ve el propietario y quien él invite)
 - Todos los jugadores, quién está en línea, saldo y empleo.
 - Meter a jugadores en Policía Nacional, Guardia Civil, Mossos, Policía Local, Bomberos, Sanitarios y otros empleos, con su rango.
 - Dar o quitar dinero, echar de la tablet, bloquear el acceso y anular el DNI.
 - Invitar a otras personas al panel (solo el propietario).
+- **Dar control total** (canal del propietario) a otra persona: puede hacer lo mismo que el propietario. Solo el propietario principal se lo puede quitar y nadie puede actuar sobre él.
 - Registro de toda la actividad.
 
 Las notificaciones llegan al momento, con sonido, y también al navegador si la tablet está en segundo plano.

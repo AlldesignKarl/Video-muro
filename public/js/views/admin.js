@@ -1,12 +1,12 @@
 // Panel de Administración (solo propietario y administradores invitados).
 import { state, api, post } from '../api.js';
 import { html, icon, money, dateTime, timeAgo, toast, emptyState, loading, modal, confirmDialog, debounce } from '../ui.js';
-import { zoneBanner, tabs, FACTION_ICON } from './common.js';
+import { zoneBanner, tabs, factionIcon } from './common.js';
 
 const banner = () => zoneBanner({
   color: '#f2b84b', iconName: 'crown', title: 'Panel de Administración',
   subtitle: 'Zona especial · Solo la ve la administración del servidor',
-  end: html`<span class="pill pill-gold">${state.perms.owner ? 'Propietario' : 'Administrador'}</span><div style="margin-top:6px">${state.me.name}</div>`,
+  end: html`<span class="pill pill-gold">${state.perms.mainOwner ? 'Propietario' : state.perms.owner ? 'Control total' : 'Administrador'}</span><div style="margin-top:6px">${state.me.name}</div>`,
 });
 const adminTabs = (active) => tabs([
   { key: 'admin', label: 'Jugadores', icon: 'users' },
@@ -18,6 +18,7 @@ const FILTERS = {
   online: ['En línea', (u) => u.online],
   police: ['Policía', (u) => u.job.zone === 'police'],
   emergency: ['Emergencias', (u) => u.job.zone === 'emergency'],
+  tow: ['Grúa', (u) => u.job.zone === 'tow'],
   civil: ['Civiles', (u) => !u.job.zone],
   admins: ['Administración', (u) => u.isAdmin || u.isOwner],
   wanted: ['Busca y captura', (u) => u.wanted],
@@ -45,8 +46,8 @@ export async function usersView(el, _p, ctx) {
       <div class="grid grid-4 mb">
         <div class="card stat" style="--c:#f2b84b"><div class="stat-ico">${icon('users')}</div><div class="stat-val">${users.length}</div><div class="stat-lbl">Jugadores · ${count((u) => u.registered)} con DNI</div></div>
         <div class="card stat" style="--c:#22c55e"><div class="stat-ico">${icon('user')}</div><div class="stat-val">${count((u) => u.online)}</div><div class="stat-lbl">En línea ahora</div></div>
-        <div class="card stat" style="--c:#2f6bff"><div class="stat-ico">${icon('shield')}</div><div class="stat-val">${count((u) => u.job.zone === 'police')}</div><div class="stat-lbl">Agentes de policía</div></div>
-        <div class="card stat" style="--c:#ef4444"><div class="stat-ico">${icon('flame')}</div><div class="stat-val">${count((u) => u.job.zone === 'emergency')}</div><div class="stat-lbl">Bomberos y sanitarios</div></div>
+        <div class="card stat" style="--c:#2f6bff"><div class="stat-ico">${icon('logo:cnp')}</div><div class="stat-val">${count((u) => u.job.zone === 'police')}</div><div class="stat-lbl">Agentes de policía</div></div>
+        <div class="card stat" style="--c:#ef4444"><div class="stat-ico">${icon('logo:bombers')}</div><div class="stat-val">${count((u) => u.job.zone === 'emergency')}</div><div class="stat-lbl">Bomberos y sanitarios</div></div>
       </div>
       ${storage?.usage && state.perms.owner ? html`<div class="form-info mb">${icon('info')} Guardado en modo ahorro: ${storage.usage.writes} de ${storage.usage.maxWrites} guardados gratuitos este mes${storage.usage.writes >= storage.usage.maxWrites * 0.8 ? ' · casi en el límite: conecta una base de datos gratuita (Neon) en Vercel para quitarlo' : ''}.</div>` : ''}
       <div class="flex wrap mb">
@@ -61,7 +62,7 @@ export async function usersView(el, _p, ctx) {
         <td><span class="pill pill-c" style="--c:${u.job.color}">${u.job.rankName} · ${u.job.short}</span></td>
         <td class="num money">${money(u.money)}</td>
         <td><div class="flex wrap" style="gap:5px">
-          ${u.isOwner ? html`<span class="pill pill-gold">${icon('crown')} Dueño</span>` : u.isAdmin ? html`<span class="pill pill-gold">${icon('star')} Admin</span>` : ''}
+          ${u.mainOwner ? html`<span class="pill pill-gold">${icon('crown')} Dueño</span>` : u.isOwner ? html`<span class="pill pill-gold">${icon('crown')} Control total</span>` : u.isAdmin ? html`<span class="pill pill-gold">${icon('star')} Admin</span>` : ''}
           ${u.banned ? html`<span class="pill pill-danger">${icon('ban')} Bloqueado</span>` : ''}
           ${u.wanted ? html`<span class="pill pill-danger">${icon('target')} Busca</span>` : ''}
         </div></td>
@@ -87,8 +88,10 @@ export async function usersView(el, _p, ctx) {
 function manage(u, reload, ctx) {
   const F = state.config.factions;
   const isOwner = state.perms.owner;
+  const mainOwner = state.perms.mainOwner;
   const self = u.id === state.me.id;
-  const protectedUser = self || u.isOwner || (u.isAdmin && !isOwner);
+  // El dueño principal no se toca; a los de control total solo los gestiona el dueño principal.
+  const protectedUser = self || u.mainOwner || (u.isOwner && !mainOwner) || (u.isAdmin && !isOwner);
   const rankOptions = (fk, sel) => F[fk].ranks.map((r, i) => html`<option value="${i}" ${i === sel ? 'selected' : ''}>${i + 1}. ${r.name} — ${money(r.salary)}</option>`);
 
   const m = modal({
@@ -111,7 +114,7 @@ function manage(u, reload, ctx) {
       <div class="card" style="padding:16px">
         <div class="card-head" style="margin-bottom:10px"><h2>${icon('briefcase')} Empleo · canal de servicio</h2><span class="card-sub">Policía, bomberos, sanitarios...</span></div>
         <div class="faction-pick">
-          ${Object.entries(F).map(([k, f]) => html`<label><input type="radio" name="faction" value="${k}" ${k === u.job.faction ? 'checked' : ''}><span style="--c:${f.color}">${icon(FACTION_ICON[f.icon] || 'briefcase', 'i-sm')} ${f.name}</span></label>`)}
+          ${Object.entries(F).map(([k, f]) => html`<label><input type="radio" name="faction" value="${k}" ${k === u.job.faction ? 'checked' : ''}><span style="--c:${f.color}">${icon(factionIcon(k), 'i-sm')} ${f.name}</span></label>`)}
         </div>
         <div class="flex wrap mt">
           <select class="input grow" name="rank" style="min-width:220px">${rankOptions(u.job.faction, u.job.rank)}</select>
@@ -130,8 +133,15 @@ function manage(u, reload, ctx) {
 
       <div class="card" style="padding:16px">
         <div class="card-head" style="margin-bottom:10px"><h2>${icon('key')} Accesos y moderación</h2></div>
+        ${isOwner && !self && !u.mainOwner ? html`<div class="owner-grant ${u.isOwner ? 'on' : ''}">
+          <div class="og-ico">${icon('crown')}</div>
+          <div class="grow"><b>Canal del propietario · control total</b><span>${u.isOwner ? `${u.name} tiene el control total: puede hacer lo mismo que tú en la tablet.` : 'Dale acceso al canal del propietario: podrá hacer de todo (gestionar jugadores, dinero, empleos, administradores...).'}</span></div>
+          ${u.isOwner
+            ? (mainOwner ? html`<button type="button" class="btn btn-warn" id="toggle-owner" data-v="0">${icon('x')} Quitar control total</button>` : html`<span class="pill pill-gold">Control total</span>`)
+            : html`<button type="button" class="btn btn-gold" id="toggle-owner" data-v="1">${icon('crown')} Dar control total</button>`}
+        </div>` : ''}
         <div class="btn-row">
-          ${isOwner && !self && !u.isOwner ? (u.isAdmin
+          ${isOwner && !self && !u.isOwner && !u.mainOwner ? (u.isAdmin
             ? html`<button type="button" class="btn btn-warn" id="toggle-admin" data-v="0">${icon('crown')} Quitar acceso al panel</button>`
             : html`<button type="button" class="btn btn-gold" id="toggle-admin" data-v="1">${icon('crown')} Invitar al Panel de Administración</button>`) : ''}
           ${!protectedUser ? html`
@@ -139,7 +149,7 @@ function manage(u, reload, ctx) {
             ${u.banned
               ? html`<button type="button" class="btn btn-ok" id="ban" data-v="0">${icon('check')} Desbloquear</button>`
               : html`<button type="button" class="btn btn-danger" id="ban" data-v="1">${icon('ban')} Bloquear acceso</button>`}
-            ${u.registered ? html`<button type="button" class="btn btn-danger" id="reset">${icon('id')} Anular DNI</button>` : ''}` : html`<span class="muted" style="font-size:13px">${self ? 'Es tu propia cuenta.' : 'Solo el propietario puede moderar a otros administradores.'}</span>`}
+            ${u.registered ? html`<button type="button" class="btn btn-danger" id="reset">${icon('id')} Anular DNI</button>` : ''}` : html`<span class="muted" style="font-size:13px">${self ? 'Es tu propia cuenta.' : u.mainOwner ? 'Es el propietario principal de la tablet.' : u.isOwner ? 'Solo el propietario principal puede moderar a quien tiene el control total.' : 'Solo el propietario puede moderar a otros administradores.'}</span>`}
         </div>
         <p class="hint" style="margin:10px 0 0">«Echar» cierra su sesión al momento. «Bloquear» además le impide volver a entrar hasta que lo desbloquees.</p>
       </div>`,
@@ -168,6 +178,15 @@ function manage(u, reload, ctx) {
         const v = e.currentTarget.dataset.v === '1';
         if (!await confirmDialog({ title: v ? 'Invitar al panel' : 'Quitar acceso', message: v ? `${u.name} podrá ver a todos los jugadores, cambiar empleos, meter a gente en la policía y echar de la tablet.` : `${u.name} dejará de ver el Panel de Administración.`, confirmText: v ? 'Dar acceso' : 'Quitar acceso', iconName: 'crown' })) return;
         try { await post(`/admin/users/${encodeURIComponent(u.id)}/admin`, { isAdmin: v }); await after(v ? `${u.name} ya tiene acceso al panel` : `${u.name} ya no tiene acceso al panel`); } catch (ex) { toast(ex.message, 'danger'); }
+      });
+      form.querySelector('#toggle-owner')?.addEventListener('click', async (e) => {
+        const v = e.currentTarget.dataset.v === '1';
+        if (!await confirmDialog({
+          title: v ? 'Dar control total' : 'Quitar control total',
+          message: v ? `${u.name} entrará en el canal del propietario y podrá hacer de todo en la tablet: gestionar jugadores, dar dinero, cambiar empleos, invitar administradores y echar a gente. Solo tú podrás quitárselo.` : `${u.name} dejará de tener el control total (seguirá como administrador).`,
+          confirmText: v ? 'Dar control total' : 'Quitar control total', danger: !v, iconName: 'crown',
+        })) return;
+        try { await post(`/admin/users/${encodeURIComponent(u.id)}/owner`, { isOwner: v }); await after(v ? `${u.name} ya tiene el control total` : `${u.name} ya no tiene el control total`); } catch (ex) { toast(ex.message, 'danger'); }
       });
       form.querySelector('#kick')?.addEventListener('click', async () => {
         if (!await confirmDialog({ title: 'Echar de la tablet', message: `Se cerrará la sesión de ${u.name} en todos sus dispositivos.`, confirmText: 'Echar', danger: true, iconName: 'door' })) return;
@@ -200,6 +219,9 @@ const ACTIONS = {
   bizum: ['Bizum', '#22c55e'], cambio_empleo: ['Cambio de empleo', '#a855f7'], ajuste_dinero: ['Ajuste de dinero', '#f2b84b'],
   expulsado: ['Expulsado', '#ef4444'], bloqueado: ['Bloqueado', '#ef4444'], desbloqueado: ['Desbloqueado', '#22c55e'],
   acceso_admin: ['Acceso al panel', '#f2b84b'], quitar_admin: ['Acceso retirado', '#f2b84b'],
+  acceso_propietario: ['Control total', '#f2b84b'], quitar_propietario: ['Control total retirado', '#f2b84b'], propietario: ['Propietario', '#f2b84b'],
+  vehiculo_matriculado: ['Matriculación', '#38bdf8'], vehiculo_baja: ['Baja de vehículo', '#94a3b8'],
+  licencia_armas: ['Licencia de armas', '#0ea5e9'], licencia_retirada: ['Licencia retirada', '#ef4444'],
 };
 
 export async function logsView(el, _p, ctx) {

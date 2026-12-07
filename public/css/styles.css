@@ -584,3 +584,87 @@ table.table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
 .faction-pick span:hover { border-color: color-mix(in srgb, var(--c) 60%, transparent); }
 .faction-pick input:checked + span { border-color: var(--c); background: color-mix(in srgb, var(--c) 18%, transparent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--c) 18%, transparent); }
 .modal .card { background: rgba(255, 255, 255, .025); }
+
+/* ---------- Logos oficiales (CNP, Bombers, SEM) ---------- */
+.i-logo { object-fit: contain; stroke: none; display: block; }
+.zb-ico:has(.i-logo), .jh-ico:has(.i-logo), .sp-ico:has(.i-logo), .nav-ico:has(.i-logo), .q-ico:has(.i-logo),
+.stat-ico:has(.i-logo), .t-ico:has(.i-logo), .uc-logo:has(.i-logo), .mh-ico:has(.i-logo) { background: #fff !important; padding: 3px; }
+.zb-ico .i-logo, .jh-ico .i-logo, .sp-ico .i-logo, .nav-ico .i-logo, .q-ico .i-logo, .stat-ico .i-logo, .t-ico .i-logo { width: 100% !important; height: 100% !important; }
+.zone-banner .zb-ico:has(.i-logo) { width: 60px; height: 60px; padding: 4px; }
+.service-pick input:checked + .sp .sp-ico:has(.i-logo) { box-shadow: 0 0 0 3px var(--c); }
+.pill .i-logo, .tab .i-logo, .faction-pick .i-logo { background: #fff; border-radius: 4px; padding: 1px; }
+
+/* ---------- Estado de servicio ---------- */
+.duty-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--c); box-shadow: 0 0 8px var(--c); display: inline-block; flex: none; }
+.duty-pill { gap: 6px; }
+.duty-switch { display: inline-flex; gap: 4px; padding: 4px; border-radius: 12px; background: rgba(5, 8, 14, .45); border: 1px solid var(--line-2); }
+.duty-switch button { display: inline-flex; align-items: center; gap: 6px; padding: 6px 10px; border-radius: 9px; border: 1px solid transparent; background: transparent; color: var(--muted); font: 600 12.5px var(--font); cursor: pointer; white-space: nowrap; }
+.duty-switch button:hover { color: var(--text); background: rgba(255, 255, 255, .05); }
+.duty-switch button.on { color: #fff; background: color-mix(in srgb, var(--c) 22%, transparent); border-color: color-mix(in srgb, var(--c) 60%, transparent); }
+.duty-switch button:disabled { opacity: .6; cursor: wait; }
+.zone-banner .zb-end .duty-switch { margin-left: auto; }
+@media (max-width: 760px) { .zone-banner { flex-wrap: wrap; } .zone-banner .zb-end { margin-left: 0; text-align: left; width: 100%; } }
+
+.units-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(270px, 1fr)); gap: 12px; }
+.unit-card { display: flex; gap: 13px; align-items: center; padding: 13px 14px; border-radius: 16px; background: var(--surface); border: 1px solid var(--line); border-left: 3px solid var(--c); }
+.unit-card:not(.is-online) { opacity: .62; }
+.uc-photo { position: relative; flex: none; }
+.uc-photo img { width: 54px; height: 54px; border-radius: 14px; object-fit: cover; background: #1e293b; }
+.uc-photo .online-dot { position: absolute; right: -3px; bottom: -3px; width: 13px; height: 13px; border: 2px solid var(--surface-solid); }
+.uc-main { min-width: 0; display: grid; gap: 4px; }
+.uc-main b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.uc-rank { display: flex; align-items: center; gap: 7px; font-size: 13px; color: var(--muted); }
+.uc-logo { width: 22px; height: 22px; border-radius: 6px; display: grid; place-items: center; background: color-mix(in srgb, var(--f) 22%, transparent); color: var(--f); flex: none; }
+.uc-logo .i { width: 15px; height: 15px; }
+.uc-logo:has(.i-logo) { padding: 1px; }
+.uc-logo .i-logo { width: 100%; height: 100%; }
+.uc-foot { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 12px; }
+.units-strip { display: flex; gap: 10px; flex-wrap: wrap; }
+.unit-chip { display: flex; align-items: center; gap: 10px; padding: 8px 12px 8px 8px; border-radius: 14px; background: rgba(255, 255, 255, .03); border: 1px solid var(--line); border-left: 3px solid var(--f); }
+.unit-chip img { width: 34px; height: 34px; border-radius: 10px; object-fit: cover; }
+.unit-chip b { display: block; font-size: 13.5px; }
+.unit-chip span { font-size: 12px; color: var(--muted); }
+
+/* ---------- Vehículos ---------- */
+.plate-preview { display: flex; justify-content: center; padding: 18px; border-radius: 14px; background: rgba(255, 255, 255, .03); border: 1px dashed var(--line-2); }
+.plate-preview .plate { transform: scale(1.35); }
+.veh-card { display: flex; align-items: center; gap: 14px; padding: 13px 14px; border-radius: 14px; background: rgba(255, 255, 255, .025); border: 1px solid var(--line); }
+.veh-card .row-main { display: grid; gap: 2px; }
+
+/* ---------- Licencias de armas ---------- */
+.weapon-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; }
+.weapon-card { display: grid; gap: 6px; padding: 16px; border-radius: 16px; background: var(--surface); border: 1px solid var(--line); }
+.weapon-card.owned { border-color: rgba(34, 197, 94, .45); background: rgba(34, 197, 94, .06); }
+.weapon-card > b { font-size: 16.5px; margin-top: 4px; }
+.weapon-card > .muted { font-size: 12.5px; }
+.wc-top { display: flex; justify-content: space-between; align-items: center; }
+.wc-ico { width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; background: rgba(14, 165, 233, .14); color: #7dd3fc; }
+.wc-foot { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-top: 6px; flex-wrap: wrap; }
+.license-card { border-radius: 16px; overflow: hidden; background: linear-gradient(135deg, #e8f0e3, #c9dcc2 55%, #b6cfae); color: #10240f; box-shadow: var(--shadow); font-family: Arial, sans-serif; }
+.license-card.revoked { filter: grayscale(1); opacity: .7; }
+.lc-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 9px 14px; background: #1f5130; color: #fff; font-size: 10.5px; letter-spacing: .06em; }
+.lc-head b { font-size: 12.5px; letter-spacing: .08em; }
+.lc-body { display: flex; gap: 12px; padding: 12px 14px; }
+.lc-body img { width: 70px; height: 86px; object-fit: cover; border-radius: 6px; background: #dfe8da; border: 1px solid rgba(0, 0, 0, .15); flex: none; }
+.lc-body > div { min-width: 0; display: grid; gap: 1px; }
+.lc-k { font-size: 9.5px; text-transform: uppercase; letter-spacing: .08em; color: #3e5f3a; font-weight: 700; margin-top: 4px; }
+.lc-v { font-size: 13px; font-weight: 700; }
+.lc-weapon { font-size: 15.5px; color: #7a1414; }
+.lc-weapon span { font-size: 12px; color: #3e5f3a; font-weight: 600; }
+.lc-row { display: flex; gap: 16px; flex-wrap: wrap; }
+.lc-foot { padding: 7px 14px; background: rgba(0, 0, 0, .08); font-size: 11.5px; font-weight: 700; display: flex; align-items: center; gap: 6px; }
+.lc-foot span { display: inline-flex; align-items: center; gap: 6px; }
+
+/* ---------- Grúa ---------- */
+.tow-hero { display: flex; align-items: center; gap: 14px; padding: 14px; border-radius: 14px; background: color-mix(in srgb, var(--c) 12%, transparent); border: 1px solid color-mix(in srgb, var(--c) 35%, transparent); }
+.tow-hero .th-ico { width: 52px; height: 52px; border-radius: 15px; display: grid; place-items: center; background: var(--c); color: #fff; }
+.tow-hero .th-ico .i { width: 28px; height: 28px; }
+.tow-hero b { display: block; font-size: 16px; }
+.tow-hero span { font-size: 13px; color: var(--muted); }
+
+/* ---------- Control total (canal del propietario) ---------- */
+.owner-grant { display: flex; align-items: center; gap: 14px; padding: 14px; border-radius: 14px; margin-bottom: 14px; background: rgba(242, 184, 75, .07); border: 1px solid rgba(242, 184, 75, .3); flex-wrap: wrap; }
+.owner-grant.on { background: rgba(242, 184, 75, .14); border-color: rgba(242, 184, 75, .55); }
+.owner-grant .og-ico { width: 44px; height: 44px; border-radius: 13px; display: grid; place-items: center; background: linear-gradient(135deg, #f6c862, #d9962a); color: #1d1405; flex: none; }
+.owner-grant b { display: block; }
+.owner-grant span { font-size: 13px; color: var(--muted); }

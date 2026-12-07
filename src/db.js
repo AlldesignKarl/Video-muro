@@ -51,6 +51,11 @@ function migrate() {
   if (!cols.has('is_owner')) conn.exec('ALTER TABLE users ADD COLUMN is_owner INTEGER NOT NULL DEFAULT 0');
   if (!cols.has('guest')) conn.exec('ALTER TABLE users ADD COLUMN guest INTEGER NOT NULL DEFAULT 0');
   if (!cols.has('roblox_id')) conn.exec('ALTER TABLE users ADD COLUMN roblox_id INTEGER');
+  // owner_by: quién le dio el control total (NULL = propietario principal).
+  if (!cols.has('owner_by')) conn.exec('ALTER TABLE users ADD COLUMN owner_by TEXT');
+  // Estado de servicio que se pone cada agente: disponible, ocupado o fuera (de servicio).
+  if (!cols.has('duty_status')) conn.exec("ALTER TABLE users ADD COLUMN duty_status TEXT NOT NULL DEFAULT 'fuera'");
+  if (!cols.has('duty_at')) conn.exec('ALTER TABLE users ADD COLUMN duty_at INTEGER');
 }
 
 const SCHEMA = `
@@ -168,6 +173,35 @@ CREATE TABLE IF NOT EXISTS events (
   created_at INTEGER NOT NULL
 );
 
+-- Vehículos matriculados por los ciudadanos. plate_key = matrícula sin espacios ni guiones.
+CREATE TABLE IF NOT EXISTS vehicles (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  plate TEXT NOT NULL,
+  plate_key TEXT NOT NULL UNIQUE,
+  type TEXT NOT NULL,
+  model TEXT NOT NULL,
+  color TEXT NOT NULL,
+  custom INTEGER NOT NULL DEFAULT 0,
+  created_at INTEGER NOT NULL
+);
+
+-- Licencias de armas: cada una autoriza un único arma.
+CREATE TABLE IF NOT EXISTS weapon_licenses (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  weapon_id TEXT NOT NULL,
+  weapon_name TEXT NOT NULL,
+  weapon_type TEXT NOT NULL,
+  license_class TEXT NOT NULL,
+  number TEXT NOT NULL UNIQUE,
+  serial TEXT NOT NULL UNIQUE,
+  price INTEGER NOT NULL,
+  status TEXT NOT NULL DEFAULT 'activa',
+  created_at INTEGER NOT NULL,
+  revoked_at INTEGER, revoked_by TEXT, revoked_label TEXT, revoked_reason TEXT
+);
+
 -- Operaciones gastadas en el almacén externo por mes (modo ahorro con Vercel Blob).
 CREATE TABLE IF NOT EXISTS store_usage (
   month TEXT PRIMARY KEY,
@@ -176,6 +210,8 @@ CREATE TABLE IF NOT EXISTS store_usage (
 );
 
 CREATE INDEX IF NOT EXISTS idx_alerts_status ON alerts(status, service);
+CREATE INDEX IF NOT EXISTS idx_vehicles_user ON vehicles(user_id);
+CREATE INDEX IF NOT EXISTS idx_weapons_user ON weapon_licenses(user_id);
 `;
 
 if (snapshot) removeFiles();
