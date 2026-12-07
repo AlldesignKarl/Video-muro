@@ -5,21 +5,11 @@ const UA = 'RPTablet/1.0 (roleplay tablet; logo cache)';
 const SIZE = 330;
 const TIMEOUT = 7000;
 
-// Por orden: el primero que funcione. file = archivo de Commons; page = artículo de Wikipedia (imagen del artículo).
+// Archivos de Wikimedia Commons, por orden (el primero que funcione).
 const SOURCES = {
-  cnp: [
-    { file: 'Logotipo del Cuerpo Nacional de Policía de España.svg' },
-    { wiki: 'es', page: 'Policía Nacional (España)' },
-  ],
-  bombers: [
-    { wiki: 'ca', page: 'Cos de Bombers de la Generalitat de Catalunya' },
-    { wiki: 'es', page: 'Cuerpo de Bomberos de la Generalidad de Cataluña' },
-    { wiki: 'en', page: 'Corps of Firefighters of Catalonia' },
-  ],
-  sem: [
-    { wiki: 'ca', page: "Sistema d'Emergències Mèdiques" },
-    { wiki: 'es', page: 'Sistema de Emergencias Médicas (Cataluña)' },
-  ],
+  cnp: [{ file: 'Logotipo del Cuerpo Nacional de Policía de España.svg' }],
+  bombers: [{ file: 'Bombers.svg' }],                // Bombers de la Generalitat de Catalunya
+  sem: [{ file: 'Emergències mèdiques.svg' }],      // SEM · Sistema d'Emergències Mèdiques
 };
 
 // Emblemas de reserva (por si Wikimedia no responde).
@@ -37,15 +27,9 @@ const json = async (url) => {
 };
 
 async function resolve(src) {
-  if (src.file) {
-    const u = `https://commons.wikimedia.org/w/api.php?action=query&format=json&formatversion=2&prop=imageinfo&iiprop=url&iiurlwidth=${SIZE}&titles=${encodeURIComponent(`File:${src.file}`)}`;
-    const page = (await json(u))?.query?.pages?.[0];
-    const info = page?.imageinfo?.[0];
-    return [info?.thumburl, info?.url].filter(Boolean);
-  }
-  const u = `https://${src.wiki}.wikipedia.org/w/api.php?action=query&format=json&formatversion=2&redirects=1&prop=pageimages&piprop=thumbnail|original&pithumbsize=${SIZE}&titles=${encodeURIComponent(src.page)}`;
-  const page = (await json(u))?.query?.pages?.[0];
-  return [page?.thumbnail?.source, page?.original?.source].filter(Boolean);
+  const u = `https://commons.wikimedia.org/w/api.php?action=query&format=json&formatversion=2&prop=imageinfo&iiprop=url&iiurlwidth=${SIZE}&titles=${encodeURIComponent(`File:${src.file}`)}`;
+  const info = (await json(u))?.query?.pages?.[0]?.imageinfo?.[0];
+  return [info?.thumburl, info?.url].filter(Boolean);
 }
 
 const cache = new Map(); // name -> { type, bytes, source }
@@ -78,35 +62,10 @@ async function load(name) {
   return { attempts };
 }
 
-// Búsquedas fijas para encontrar el archivo del logo en Commons (solo para ?list=1).
-const SEARCH = {
-  cnp: ['Logotipo Cuerpo Nacional de Policía'],
-  bombers: ['Bombers Generalitat de Catalunya logo', 'Bombers Generalitat logotip'],
-  sem: ["Sistema d'Emergències Mèdiques logo", 'SEM Catalunya logotip'],
-};
-
-async function listCandidates(name) {
-  const out = { pageFiles: {}, search: {} };
-  for (const src of SOURCES[name].filter((x) => x.page)) {
-    try {
-      const u = `https://${src.wiki}.wikipedia.org/w/api.php?action=query&format=json&formatversion=2&redirects=1&prop=images&imlimit=50&titles=${encodeURIComponent(src.page)}`;
-      out.pageFiles[`${src.wiki}:${src.page}`] = ((await json(u))?.query?.pages?.[0]?.images || []).map((i) => i.title);
-    } catch (err) { out.pageFiles[`${src.wiki}:${src.page}`] = err.message; }
-  }
-  for (const term of SEARCH[name] || []) {
-    try {
-      const u = `https://commons.wikimedia.org/w/api.php?action=query&format=json&formatversion=2&list=search&srnamespace=6&srlimit=20&srsearch=${encodeURIComponent(term)}`;
-      out.search[term] = ((await json(u))?.query?.search || []).map((r) => r.title);
-    } catch (err) { out.search[term] = err.message; }
-  }
-  return out;
-}
-
 /** GET /img/logo/:name -> imagen del logo (PNG). Con ?info=1 dice de dónde sale. */
 export async function logo(req, res) {
   const name = String(req.params.name || '').replace(/\.(png|svg)$/, '');
   if (!SOURCES[name]) return res.status(404).end();
-  if (req.query.list) return res.set('Cache-Control', 'no-store').json(await listCandidates(name));
   const found = await load(name);
   if (req.query.info) return res.set('Cache-Control', 'no-store').json({ name, source: found?.source || null, attempts: found?.attempts });
   if (!found?.bytes) {
