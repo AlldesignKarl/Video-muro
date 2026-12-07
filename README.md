@@ -58,7 +58,11 @@ Necesitas **Node.js 22** (o Docker) y un servidor encendido 24/7 con HTTPS, o un
 
 La base de datos es un archivo SQLite (`data/tablet.db`). Si lo alojas en Railway, Render o similar, monta un **volumen persistente** en `data/` para no perder los datos al reiniciar.
 
-### En Vercel
+### En Vercel (un clic)
+
+[![Deploy con Vercel](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https%3A%2F%2Fgithub.com%2FAlldesignKarl%2FVideo-muro&project-name=castelldefels-rp&repository-name=castelldefels-rp&stores=%5B%7B%22type%22%3A%22blob%22%2C%22access%22%3A%22private%22%7D%5D)
+
+El botón crea el proyecto y un almacén Vercel Blob privado para los datos. Al terminar, abre tu enlace `*.vercel.app` y **entra tú primero**: la primera cuenta es la del propietario (mientras no pongas `OWNER_DISCORD_IDS`).
 
 Vercel no tiene disco persistente, así que la tablet guarda una copia comprimida de la base de datos fuera:
 

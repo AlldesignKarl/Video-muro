@@ -56,7 +56,7 @@ if (!process.env.VERCEL) {
   app.listen(settings.port, () => {
     console.log(`📱 Tablet de ${SERVER_NAME} en ${settings.baseUrl} (puerto ${settings.port}, datos: ${settings.storage})`);
     if (!settings.discordClientId) console.warn('⚠️  Falta DISCORD_CLIENT_ID / DISCORD_CLIENT_SECRET: el login con Discord no funcionará.');
-    if (!settings.ownerIds.length && !settings.ownerKey) console.warn('⚠️  Falta OWNER_DISCORD_IDS u OWNER_KEY: nadie verá el Panel de Administración.');
+    if (!settings.ownerIds.length) console.warn('👑 Sin OWNER_DISCORD_IDS: la primera cuenta que entre será la del propietario.');
     if (settings.guestLogin) console.warn('👤 Acceso provisional sin Discord activado.');
     if (settings.devLogin) console.warn('🧪 DEV_LOGIN activado: se puede entrar sin Discord. Desactívalo en el servidor real.');
   });

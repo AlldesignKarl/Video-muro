@@ -35,6 +35,15 @@ export function destroySessions(userId) {
   db.prepare('DELETE FROM sessions WHERE user_id = ?').run(userId);
 }
 
+/** Si no hay ningún propietario configurado, la primera cuenta que entra pasa a serlo. */
+function maybeFirstOwner(userId) {
+  if (settings.ownerIds.length) return;
+  const owners = db.prepare('SELECT COUNT(*) AS n FROM users WHERE is_owner = 1').get().n;
+  if (owners) return;
+  db.prepare('UPDATE users SET is_owner = 1, is_admin = 1 WHERE id = ?').run(userId);
+  log(q.user(userId), 'propietario', q.user(userId), 'Primera cuenta de la tablet: propietario automático');
+}
+
 function upsertDiscordUser({ id, username, display_name, avatar }) {
   const now = Date.now();
   const existing = q.user(id);
@@ -44,6 +53,7 @@ function upsertDiscordUser({ id, username, display_name, avatar }) {
   } else {
     db.prepare('INSERT INTO users (id, username, display_name, avatar, created_at, last_login) VALUES (?, ?, ?, ?, ?, ?)')
       .run(id, username, display_name, avatar, now, now);
+    maybeFirstOwner(id);
   }
   return q.user(id);
 }
@@ -145,6 +155,7 @@ authRouter.post('/auth/guest', (req, res) => {
   const now = Date.now();
   db.prepare('INSERT INTO users (id, username, display_name, avatar, created_at, last_login, guest) VALUES (?, ?, ?, NULL, ?, ?, 1)')
     .run(id, name.toLowerCase().replace(/\s+/g, '_'), name, now, now);
+  maybeFirstOwner(id);
   const user = q.user(id);
   createSession(res, id);
   claimPendingOwner(req, res, user);
