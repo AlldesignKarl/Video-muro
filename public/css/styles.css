@@ -129,7 +129,7 @@ svg { flex-shrink: 0; }
 
 /* ---------- Arranque ---------- */
 .boot { flex: 1; display: grid; place-items: center; }
-.boot-logo { width: 74px; height: 86px; background: url(/img/logo.svg) center/contain no-repeat; animation: pulse 1.6s ease-in-out infinite; }
+.boot-logo { width: 96px; height: 96px; border-radius: 50%; background: url(/img/icon-192.png) center/contain no-repeat; animation: pulse 1.6s ease-in-out infinite; }
 @keyframes pulse { 50% { opacity: .45; transform: scale(.96); } }
 
 /* ---------- Iconos ---------- */
@@ -733,7 +733,6 @@ table.table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
   box-shadow: 0 0 0 1px rgba(255, 255, 255, .06), 0 24px 70px rgba(0, 0, 0, .55), 0 0 60px rgba(47, 107, 255, .35);
   animation: splash-in .7s cubic-bezier(.2, .8, .2, 1) both; user-select: none;
 }
-.splash-logo.is-fallback { object-fit: contain; border-radius: 0; box-shadow: none; width: min(40vmin, 240px); }
 .btn-enter {
   position: relative; display: inline-flex; align-items: center; gap: 10px; padding: 16px 54px; border-radius: 999px; border: 0; cursor: pointer;
   font: inherit; font-size: 19px; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; color: #fff;

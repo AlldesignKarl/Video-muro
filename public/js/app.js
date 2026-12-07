@@ -83,7 +83,7 @@ function notify({ title, message, kind = 'info', color, iconName, urgent = false
   toast(message, kind, { title, color, iconName, urgent, onClick: link ? () => go(link) : null });
   beep(sound);
   if (document.hidden && 'Notification' in window && Notification.permission === 'granted') {
-    try { new Notification(title, { body: message, icon: '/img/logo.svg', tag: String(Date.now()) }); } catch { /* sin permiso */ }
+    try { new Notification(title, { body: message, icon: '/img/icon-192.png', tag: String(Date.now()) }); } catch { /* sin permiso */ }
   }
 }
 
@@ -286,7 +286,7 @@ function renderLogin() {
       <div>
         <div class="lock-clock" id="lock-clock"></div>
         <div class="lock-date" id="lock-date"></div>
-        <div class="lock-brand"><img src="${SERVER_LOGO}" alt="" id="brand-logo"><div><b>${config.serverName}</b><span>Servidor de rol · Emergency Response: Liberty County</span></div></div>
+        <div class="lock-brand"><img src="${SERVER_LOGO}" alt=""><div><b>${config.serverName}</b><span>Servidor de rol · Emergency Response: Liberty County</span></div></div>
       </div>
       <div class="login-card">
         <h1>Bienvenido/a</h1>
@@ -316,8 +316,6 @@ function renderLogin() {
       </div>
     </div>`;
   tickClock();
-  const brand = document.getElementById('brand-logo');
-  brand?.addEventListener('error', () => { brand.src = '/img/logo.svg'; }, { once: true });
   const gf = document.getElementById('guest-form');
   if (gf) {
     gf.onsubmit = async (e) => {
@@ -353,7 +351,7 @@ function renderRegister() {
   root.innerHTML = html`
     <div class="app">
       <header class="appbar">
-        <img src="/img/logo.svg" alt="" style="width:30px;height:36px">
+        <img src="/img/icon-192.png" alt="" style="width:34px;height:34px;border-radius:50%">
         <div class="appbar-title"><b>Expedición del DNI</b></div>
         <div class="appbar-right"><button class="btn btn-sm btn-ghost" id="reg-logout">${icon('logout')} Salir</button></div>
       </header>
@@ -631,7 +629,7 @@ function updateChrome() {
    Arranque
    ========================================================= */
 /* ---------- Pantalla de entrada: logo del servidor y «Entrar» ---------- */
-const SERVER_LOGO = '/img/castelldefels-rp.png';
+const SERVER_LOGO = '/img/castelldefels-rp.webp';
 
 function renderSplash(data) {
   root.innerHTML = html`
@@ -642,7 +640,7 @@ function renderSplash(data) {
       <small class="splash-sub">${data.authenticated ? html`Entrarás como <b>${data.user.name}</b>` : 'Entrarás con tu cuenta de Discord: si ya tienes cuenta, recuperas todo lo que tenías.'}</small>
     </div>`;
   const img = document.getElementById('splash-logo');
-  img.addEventListener('error', () => { img.src = '/img/logo.svg'; img.classList.add('is-fallback'); }, { once: true });
+  img.addEventListener('error', () => { img.src = '/img/castelldefels-rp.png'; }, { once: true });
   document.getElementById('enter').onclick = () => {
     sessionStorage.setItem('crp_entered', '1');
     if (data.authenticated) return enter(data);
