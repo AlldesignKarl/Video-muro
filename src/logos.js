@@ -20,11 +20,11 @@ const SOURCES = {
     { article: 'es:Guardia Civil' }, { article: 'en:Civil Guard (Spain)' },
   ],
   gub: [
-    { file: 'Logotip de la Guàrdia Urbana de Barcelona.svg' }, { file: 'Logo Guàrdia Urbana de Barcelona.svg' }, { file: 'Guàrdia Urbana de Barcelona.svg' },
+    { file: 'Escut Guàrdia Urbana de Barcelona.png' },
     { article: 'ca:Guàrdia Urbana de Barcelona' }, { article: 'es:Guardia Urbana de Barcelona' }, { article: 'en:Guàrdia Urbana' },
   ],
   mapfre: [
-    { file: 'Mapfre logo.svg' }, { file: 'MAPFRE logo.svg' }, { file: 'Logo Mapfre.svg' },
+    { file: 'Mapfre logo.svg' },
     { article: 'es:Mapfre' }, { article: 'en:Mapfre' },
   ],
 };
@@ -73,7 +73,7 @@ async function load(name) {
       const urls = await resolve(src);
       if (!urls.length) { attempts.push({ src, result: 'sin imagen' }); continue; }
       for (const url of urls) {
-        if (!/^https:\/\/upload\.wikimedia\.org\//.test(url)) { attempts.push({ url, result: 'url no permitida' }); continue; }
+        if (!/^https:\/\/(upload|thumb)\.wikimedia\.org\//.test(url)) { attempts.push({ url, result: 'url no permitida' }); continue; }
         const img = await fetch(url, { headers: { 'User-Agent': UA }, signal: AbortSignal.timeout(TIMEOUT) });
         const type = (img.headers.get('content-type') || '').toLowerCase();
         if (!img.ok || !type.startsWith('image/')) { attempts.push({ url, result: `HTTP ${img.status} ${type}` }); continue; }
