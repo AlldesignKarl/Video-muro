@@ -96,6 +96,8 @@ admin.post('/users/:id/ban', (req, res) => {
   const u = target(req, { protect: true });
   const banned = !!req.body?.banned;
   db.prepare('UPDATE users SET banned = ? WHERE id = ?').run(banned ? 1 : 0, u.id);
+  // Bloquear es echarle del todo: también pierde el acceso al panel y el control total, si los tenía.
+  if (banned) db.prepare('UPDATE users SET is_admin = 0, admin_by = NULL, is_owner = 0, owner_by = NULL WHERE id = ?').run(u.id);
   if (banned) {
     destroySessions(u.id);
     disconnect(u.id);
@@ -168,7 +170,7 @@ const MOVE = [
   ['fines', 'user_id'], ['fines', 'officer_id'], ['arrests', 'user_id'], ['arrests', 'officer_id'],
   ['seizures', 'user_id'], ['seizures', 'officer_id'], ['wanted_vehicles', 'officer_id'], ['alerts', 'user_id'],
   ['transactions', 'user_id'], ['vehicles', 'user_id'], ['weapon_licenses', 'user_id'], ['joint_requests', 'from_id'],
-  ['users', 'admin_by'], ['users', 'owner_by'],
+  ['users', 'admin_by'], ['users', 'owner_by'], ['corps_posts', 'user_id'],
 ];
 
 admin.post('/users/:id/merge', requireOwner, (req, res) => {

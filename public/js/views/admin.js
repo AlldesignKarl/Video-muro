@@ -18,6 +18,9 @@ const roleOf = (u) => (u.mainOwner ? ['Dueño', 'crown'] : u.isOwner ? ['Control
 /** ¿Puedo quitarle el acceso al panel? El propietario a cualquiera; un moderador, a quien añadió él. */
 const canRemoveMod = (u) => u.isAdmin && !u.isOwner && !u.mainOwner && u.id !== state.me.id && (state.perms.owner || u.adminById === state.me.id);
 
+// Echar o bloquear desde Moderadores: solo el propietario (y al de control total, solo el principal).
+const canExpel = (u) => state.perms.owner && u.id !== state.me.id && !u.mainOwner && (!u.isOwner || state.perms.mainOwner);
+
 const MOD_TEXT = (name) => `${name} entrará en el Panel de Administración: podrá ver a todos los jugadores, cambiar empleos, meter a gente en la policía, echar de la tablet y añadir a otros moderadores.`;
 
 const FILTERS = {
@@ -309,8 +312,13 @@ export async function teamView(el, _p, ctx) {
             <img class="avatar" src="${u.avatar}" alt="" referrerpolicy="no-referrer">
             <div class="grow"><b>${u.name}${u.id === state.me.id ? ' (tú)' : ''}</b><span>@${u.username}${u.adminBy && !u.isOwner ? ` · lo añadió ${u.adminBy}` : ''}</span></div>
             <span class="pill pill-gold">${icon(roleOf(u)[1])} ${roleOf(u)[0]}</span>
-            ${canRemoveMod(u) ? html`<button class="btn btn-sm btn-ghost" data-remove="${u.id}" title="Quitar de moderador">${icon('x')}</button>` : ''}
+            ${canRemoveMod(u) || canExpel(u) ? html`<div class="team-actions">
+              ${canRemoveMod(u) ? html`<button class="btn btn-sm" data-remove="${u.id}" title="Deja de ver el panel, pero sigue jugando">${icon('x', 'i-sm')} Quitar</button>` : ''}
+              ${canExpel(u) ? html`<button class="btn btn-sm" data-kick="${u.id}" title="Le cierra la sesión: puede volver a entrar">${icon('door', 'i-sm')} Echar</button>
+                <button class="btn btn-sm btn-danger" data-ban="${u.id}" title="No puede volver a entrar y pierde el panel">${icon('ban', 'i-sm')} Bloquear</button>` : ''}
+            </div>` : ''}
           </div>`)}</div>
+          ${state.perms.owner ? html`<p class="hint" style="margin:12px 0 0"><b>Quitar</b>: deja de ver el panel pero sigue jugando. <b>Echar</b>: le cierra la tablet, puede volver a entrar. <b>Bloquear</b>: no puede volver a entrar y pierde el panel (se puede desbloquear en Jugadores).</p>` : ''}
         </div>
       </div>`;
     const input = el.querySelector('#tq');
@@ -325,6 +333,27 @@ export async function teamView(el, _p, ctx) {
           toast(`${u.name} ya es moderador.`, 'success');
           users = await api('/admin/users'); q = ''; draw();
         } catch (ex) { toast(ex.message, 'danger'); b.disabled = false; }
+      };
+    });
+    el.querySelectorAll('[data-kick]').forEach((b) => {
+      b.onclick = async () => {
+        const u = users.find((x) => x.id === b.dataset.kick);
+        if (!await confirmDialog({ title: 'Echar de la tablet', message: `Se le cerrará la tablet a ${u.name}. Podrá volver a entrar y sigue siendo moderador.`, confirmText: 'Echar', danger: true, iconName: 'door' })) return;
+        try {
+          await post(`/admin/users/${encodeURIComponent(u.id)}/kick`);
+          toast(`${u.name} ha sido echado de la tablet.`, 'success');
+        } catch (ex) { toast(ex.message, 'danger'); }
+      };
+    });
+    el.querySelectorAll('[data-ban]').forEach((b) => {
+      b.onclick = async () => {
+        const u = users.find((x) => x.id === b.dataset.ban);
+        if (!await confirmDialog({ title: 'Bloquear y expulsar', message: `${u.name} saldrá de la tablet, perderá el acceso al panel y no podrá volver a entrar hasta que lo desbloquees en Jugadores.`, confirmText: 'Bloquear', danger: true, iconName: 'ban' })) return;
+        try {
+          await post(`/admin/users/${encodeURIComponent(u.id)}/ban`, { banned: true });
+          toast(`${u.name} está bloqueado y fuera del panel.`, 'success');
+          users = await api('/admin/users'); draw();
+        } catch (ex) { toast(ex.message, 'danger'); }
       };
     });
     el.querySelectorAll('[data-remove]').forEach((b) => {

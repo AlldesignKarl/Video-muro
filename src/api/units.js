@@ -22,7 +22,7 @@ export function dutyOf(u, online) {
   return duty;
 }
 
-function unitOf(u, online) {
+export function unitOf(u, online) {
   return {
     id: u.id,
     name: rpName(u),

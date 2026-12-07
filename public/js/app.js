@@ -9,6 +9,7 @@ import * as E from './views/emergency.js';
 import * as A from './views/admin.js';
 import * as V from './views/assets.js';
 import * as J from './views/joint.js';
+import * as K from './views/corps.js';
 
 const root = document.getElementById('root');
 // Avisos en tiempo real: la tablet pregunta al servidor cada pocos segundos.
@@ -204,6 +205,12 @@ function connectEvents() {
     notify({ title: 'Radio conjunta', message: `${r.by.rankName} ${r.by.name} (${r.by.short}) va en camino: ${r.kind} · ${r.location}`, color: '#14b8a6', iconName: 'radio', sound: 'info', link: 'conjunta' });
   });
   on('alert:update');
+  // Canal del cuerpo: aviso discreto cuando otro agente publica o cambia un plan.
+  on('corps:update', (d) => {
+    if (!d.what || d.byId === state.me.id) return;
+    const f = state.config.factions[state.me.job.faction] || {};
+    notify({ title: `Canal ${f.short || 'del cuerpo'}`, message: `${d.what} · ${d.by}`, color: f.color || '#2f6bff', iconName: f.logo ? `logo:${f.logo}` : 'shield', sound: 'info', link: 'policia/canal' });
+  });
   on('vehicle:new', (v) => notify({
     title: 'Vehículo buscado', message: `${[v.plate, v.model, v.color].filter(Boolean).join(' · ')} — ${v.reason}`,
     color: '#2f6bff', iconName: 'car', urgent: true, sound: 'police', link: 'policia/vehiculos',
@@ -470,6 +477,7 @@ const ROUTES = [
   { path: '112', title: 'Emergencias 112', view: C.emergencyView },
   { path: 'grua', title: 'Llamar a la grúa', view: V.towView },
   { path: 'policia', title: 'Zona Policial', view: P.dashboardView, perm: 'police', zone: '#2f6bff' },
+  { path: 'policia/canal', title: 'Zona Policial · Canal del cuerpo', view: K.corpsView, perm: 'police', zone: '#2f6bff' },
   { path: 'policia/avisos', title: 'Zona Policial · Avisos', view: P.alertsView, perm: 'police', zone: '#2f6bff' },
   { path: 'policia/buscar', title: 'Zona Policial · Buscar persona', view: P.searchView, perm: 'police', zone: '#2f6bff' },
   { path: 'policia/persona/:id', title: 'Zona Policial · Ficha', view: P.personView, perm: 'police', zone: '#2f6bff' },

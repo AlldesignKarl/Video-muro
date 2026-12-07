@@ -168,6 +168,24 @@ CREATE INDEX IF NOT EXISTS idx_fines_user ON fines(user_id, status);
 CREATE INDEX IF NOT EXISTS idx_arrests_user ON arrests(user_id);
 CREATE INDEX IF NOT EXISTS idx_seizures_user ON seizures(user_id);
 CREATE INDEX IF NOT EXISTS idx_tx_user ON transactions(user_id, created_at);
+-- Canal de cada cuerpo policial: tablón (kind 'aviso') y planes u operativos (kind 'plan').
+CREATE TABLE IF NOT EXISTS corps_posts (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  corps TEXT NOT NULL,
+  kind TEXT NOT NULL,
+  user_id TEXT,
+  author_label TEXT,
+  title TEXT,
+  body TEXT,
+  place TEXT,
+  starts_at INTEGER,
+  status TEXT NOT NULL DEFAULT 'planificado',
+  pinned INTEGER NOT NULL DEFAULT 0,
+  going TEXT NOT NULL DEFAULT '[]',
+  created_at INTEGER NOT NULL,
+  updated_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_corps_posts ON corps_posts(corps, kind, created_at);
 CREATE TABLE IF NOT EXISTS events (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   type TEXT NOT NULL,

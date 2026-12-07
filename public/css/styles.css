@@ -716,6 +716,8 @@ table.table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
 .person-row { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 12px; background: rgba(255, 255, 255, .03); border: 1px solid var(--line); }
 .person-row .avatar { width: 40px; height: 40px; border-radius: 50%; object-fit: cover; flex: none; }
 .person-row b { display: block; font-size: 14.5px; }
+.team-actions { display: flex; gap: 6px; flex-wrap: wrap; flex-basis: 100%; padding-left: 52px; }
+.person-row { flex-wrap: wrap; }
 .person-row span:not(.pill) { font-size: 12.5px; color: var(--muted); }
 .person-row .grow { min-width: 0; }
 
@@ -746,3 +748,57 @@ table.table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
 .splash-sub b { color: var(--text); }
 @keyframes splash-in { from { opacity: 0; transform: translateY(14px) scale(.97); } to { opacity: 1; transform: none; } }
 @keyframes splash-pulse { 0%, 100% { opacity: .7; } 50% { opacity: 1; } }
+
+/* ---------- Canal de cada cuerpo policial ---------- */
+.corps-hero { display: flex; align-items: center; gap: 18px; padding: 20px 22px; margin-bottom: 16px; border-radius: var(--radius-lg); border: 1px solid color-mix(in srgb, var(--f) 40%, transparent);
+  background: linear-gradient(120deg, color-mix(in srgb, var(--f) 26%, transparent), rgba(255, 255, 255, .02) 60%); position: relative; overflow: hidden; }
+.corps-hero::after { content: ""; position: absolute; right: -60px; top: -60px; width: 220px; height: 220px; border-radius: 50%; background: radial-gradient(circle, color-mix(in srgb, var(--f) 30%, transparent), transparent 70%); pointer-events: none; }
+.corps-hero .ch-logo { width: 78px; height: 78px; flex: none; border-radius: 20px; display: grid; place-items: center; padding: 8px; background: rgba(255, 255, 255, .95); box-shadow: 0 10px 30px rgba(0, 0, 0, .35); }
+.corps-hero .ch-logo .i { width: 100%; height: 100%; }
+.corps-hero .ch-kicker { display: inline-flex; align-items: center; gap: 6px; font-size: 11.5px; letter-spacing: .08em; text-transform: uppercase; color: color-mix(in srgb, var(--f) 70%, #fff); font-weight: 700; }
+.corps-hero h1 { margin: 4px 0 2px; font-size: 26px; }
+.corps-hero p { margin: 0; color: var(--muted); font-size: 13.5px; }
+.corps-hero .ch-main { min-width: 0; }
+.corps-hero .ch-stats { margin-left: auto; display: flex; gap: 10px; z-index: 1; }
+.corps-hero .ch-stats div { min-width: 86px; text-align: center; padding: 10px 12px; border-radius: 14px; background: rgba(0, 0, 0, .25); border: 1px solid var(--line); }
+.corps-hero .ch-stats b { display: block; font-size: 22px; }
+.corps-hero .ch-stats span { font-size: 11.5px; color: var(--muted); }
+@media (max-width: 900px) { .corps-hero { flex-wrap: wrap; } .corps-hero .ch-stats { margin-left: 0; width: 100%; } .corps-hero .ch-stats div { flex: 1; } }
+.check { display: inline-flex; align-items: center; gap: 8px; font-size: 13.5px; color: var(--muted); cursor: pointer; }
+.check input { width: 16px; height: 16px; accent-color: var(--brand); }
+.corps-compose textarea { resize: vertical; min-height: 74px; }
+.corps-post { padding: 14px 16px; }
+.corps-post.is-pinned { border-color: rgba(245, 158, 11, .45); background: linear-gradient(120deg, rgba(245, 158, 11, .09), var(--surface) 50%); }
+.cp-head { display: flex; align-items: center; gap: 10px; }
+.cp-head b { display: block; font-size: 14.5px; }
+.cp-head span:not(.pill) { font-size: 12.5px; color: var(--muted); }
+.cp-body { margin-top: 10px; white-space: pre-wrap; line-height: 1.55; overflow-wrap: anywhere; }
+.avatar-empty { display: inline-grid; place-items: center; border-radius: 50%; background: rgba(255, 255, 255, .08); color: var(--muted); flex: none; }
+.section-title { display: flex; align-items: center; gap: 8px; margin: 18px 0 10px; font-size: 12.5px; font-weight: 700; letter-spacing: .07em; text-transform: uppercase; color: var(--muted); }
+.section-title:first-child { margin-top: 0; }
+.plans-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); gap: 14px; }
+.plan-card { padding: 16px; display: flex; flex-direction: column; gap: 12px; border-left: 3px solid #3b82f6; }
+.plan-card.status-en_curso { border-left-color: #f59e0b; box-shadow: 0 0 0 1px rgba(245, 158, 11, .25); }
+.plan-card.status-terminado, .plan-card.status-cancelado { opacity: .72; border-left-color: #475569; }
+.pc-head { display: flex; gap: 10px; align-items: flex-start; }
+.pc-head h3 { margin: 0 0 6px; font-size: 16.5px; }
+.pc-meta { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 12.5px; color: var(--muted); }
+.pc-meta span { display: inline-flex; align-items: center; gap: 5px; }
+.pc-body { white-space: pre-wrap; line-height: 1.5; font-size: 13.5px; color: #cbd5e1; overflow-wrap: anywhere; }
+.pc-going { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 12.5px; }
+.going-chip { display: inline-flex; align-items: center; gap: 6px; padding: 3px 9px 3px 3px; border-radius: 999px; background: rgba(255, 255, 255, .06); border: 1px solid var(--line); }
+.plan-card .btn-row { margin-top: auto; }
+.roster-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 10px; }
+.roster-row { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 14px; background: rgba(255, 255, 255, .03); border: 1px solid var(--line); }
+.roster-row .uc-photo { position: relative; flex: none; }
+.roster-row .uc-photo .online-dot { position: absolute; right: 0; bottom: 0; box-shadow: 0 0 0 2px #0b1020; }
+.roster-row b { display: block; font-size: 14px; }
+.roster-row span:not(.pill):not(.online-dot) { font-size: 12.5px; color: var(--muted); }
+.roster-row .grow { min-width: 0; }
+.corps-teaser { display: flex; gap: 16px; align-items: flex-start; border-color: color-mix(in srgb, var(--f) 35%, transparent); background: linear-gradient(120deg, color-mix(in srgb, var(--f) 14%, transparent), var(--surface) 55%); }
+.corps-teaser .ct-logo { width: 58px; height: 58px; flex: none; border-radius: 16px; padding: 6px; background: rgba(255, 255, 255, .95); display: grid; place-items: center; }
+.corps-teaser .ct-logo .i { width: 100%; height: 100%; }
+.corps-teaser .ct-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.corps-teaser .ct-cols p { margin: 4px 0 0; font-size: 13.5px; line-height: 1.45; }
+.corps-teaser .ct-lbl { font-size: 11.5px; letter-spacing: .07em; text-transform: uppercase; color: var(--muted); font-weight: 700; }
+@media (max-width: 900px) { .corps-teaser .ct-cols { grid-template-columns: 1fr; } }

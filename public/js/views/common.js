@@ -69,8 +69,10 @@ export function tabs(items, active, attr = 'go') {
 }
 
 export function policeTabs(active) {
+  const f = state.config.factions[state.me.job.faction];
   return tabs([
     { key: 'policia', label: 'Panel', icon: 'grid' },
+    ...(state.me.job.zone === 'police' && f ? [{ key: 'policia/canal', label: `Canal ${f.short}`, icon: factionIcon(state.me.job.faction) }] : []),
     { key: 'policia/avisos', label: 'Avisos 112', icon: 'siren' },
     { key: 'policia/buscar', label: 'Buscar persona', icon: 'search' },
     { key: 'policia/busca-captura', label: 'Busca y captura', icon: 'target' },

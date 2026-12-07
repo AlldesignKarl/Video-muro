@@ -12,7 +12,9 @@ const head = (active) => html`${policeBanner()}${policeTabs(active)}`;
    ========================================================= */
 export async function dashboardView(el, _p, ctx) {
   const load = async () => {
-    const [s, alerts, team] = await Promise.all([api('/police/stats'), api('/alerts?service=policia'), api('/units?zone=police')]);
+    const [s, alerts, team, corps] = await Promise.all([api('/police/stats'), api('/alerts?service=policia'), api('/units?zone=police'), api('/corps').catch(() => null)]);
+    const nextPlans = corps ? corps.plans.filter((p) => p.status === 'en_curso' || p.status === 'planificado').slice(0, 3) : [];
+    const pinned = corps?.posts.find((p) => p.pinned) || corps?.posts[0];
     const onDuty = team.units.filter((u) => u.duty !== 'fuera');
     const KIND = { multa: ['receipt', '#f59e0b', 'Multa'], arresto: ['gavel', '#ef4444', 'Arresto'], incautacion: ['package', '#a855f7', 'Incautación'] };
     el.innerHTML = html`
@@ -23,6 +25,16 @@ export async function dashboardView(el, _p, ctx) {
         <div class="card stat clickable" style="--c:#2f6bff" data-go="policia/vehiculos"><div class="stat-ico">${icon('car')}</div><div class="stat-val">${s.vehicles}</div><div class="stat-lbl">Vehículos buscados</div></div>
         <div class="card stat clickable" style="--c:#22c55e" data-go="policia/agentes"><div class="stat-ico">${icon('users')}</div><div class="stat-val">${team.units.filter((u) => u.duty === 'disponible').length}<span class="dim" style="font-size:16px"> / ${team.units.length}</span></div><div class="stat-lbl">Agentes disponibles · ${team.units.filter((u) => u.online).length} en línea</div></div>
       </div>
+      ${corps ? html`<div class="card mt corps-teaser clickable" data-go="policia/canal" style="--f:${corps.corps.color}">
+        <div class="ct-logo">${icon(`logo:${corps.corps.logo}`)}</div>
+        <div class="grow">
+          <div class="card-head" style="margin-bottom:6px"><h2>Canal ${corps.corps.short} · ${corps.corps.name}</h2><span class="btn btn-sm btn-ghost">Entrar al canal ${icon('chevron', 'i-sm')}</span></div>
+          <div class="ct-cols">
+            <div><span class="ct-lbl">${pinned?.pinned ? 'Aviso fijado' : 'Último mensaje'}</span>${pinned ? html`<p><b>${pinned.author.name}:</b> ${pinned.body.length > 140 ? pinned.body.slice(0, 140) + '…' : pinned.body}</p>` : html`<p class="dim">Aún no hay mensajes.</p>`}</div>
+            <div><span class="ct-lbl">Próximos planes</span>${nextPlans.length ? nextPlans.map((p) => html`<p>${p.status === 'en_curso' ? html`<span class="pill pill-warn">En curso</span> ` : ''}<b>${p.title}</b> <span class="dim">· ${p.going.length} ${p.going.length === 1 ? 'apuntado' : 'apuntados'}</span></p>`) : html`<p class="dim">Ningún plan abierto.</p>`}</div>
+          </div>
+        </div>
+      </div>` : ''}
       <div class="card mt">
         <div class="card-head"><h2>${icon('users')} Agentes en servicio</h2><button class="btn btn-sm btn-ghost" data-go="policia/agentes">Ver todos los agentes ${icon('chevron', 'i-sm')}</button></div>
         ${onDuty.length ? html`<div class="units-strip">${onDuty.map((u) => html`<div class="unit-chip" style="--f:${u.job.color}"><img src="${u.avatar}" alt="" referrerpolicy="no-referrer"><div><b>${u.name}</b><span>${u.job.rankName} · ${u.job.short}</span></div>${dutyPill(u.duty)}</div>`)}</div>`
@@ -54,7 +66,7 @@ export async function dashboardView(el, _p, ctx) {
     el.querySelector('#plate-check').onclick = () => plateLookup(ctx);
   };
   await load();
-  ctx.onEvent = (type) => { if (/^(alert|vehicle|wanted|record|duty)/.test(type)) load(); };
+  ctx.onEvent = (type) => { if (/^(alert|vehicle|wanted|record|duty|corps)/.test(type)) load(); };
 }
 
 /** Consulta de matrícula en la DGT: vehículo y titular. */
@@ -129,7 +141,7 @@ export async function alertsBoard(el, ctx, { service, header, services }) {
 }
 
 export async function alertsView(el, _p, ctx) {
-  await alertsBoard(el, ctx, { service: 'policia', header: () => head('policia/avisos') });
+  await alertsBoard(el, ctx, { service: 'policia', header: () => html`${head('policia/avisos')}<div class="form-info mb">${icon('info')} Los avisos 112 son conjuntos: los ven y atienden todos los cuerpos (CNP, Guardia Civil, Mossos y Policía Local). Lo interno de cada cuerpo va en su canal.</div>` });
 }
 
 /* =========================================================
