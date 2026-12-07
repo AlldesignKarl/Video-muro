@@ -43,7 +43,7 @@ export async function robloxAvatar(req, res) {
     const t = out?.data?.[0];
     if (t?.state !== 'Completed' || !/^https:\/\/[a-z0-9.-]+\.rbxcdn\.com\//.test(t.imageUrl || '')) return fallback();
     const img = await fetch(t.imageUrl, { signal: AbortSignal.timeout(8000) });
-    const type = img.headers.get('content-type') || '';
+    const type = (img.headers.get('content-type') || '').toLowerCase();
     if (!img.ok || !type.startsWith('image/')) return fallback();
     const bytes = Buffer.from(await img.arrayBuffer());
     // El navegador la guarda 1 hora y la caché de Vercel 1 día (si cambia de avatar, se ve al día siguiente).
