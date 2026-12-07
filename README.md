@@ -7,7 +7,7 @@ Se entra con Discord y cada jugador tiene su DNI con su foto de perfil de Discor
 
 **Ciudadanos** (menú de 3 rayas)
 - **DNI** con el diseño del DNI español actual (anverso y reverso, zona MRZ, chip, CAN). La foto es el **avatar de Roblox** del jugador (se comprueba que el usuario exista al sacarse el DNI); si no tiene, la de Discord. Se gira al pulsarlo.
-- **Banco**: saldo, IBAN, movimientos, **nómina cada 24 h** según empleo y rango (desempleado: 500 €) y Bizum entre ciudadanos por DNI.
+- **Banco**: saldo, IBAN, movimientos, **nómina cada 24 h** según empleo y rango (desempleado: 500 €) más el sueldo del cargo del servidor si lo tiene (Staff 2.500 €, Cofundador 3.500 €, Fundador 5.000 €), y Bizum entre ciudadanos por DNI.
 - **Empleo**: puesto, rango, escalafón y sueldos. Solo lo cambia la administración.
 - **Multas y antecedentes**: ver y pagar multas, arrestos e incautaciones.
 - **Mis vehículos** (DGT): matricular hasta 6 vehículos con matrícula española aleatoria (250 €) o personalizada (1.500 €). La policía ve de quién es cada matrícula.
@@ -15,7 +15,7 @@ Se entra con Discord y cada jugador tiene su DNI con su foto de perfil de Discor
 - **Emergencias 112**: avisos a Policía, Bomberos o Sanitarios con ubicación y descripción.
 - **Llamar a la grúa**: aviso al Taller y Grúa eligiendo uno de tus vehículos, el motivo y la ubicación.
 
-Las zonas de servicio y el panel **solo aparecen en el menú de quien tiene permiso**; al resto ni les salen.
+Las zonas de servicio **van solo por el puesto de trabajo**, también para el propietario y la administración: un agente de la CNP solo ve la Zona Policial (y la Radio conjunta), un sanitario la de Emergencias, un gruista la Zona Grúa; los desempleados, taxistas, etc. no ven ninguna. El panel de administración solo lo ven el propietario y quien él invite. A quien no tiene permiso **ni le sale en el menú**.
 
 En cada zona, **cada miembro se pone a sí mismo Disponible, Ocupado o Fuera de servicio**, y en la pestaña de personal se ven todos los registrados, quién está en línea y su estado.
 
@@ -32,6 +32,8 @@ En cada zona, **cada miembro se pone a sí mismo Disponible, Ocupado o Fuera de 
 
 **Zona Grúa** (Taller y Grúa): avisos de grúa de los ciudadanos y lista de gruistas.
 
+**Radio conjunta** (todos los servicios: policía, bomberos, sanitarios y grúa): se piden ayuda entre ellos eligiendo el servicio y el tipo de ayuda (refuerzos, herido grave, incendio, retirar vehículo...), la ubicación y si es urgente. Le suena al servicio al que se pide; sus miembros pulsan «Voy en camino» y a quien la pidió le llega el aviso. La cierra quien la pidió o el servicio que la atiende.
+
 Los logos oficiales se sirven desde Wikimedia Commons a través de `/img/logo/cnp`, `/img/logo/bombers` y `/img/logo/sem` (con un emblema de reserva si no responde).
 
 **Panel de Administración** (solo lo ve el propietario y quien él invite)
@@ -39,6 +41,7 @@ Los logos oficiales se sirven desde Wikimedia Commons a través de `/img/logo/cn
 - Meter a jugadores en Policía Nacional, Guardia Civil, Mossos, Policía Local, Bomberos, Sanitarios y otros empleos, con su rango.
 - Dar o quitar dinero, echar de la tablet, bloquear el acceso y anular el DNI.
 - Invitar a otras personas al panel (solo el propietario).
+- **Cargo del servidor** (solo el propietario): Staff, Cofundador o Fundador, con su sueldo extra en cada nómina, aparte del empleo.
 - **Dar control total** (canal del propietario) a otra persona: puede hacer lo mismo que el propietario. Solo el propietario principal se lo puede quitar y nadie puede actuar sobre él.
 - Registro de toda la actividad.
 

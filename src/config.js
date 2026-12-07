@@ -171,6 +171,21 @@ export const SERVICES = {
   grua: { name: 'Grúa', color: '#a855f7' },
 };
 
+// Cargos del servidor (aparte del empleo): cobran este sueldo extra con cada nómina.
+export const STAFF_ROLES = {
+  staff: { name: 'Staff', salary: 2500, color: '#38bdf8' },
+  cofundador: { name: 'Cofundador', salary: 3500, color: '#a78bfa' },
+  fundador: { name: 'Fundador', salary: 5000, color: '#f2b84b' },
+};
+
+// Radio conjunta: qué ayuda se puede pedir a cada servicio.
+export const JOINT_HELP = {
+  policia: ['Refuerzos', 'Asegurar la zona', 'Cortar el tráfico', 'Escolta', 'Persona agresiva', 'Otro'],
+  sanitarios: ['Herido leve', 'Herido grave', 'Varios heridos', 'Agente herido', 'Traslado al hospital', 'Otro'],
+  bomberos: ['Incendio', 'Excarcelación', 'Rescate', 'Fuga de gas o químicos', 'Limpieza de la calzada', 'Otro'],
+  grua: ['Retirar vehículo', 'Vehículo accidentado', 'Vehículo incautado', 'Despejar la vía', 'Otro'],
+};
+
 // Vehículos: tipos que se pueden matricular.
 export const VEHICLE_TYPES = ['Turismo', 'Todoterreno / SUV', 'Deportivo', 'Furgoneta', 'Pick-up', 'Moto', 'Camión'];
 
@@ -241,6 +256,6 @@ export function rankOf(user) {
 export function publicConfig() {
   return {
     serverName: SERVER_NAME, rules, factions: FACTIONS, services: SERVICES, penalCode: PENAL_CODE,
-    vehicleTypes: VEHICLE_TYPES, weapons: WEAPONS, licenseClasses: LICENSE_CLASSES,
+    vehicleTypes: VEHICLE_TYPES, weapons: WEAPONS, licenseClasses: LICENSE_CLASSES, jointHelp: JOINT_HELP, staffRoles: STAFF_ROLES,
   };
 }

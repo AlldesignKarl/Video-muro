@@ -8,6 +8,7 @@ import * as P from './views/police.js';
 import * as E from './views/emergency.js';
 import * as A from './views/admin.js';
 import * as V from './views/assets.js';
+import * as J from './views/joint.js';
 
 const root = document.getElementById('root');
 // Avisos en tiempo real: la tablet pregunta al servidor cada pocos segundos.
@@ -182,6 +183,21 @@ function connectEvents() {
     });
   });
   on('duty:update');
+  // Radio conjunta: suena para el servicio al que se pide ayuda; a quien la pidió le avisa cuando alguien va.
+  on('joint:new', (r) => {
+    if (r.from?.id === state.me.id) return;
+    const mine = state.config.factions[state.me.job.faction]?.service;
+    if (r.target !== mine) return;
+    const s = state.config.services[r.target] || {};
+    notify({
+      title: `Radio conjunta · ${r.from.short} pide ${r.kind}`, message: `${r.location}${r.message ? ` — ${r.message}` : ''}`,
+      color: s.color || '#14b8a6', iconName: 'radio', urgent: !!r.urgent, sound: r.urgent ? 'alert' : 'info', link: 'conjunta',
+    });
+  });
+  on('joint:update', (r) => {
+    if (r.from?.id !== state.me.id || !r.by || !r.going || r.by.id === state.me.id) return;
+    notify({ title: 'Radio conjunta', message: `${r.by.rankName} ${r.by.name} (${r.by.short}) va en camino: ${r.kind} · ${r.location}`, color: '#14b8a6', iconName: 'radio', sound: 'info', link: 'conjunta' });
+  });
   on('alert:update');
   on('vehicle:new', (v) => notify({
     title: 'Vehículo buscado', message: `${[v.plate, v.model, v.color].filter(Boolean).join(' · ')} — ${v.reason}`,
@@ -459,6 +475,7 @@ const ROUTES = [
   { path: 'emergencias/personal', title: 'Zona de Emergencias · Personal', view: E.staffView, perm: 'emergency', zone: '#ef4444' },
   { path: 'taller', title: 'Zona Grúa', view: E.towAlertsView, perm: 'tow', zone: '#a855f7' },
   { path: 'taller/personal', title: 'Zona Grúa · Gruistas', view: E.towStaffView, perm: 'tow', zone: '#a855f7' },
+  { path: 'conjunta', title: 'Radio conjunta', view: J.jointView, perm: 'joint', zone: '#14b8a6' },
   { path: 'admin', title: 'Panel de Administración', view: A.usersView, perm: 'admin', zone: '#f2b84b' },
   { path: 'admin/registro', title: 'Administración · Registro', view: A.logsView, perm: 'admin', zone: '#f2b84b' },
 ];
@@ -553,10 +570,11 @@ function renderShell() {
           ${navItem('armas', 'Licencias de armas', 'gun', '#0ea5e9')}
           ${navItem('112', 'Emergencias 112', 'siren', '#ef4444')}
           ${navItem('grua', 'Llamar a la grúa', 'truck', '#a855f7')}
-          ${p.police || p.emergency || p.tow ? html`<div class="nav-sec">Servicios</div>` : ''}
+          ${p.joint ? html`<div class="nav-sec">Mi servicio</div>` : ''}
           ${p.police ? navItem('policia', 'Zona Policial', 'logo:cnp', '#2f6bff') : ''}
           ${p.emergency ? navItem('emergencias', 'Zona de Emergencias', me.job.faction === 'sanitarios' ? 'logo:sem' : 'logo:bombers', '#ef4444') : ''}
           ${p.tow ? navItem('taller', 'Zona Grúa', 'truck', '#a855f7') : ''}
+          ${p.joint ? navItem('conjunta', 'Radio conjunta', 'radio', '#14b8a6') : ''}
           ${p.admin ? html`<div class="nav-sec">Administración</div>${navItem('admin', 'Panel de Administración', 'crown', '#f2b84b', { end: p.owner ? html`<span class="pill pill-gold">${p.mainOwner ? 'Dueño' : 'Control total'}</span>` : '' })}` : ''}
         </nav>
         <div class="drawer-foot"><a class="nav-item" id="logout"><span class="nav-ico" style="--c:#ef4444">${icon('logout')}</span>Cerrar sesión</a></div>

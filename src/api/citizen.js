@@ -1,5 +1,5 @@
 import express from 'express';
-import { rules, SERVICES, publicConfig } from '../config.js';
+import { rules, SERVICES, SERVER_NAME, publicConfig } from '../config.js';
 import { db, q, tx, wantedInfo, addTransaction, log, rpName } from '../db.js';
 import { requireAuth, requireRegistered, authInfo } from '../auth.js';
 import { toService, sendTo } from '../events.js';
@@ -8,7 +8,7 @@ import {
   generateDni, generateSoporte, generateCan, generateEquipo, generateIban, avatarUrl, asyncRoute,
 } from '../util.js';
 import { findRobloxUser, robloxAvatarPath, ROBLOX_NAME_RE } from '../roblox.js';
-import { dniOf, jobOf, salaryStatus } from './common.js';
+import { dniOf, jobOf, salaryStatus, staffOf } from './common.js';
 import { notifyWantedChange } from './wanted.js';
 import { serializeAlert } from './alerts.js';
 
@@ -29,6 +29,7 @@ function meOf(u, perms) {
       money: u.money,
       dni: dniOf(u),
       job: jobOf(u),
+      staff: staffOf(u),
       wanted: w.wanted,
       wantedByFines: w.byFines,
       wantedReason: w.reason,
@@ -147,7 +148,8 @@ citizen.post('/bank/salary', requireAuth, requireRegistered, (req, res) => {
     const now = Date.now();
     db.prepare('UPDATE users SET money = money + ?, last_salary_at = ? WHERE id = ?').run(s.amount, now, u.id);
     const job = jobOf(u);
-    addTransaction(u.id, s.amount, 'nomina', `Nómina · ${job.rankName}${job.zone || job.faction !== 'civil' ? ' · ' + job.factionName : ''}`);
+    addTransaction(u.id, s.job, 'nomina', `Nómina · ${job.rankName}${job.zone || job.faction !== 'civil' ? ' · ' + job.factionName : ''}`);
+    if (s.staff) addTransaction(u.id, s.staff.salary, 'nomina', `Sueldo de ${s.staff.name} · ${SERVER_NAME}`);
     return s.amount;
   });
   const u = q.user(req.user.id);

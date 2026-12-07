@@ -75,7 +75,8 @@ export async function bankView(el, _p, ctx) {
         </div>
         <div class="card salary-box">
           <div class="card-head" style="margin:0"><h2>${icon('coins')} Nómina</h2><span class="pill pill-c" style="--c:${j.color}">${j.rankName} · ${j.short}</span></div>
-          <div><div class="salary-amount">${money(s.amount)}</div><div class="muted" style="font-size:13px">Se cobra cada ${state.config.rules.salaryCooldownHours} horas${s.lastClaim ? ` · último cobro ${timeAgo(s.lastClaim)}` : ''}</div></div>
+          <div><div class="salary-amount">${money(s.amount)}</div><div class="muted" style="font-size:13px">Se cobra cada ${state.config.rules.salaryCooldownHours} horas${s.lastClaim ? ` · último cobro ${timeAgo(s.lastClaim)}` : ''}</div>
+            ${s.staff ? html`<div class="salary-split"><span>${j.rankName} <b>${money(s.job)}</b></span><span style="--c:${s.staff.color}">${icon('star', 'i-sm')} ${s.staff.name} <b>+${money(s.staff.salary)}</b></span></div>` : ''}</div>
           <button class="btn btn-lg ${s.available ? 'btn-primary' : ''}" id="claim" ${s.available ? '' : 'disabled'}>
             ${icon(s.available ? 'coins' : 'clock')} <span id="claim-txt">${s.available ? `Cobrar ${money(s.amount)}` : `Disponible en ${duration(s.nextClaim - Date.now())}`}</span>
           </button>
@@ -170,8 +171,9 @@ export async function jobView(el, _p, ctx) {
       <div class="job-hero" style="--c:${j.color}">
         <div class="jh-ico">${icon(factionIcon(j.faction))}</div>
         <div class="grow"><h2>${j.rankName}</h2><p>${j.factionName} · ${zoneTxt}</p></div>
-        <div style="text-align:right"><div class="muted" style="font-size:12px;text-transform:uppercase;letter-spacing:.1em">Sueldo / 24 h</div><div style="font-size:30px;font-weight:800">${money(j.salary)}</div></div>
+        <div style="text-align:right"><div class="muted" style="font-size:12px;text-transform:uppercase;letter-spacing:.1em">Sueldo / 24 h</div><div style="font-size:30px;font-weight:800">${money(j.salary + (state.me.staff?.salary || 0))}</div>${state.me.staff ? html`<div class="muted" style="font-size:12.5px">${money(j.salary)} empleo + ${money(state.me.staff.salary)} ${state.me.staff.name}</div>` : ''}</div>
       </div>
+      ${state.me.staff ? html`<div class="staff-banner mt" style="--c:${state.me.staff.color}"><div class="sb-ico">${icon('star')}</div><div class="grow"><b>${state.me.staff.name} de ${state.config.serverName}</b><span>Cargo del servidor: cobras ${money(state.me.staff.salary)} extra con cada nómina, aparte de tu empleo.</span></div></div>` : ''}
       <div class="grid grid-2 mt">
         <div class="card" style="--c:${j.color}">
           <div class="card-head"><h2>${icon('arrowUp')} Escalafón · ${j.factionName}</h2></div>

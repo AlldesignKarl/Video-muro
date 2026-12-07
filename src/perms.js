@@ -8,11 +8,13 @@ export function permsOf(user) {
   const mainOwner = settings.ownerIds.includes(user.id) || (!!user.is_owner && !user.owner_by);
   const admin = owner || !!user.is_admin;
   const faction = factionOf(user);
-  const police = admin || faction.zone === 'police';
-  const emergency = admin || faction.zone === 'emergency';
-  const tow = admin || faction.zone === 'tow';
-  let services = [];
-  if (admin) services = Object.keys(SERVICES);
-  else if (faction.service) services = [faction.service];
-  return { owner, mainOwner, admin, police, emergency, tow, services };
+  // Las zonas de servicio van SOLO por el puesto de trabajo, también para el propietario y la
+  // administración: un agente de la CNP solo ve la Zona Policial, un sanitario la de Emergencias...
+  const police = faction.zone === 'police';
+  const emergency = faction.zone === 'emergency';
+  const tow = faction.zone === 'tow';
+  // Radio conjunta: todos los servicios (policía, bomberos, sanitarios y grúa) para pedirse ayuda.
+  const joint = police || emergency || tow;
+  const services = faction.service && SERVICES[faction.service] ? [faction.service] : [];
+  return { owner, mainOwner, admin, police, emergency, tow, joint, services };
 }

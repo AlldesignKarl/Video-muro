@@ -63,6 +63,7 @@ export async function usersView(el, _p, ctx) {
         <td class="num money">${money(u.money)}</td>
         <td><div class="flex wrap" style="gap:5px">
           ${u.mainOwner ? html`<span class="pill pill-gold">${icon('crown')} Dueño</span>` : u.isOwner ? html`<span class="pill pill-gold">${icon('crown')} Control total</span>` : u.isAdmin ? html`<span class="pill pill-gold">${icon('star')} Admin</span>` : ''}
+          ${u.staff ? html`<span class="pill pill-c" style="--c:${u.staff.color}">${icon('star')} ${u.staff.name}</span>` : ''}
           ${u.banned ? html`<span class="pill pill-danger">${icon('ban')} Bloqueado</span>` : ''}
           ${u.wanted ? html`<span class="pill pill-danger">${icon('target')} Busca</span>` : ''}
         </div></td>
@@ -92,6 +93,8 @@ function manage(u, reload, ctx) {
   const self = u.id === state.me.id;
   // El dueño principal no se toca; a los de control total solo los gestiona el dueño principal.
   const protectedUser = self || u.mainOwner || (u.isOwner && !mainOwner) || (u.isAdmin && !isOwner);
+  // Cargo del servidor: a uno mismo siempre; al dueño principal y a quien tiene control total, solo el dueño principal.
+  const canStaff = self || mainOwner || (!u.mainOwner && !u.isOwner);
   const rankOptions = (fk, sel) => F[fk].ranks.map((r, i) => html`<option value="${i}" ${i === sel ? 'selected' : ''}>${i + 1}. ${r.name} — ${money(r.salary)}</option>`);
 
   const m = modal({
@@ -108,7 +111,7 @@ function manage(u, reload, ctx) {
             ${u.online ? html`<span class="pill pill-ok">En línea</span>` : ''}
           </div>
         </div>
-        ${u.registered ? html`<button class="btn btn-sm" data-go="policia/persona/${u.id}" id="see-file">${icon('shield')} Ficha policial</button>` : ''}
+        ${u.registered && state.perms.police ? html`<button class="btn btn-sm" data-go="policia/persona/${u.id}" id="see-file">${icon('shield')} Ficha policial</button>` : ''}
       </div>
 
       <div class="card" style="padding:16px">
@@ -121,6 +124,15 @@ function manage(u, reload, ctx) {
           <button type="button" class="btn btn-primary" id="save-job">${icon('check')} Guardar empleo</button>
         </div>
       </div>
+
+      ${isOwner && canStaff ? html`<div class="card" style="padding:16px">
+        <div class="card-head" style="margin-bottom:10px"><h2>${icon('star')} Cargo en el servidor</h2><span class="card-sub">Sueldo extra que cobra con cada nómina, aparte de su empleo</span></div>
+        <div class="faction-pick staff-pick">
+          <label><input type="radio" name="staff" value="" ${!u.staff ? 'checked' : ''}><span style="--c:#94a3b8">Sin cargo</span></label>
+          ${Object.entries(state.config.staffRoles).map(([k, r]) => html`<label><input type="radio" name="staff" value="${k}" ${u.staff?.key === k ? 'checked' : ''}><span style="--c:${r.color}">${icon('star', 'i-sm')} ${r.name} · ${money(r.salary)}</span></label>`)}
+        </div>
+        <div class="flex wrap mt"><button type="button" class="btn btn-primary" id="save-staff">${icon('check')} Guardar cargo</button></div>
+      </div>` : ''}
 
       <div class="card" style="padding:16px">
         <div class="card-head" style="margin-bottom:10px"><h2>${icon('euro')} Dinero</h2><span class="card-sub">Usa un número negativo para quitar</span></div>
@@ -159,6 +171,14 @@ function manage(u, reload, ctx) {
         r.onchange = () => { form.rank.innerHTML = rankOptions(r.value, 0).map(String).join(''); };
       });
       form.querySelector('#see-file')?.addEventListener('click', () => { close(); ctx.go(`policia/persona/${u.id}`); });
+      form.querySelector('#save-staff')?.addEventListener('click', async () => {
+        try {
+          const role = form.querySelector('input[name=staff]:checked')?.value || '';
+          const r = await post(`/admin/users/${encodeURIComponent(u.id)}/staff`, { role });
+          if (self) state.me.staff = r.staff;
+          await after(r.staff ? `${u.name} ahora es ${r.staff.name}: +${money(r.staff.salary)} por nómina` : `${u.name} ya no tiene cargo en el servidor`);
+        } catch (e) { toast(e.message, 'danger'); }
+      });
       form.querySelector('#save-job').onclick = async () => {
         try {
           const faction = form.querySelector('input[name=faction]:checked').value;
@@ -219,7 +239,7 @@ const ACTIONS = {
   bizum: ['Bizum', '#22c55e'], cambio_empleo: ['Cambio de empleo', '#a855f7'], ajuste_dinero: ['Ajuste de dinero', '#f2b84b'],
   expulsado: ['Expulsado', '#ef4444'], bloqueado: ['Bloqueado', '#ef4444'], desbloqueado: ['Desbloqueado', '#22c55e'],
   acceso_admin: ['Acceso al panel', '#f2b84b'], quitar_admin: ['Acceso retirado', '#f2b84b'],
-  acceso_propietario: ['Control total', '#f2b84b'], quitar_propietario: ['Control total retirado', '#f2b84b'], propietario: ['Propietario', '#f2b84b'],
+  cargo_staff: ['Cargo del servidor', '#38bdf8'], acceso_propietario: ['Control total', '#f2b84b'], quitar_propietario: ['Control total retirado', '#f2b84b'], propietario: ['Propietario', '#f2b84b'],
   vehiculo_matriculado: ['Matriculación', '#38bdf8'], vehiculo_baja: ['Baja de vehículo', '#94a3b8'],
   licencia_armas: ['Licencia de armas', '#0ea5e9'], licencia_retirada: ['Licencia retirada', '#ef4444'],
 };

@@ -679,3 +679,28 @@ table.table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
 .owner-grant .og-ico { width: 44px; height: 44px; border-radius: 13px; display: grid; place-items: center; background: linear-gradient(135deg, #f6c862, #d9962a); color: #1d1405; flex: none; }
 .owner-grant b { display: block; }
 .owner-grant span { font-size: 13px; color: var(--muted); }
+
+/* ---------- Radio conjunta ---------- */
+.joint-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr); align-items: start; }
+@media (max-width: 1000px) { .joint-grid { grid-template-columns: 1fr; } }
+.joint-pick { grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.joint-pick .sp { padding: 12px 6px; font-size: 13px; }
+.joint-pick .sp .sp-ico { width: 44px; height: 44px; border-radius: 14px; }
+.joint-pick .sp .sp-ico:has(.i-logo) { width: 100%; height: 46px; padding: 6px 8px; border-radius: 12px; }
+@media (max-width: 600px) { .joint-pick { grid-template-columns: repeat(2, 1fr); } }
+.check-row { display: flex; align-items: center; gap: 10px; padding: 11px 14px; border-radius: 12px; border: 1px solid var(--line-2); background: rgba(255, 255, 255, .02); cursor: pointer; font-size: 14px; }
+.check-row input { width: 18px; height: 18px; accent-color: #ef4444; }
+.check-row span { display: inline-flex; align-items: center; gap: 6px; }
+.check-row:has(input:checked) { border-color: rgba(239, 68, 68, .55); background: rgba(239, 68, 68, .08); color: #fecaca; }
+.joint-card.is-urgent { border-color: rgba(239, 68, 68, .5); }
+.joint-card .alert-top > .i-sm { color: var(--dim); }
+
+/* ---------- Cargos del servidor (Staff, Cofundador, Fundador) ---------- */
+.salary-split { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; font-size: 13px; color: var(--muted); }
+.salary-split span { display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px; border-radius: 999px; background: rgba(255, 255, 255, .04); border: 1px solid var(--line); }
+.salary-split span[style] { color: var(--c); border-color: color-mix(in srgb, var(--c) 40%, transparent); background: color-mix(in srgb, var(--c) 10%, transparent); }
+.salary-split b { color: var(--text); }
+.staff-banner { display: flex; align-items: center; gap: 14px; padding: 14px 18px; border-radius: 16px; border: 1px solid color-mix(in srgb, var(--c) 45%, transparent); background: linear-gradient(90deg, color-mix(in srgb, var(--c) 16%, transparent), rgba(255, 255, 255, .02)); }
+.staff-banner .sb-ico { width: 42px; height: 42px; border-radius: 12px; display: grid; place-items: center; background: var(--c); color: #0b0f17; flex: none; }
+.staff-banner b { display: block; font-size: 15px; }
+.staff-banner span { color: var(--muted); font-size: 13px; }

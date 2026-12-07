@@ -56,6 +56,7 @@ function migrate() {
   // Estado de servicio que se pone cada agente: disponible, ocupado o fuera (de servicio).
   if (!cols.has('duty_status')) conn.exec("ALTER TABLE users ADD COLUMN duty_status TEXT NOT NULL DEFAULT 'fuera'");
   if (!cols.has('duty_at')) conn.exec('ALTER TABLE users ADD COLUMN duty_at INTEGER');
+  if (!cols.has('staff_role')) conn.exec('ALTER TABLE users ADD COLUMN staff_role TEXT');
 }
 
 const SCHEMA = `
@@ -184,6 +185,24 @@ CREATE TABLE IF NOT EXISTS vehicles (
   color TEXT NOT NULL,
   custom INTEGER NOT NULL DEFAULT 0,
   created_at INTEGER NOT NULL
+);
+
+-- Radio conjunta: peticiones de ayuda entre servicios (policía, bomberos, sanitarios, grúa).
+CREATE TABLE IF NOT EXISTS joint_requests (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  from_id TEXT REFERENCES users(id) ON DELETE SET NULL,
+  from_label TEXT NOT NULL,
+  from_faction TEXT NOT NULL,
+  target TEXT NOT NULL,
+  kind TEXT NOT NULL,
+  urgent INTEGER NOT NULL DEFAULT 0,
+  location TEXT NOT NULL,
+  message TEXT,
+  status TEXT NOT NULL DEFAULT 'pendiente',
+  responders TEXT NOT NULL DEFAULT '[]',
+  closed_by TEXT,
+  created_at INTEGER NOT NULL,
+  updated_at INTEGER NOT NULL
 );
 
 -- Licencias de armas: cada una autoriza un único arma.

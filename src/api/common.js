@@ -1,4 +1,4 @@
-import { FACTIONS, factionOf, rankOf, rules } from '../config.js';
+import { FACTIONS, STAFF_ROLES, factionOf, rankOf, rules } from '../config.js';
 import { wantedInfo, rpName } from '../db.js';
 import { avatarUrl } from '../util.js';
 
@@ -42,6 +42,7 @@ export function personSummary(u, extra = {}) {
     roblox: u.roblox || null,
     birthDate: u.birth_date || null,
     job: jobOf(u),
+    staff: staffOf(u),
     wanted: w.wanted,
     wantedByFines: w.byFines,
     wantedManual: w.manual,
@@ -51,10 +52,18 @@ export function personSummary(u, extra = {}) {
   };
 }
 
+/** Cargo del servidor (Staff, Cofundador o Fundador) o null. */
+export function staffOf(u) {
+  const r = STAFF_ROLES[u?.staff_role];
+  return r ? { key: u.staff_role, ...r } : null;
+}
+
 export function salaryStatus(u) {
   const cooldown = rules.salaryCooldownHours * 3600e3;
   const next = (u.last_salary_at || 0) + cooldown;
-  return { amount: rankOf(u).salary, lastClaim: u.last_salary_at || null, nextClaim: next, available: Date.now() >= next };
+  const job = rankOf(u).salary;
+  const staff = staffOf(u);
+  return { amount: job + (staff?.salary || 0), job, staff, lastClaim: u.last_salary_at || null, nextClaim: next, available: Date.now() >= next };
 }
 
 export function officerLabel(u) {

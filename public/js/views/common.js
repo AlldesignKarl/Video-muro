@@ -76,17 +76,20 @@ export function policeTabs(active) {
     { key: 'policia/busca-captura', label: 'Busca y captura', icon: 'target' },
     { key: 'policia/vehiculos', label: 'Vehículos buscados', icon: 'car' },
     { key: 'policia/agentes', label: 'Agentes', icon: 'users' },
+    { key: 'conjunta', label: 'Radio conjunta', icon: 'radio' },
   ], active);
 }
 
 export const emergencyTabs = (active) => tabs([
   { key: 'emergencias', label: 'Avisos 112', icon: 'siren' },
   { key: 'emergencias/personal', label: 'Personal', icon: 'users' },
+  { key: 'conjunta', label: 'Radio conjunta', icon: 'radio' },
 ], active);
 
 export const towTabs = (active) => tabs([
   { key: 'taller', label: 'Avisos de grúa', icon: 'truck' },
   { key: 'taller/personal', label: 'Gruistas', icon: 'users' },
+  { key: 'conjunta', label: 'Radio conjunta', icon: 'radio' },
 ], active);
 
 export function emergencyBanner() {

@@ -33,6 +33,8 @@ export const toPolice = (type, data) => push(type, data, 'police');
 export const toService = (service, type, data) => push(type, data, `service:${service}`);
 /** Envía a quien tiene acceso a una zona (police, emergency o tow). */
 export const toZone = (zone, type, data) => push(type, data, `zone:${zone}`);
+/** Envía a la radio conjunta (todos los servicios). */
+export const toJoint = (type, data) => push(type, data, 'joint');
 /** Al expulsar a alguien: su tablet lo detecta en la siguiente consulta (sesión cerrada). */
 export function disconnect(userId) {
   seen.delete(userId);
@@ -41,6 +43,7 @@ export function disconnect(userId) {
 function canSee(audience, user, perms) {
   if (audience === 'all') return true;
   if (audience === 'police') return perms.police;
+  if (audience === 'joint') return perms.joint;
   if (audience.startsWith('user:')) return audience.slice(5) === user.id;
   if (audience.startsWith('service:')) return perms.services.includes(audience.slice(8));
   if (audience.startsWith('zone:')) return !!perms[audience.slice(5)];

@@ -7,6 +7,7 @@ import { police } from './police.js';
 import { admin } from './admin.js';
 import { assets, policeAssets } from './assets.js';
 import { units } from './units.js';
+import { joint } from './joint.js';
 
 export const api = express.Router();
 
@@ -17,6 +18,7 @@ api.use('/', assets);
 api.use('/', units);
 api.use('/police', policeAssets);
 api.use('/alerts', alerts);
+api.use('/joint', joint);
 api.use('/police', police);
 api.use('/admin', admin);
 

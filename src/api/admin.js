@@ -1,5 +1,5 @@
 import express from 'express';
-import { FACTIONS, settings } from '../config.js';
+import { FACTIONS, STAFF_ROLES, settings } from '../config.js';
 import { db, q, addTransaction, log } from '../db.js';
 import { requireAuth, requireAdmin, requireOwner, destroySessions } from '../auth.js';
 import { sendTo, disconnect, onlineIds } from '../events.js';
@@ -122,6 +122,22 @@ admin.post('/users/:id/owner', requireOwner, (req, res) => {
     kind: 'info', refresh: true,
   });
   res.json({ ok: true, isOwner });
+});
+
+// Cargo del servidor (Staff, Cofundador, Fundador): sueldo extra en cada nómina. Lo asigna un propietario.
+admin.post('/users/:id/staff', requireOwner, (req, res) => {
+  const u = target(req);
+  const role = String(req.body?.role || '');
+  if (role && !STAFF_ROLES[role]) throw bad('Cargo no válido.');
+  const self = u.id === req.user.id;
+  const tp = permsOf(u);
+  if (!self && tp.mainOwner && !req.perms.mainOwner) throw new HttpError(403, 'Solo el propietario principal decide su propio cargo.');
+  if (!self && tp.owner && !req.perms.mainOwner) throw new HttpError(403, 'Solo el propietario principal puede cambiar el cargo de quien tiene el control total.');
+  db.prepare('UPDATE users SET staff_role = ? WHERE id = ?').run(role || null, u.id);
+  const r = STAFF_ROLES[role];
+  log(req.user, 'cargo_staff', u, r ? `${r.name} · ${r.salary} €` : 'Sin cargo');
+  if (!self) sendTo(u.id, 'me:update', { message: r ? `Ahora eres ${r.name} del servidor: cobrarás ${new Intl.NumberFormat('es-ES').format(r.salary)} € extra con cada nómina.` : 'Ya no tienes cargo en el servidor.', kind: 'info', refresh: true });
+  res.json({ ok: true, staff: r ? { key: role, ...r } : null });
 });
 
 admin.post('/users/:id/reset-dni', (req, res) => {
