@@ -167,6 +167,13 @@ CREATE TABLE IF NOT EXISTS events (
   created_at INTEGER NOT NULL
 );
 
+-- Operaciones gastadas en el almacén externo por mes (modo ahorro con Vercel Blob).
+CREATE TABLE IF NOT EXISTS store_usage (
+  month TEXT PRIMARY KEY,
+  writes INTEGER NOT NULL DEFAULT 0,
+  reads INTEGER NOT NULL DEFAULT 0
+);
+
 CREATE INDEX IF NOT EXISTS idx_alerts_status ON alerts(status, service);
 `;
 

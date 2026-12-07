@@ -6,6 +6,7 @@ import { sendTo, disconnect, onlineIds } from '../events.js';
 import { str, int, bad, HttpError } from '../util.js';
 import { personSummary, jobOf } from './common.js';
 import { permsOf } from '../perms.js';
+import { storeUsage } from '../store.js';
 
 export const admin = express.Router();
 admin.use(requireAuth, requireAdmin);
@@ -39,6 +40,9 @@ admin.get('/users', (req, res) => {
     });
   }));
 });
+
+// Dónde se guardan los datos y, en modo ahorro, cuánto se ha gastado del límite gratuito del mes.
+admin.get('/storage', (req, res) => res.json({ mode: settings.storage, usage: storeUsage() }));
 
 admin.post('/users/:id/job', (req, res) => {
   const u = target(req);

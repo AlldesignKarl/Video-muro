@@ -27,10 +27,14 @@ const FILTERS = {
 
 export async function usersView(el, _p, ctx) {
   let users = [];
+  let storage = null;
   let q = sessionStorage.getItem('crp_admin_q') || '';
   let filter = sessionStorage.getItem('crp_admin_f') || 'all';
 
-  const load = async () => { users = await api('/admin/users'); draw(); };
+  const load = async () => {
+    [users, storage] = await Promise.all([api('/admin/users'), api('/admin/storage').catch(() => storage)]);
+    draw();
+  };
   const draw = () => {
     const term = q.trim().toLowerCase();
     const shown = users.filter(FILTERS[filter][1]).filter((u) => !term || [u.name, u.username, u.displayName, u.dni, u.roblox, u.id].join(' ').toLowerCase().includes(term));
@@ -44,6 +48,7 @@ export async function usersView(el, _p, ctx) {
         <div class="card stat" style="--c:#2f6bff"><div class="stat-ico">${icon('shield')}</div><div class="stat-val">${count((u) => u.job.zone === 'police')}</div><div class="stat-lbl">Agentes de policía</div></div>
         <div class="card stat" style="--c:#ef4444"><div class="stat-ico">${icon('flame')}</div><div class="stat-val">${count((u) => u.job.zone === 'emergency')}</div><div class="stat-lbl">Bomberos y sanitarios</div></div>
       </div>
+      ${storage?.usage && state.perms.owner ? html`<div class="form-info mb">${icon('info')} Guardado en modo ahorro: ${storage.usage.writes} de ${storage.usage.maxWrites} guardados gratuitos este mes${storage.usage.writes >= storage.usage.maxWrites * 0.8 ? ' · casi en el límite: conecta una base de datos gratuita (Neon) en Vercel para quitarlo' : ''}.</div>` : ''}
       <div class="flex wrap mb">
         <div class="input-icon grow" style="min-width:240px">${icon('search')}<input class="input" id="uq" placeholder="Buscar jugador por nombre, Discord, DNI, Roblox o ID..." value="${q}"></div>
         <select class="input" id="uf" style="width:auto">${Object.entries(FILTERS).map(([k, [label]]) => html`<option value="${k}" ${k === filter ? 'selected' : ''}>${label}</option>`)}</select>

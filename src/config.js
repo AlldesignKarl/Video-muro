@@ -13,10 +13,16 @@ const env = process.env;
 const postgresUrl = env.POSTGRES_URL || env.DATABASE_URL || '';
 const redisUrl = env.KV_REST_API_URL || env.UPSTASH_REDIS_REST_URL || '';
 const redisToken = env.KV_REST_API_TOKEN || env.UPSTASH_REDIS_REST_TOKEN || '';
-const storage = postgresUrl ? 'postgres'
-  : (redisUrl && redisToken) ? 'redis'
-    : (env.BLOB_READ_WRITE_TOKEN || env.BLOB_STORE_ID) ? 'blob'
-      : env.SNAPSHOT_DIR ? 'dir' : 'file';
+// CRP_STORAGE obliga a usar uno en concreto (por ejemplo, si el proyecto tiene variables de un Redis que ya no existe).
+const STORAGES = ['postgres', 'redis', 'blob', 'dir', 'file'];
+const storage = STORAGES.includes(env.CRP_STORAGE) ? env.CRP_STORAGE
+  : postgresUrl ? 'postgres'
+    : (redisUrl && redisToken) ? 'redis'
+      : (env.BLOB_READ_WRITE_TOKEN || env.BLOB_STORE_ID) ? 'blob'
+        : env.SNAPSHOT_DIR ? 'dir' : 'file';
+// Vercel Blob tiene pocas operaciones gratis al mes (y se comparten con los demás proyectos de la cuenta):
+// con Blob los cambios se agrupan y se guardan cada pocos segundos, y hay un tope mensual.
+const frugal = storage === 'blob' || env.CRP_FRUGAL === 'true';
 const vercelUrl = env.VERCEL_PROJECT_PRODUCTION_URL || env.VERCEL_URL;
 
 export const SERVER_NAME = 'Castelldefels RP';
@@ -35,7 +41,14 @@ export const settings = {
   snapshotDir: env.SNAPSHOT_DIR || '',
   databaseFile: storage === 'file' ? (env.DATABASE_FILE || './data/tablet.db') : `${env.TMPDIR || '/tmp'}/crp-tablet-${process.pid}.db`,
   // Cada cuánto (ms) se comprueba si otra instancia ha guardado cambios al leer datos.
-  syncMs: Number(env.SYNC_MS) || (storage === 'blob' ? 10000 : 1500),
+  syncMs: Number(env.SYNC_MS) || (frugal ? 5 * 60 * 1000 : 1500),
+  // Modo ahorro (Blob): los cambios se guardan juntos como mucho `flushMs` después de hacerse.
+  frugal,
+  flushMs: Number(env.FLUSH_MS) || 20000,
+  // Tope de operaciones de la tablet al mes en modo ahorro. El plan gratuito de Vercel da
+  // 2.000 escrituras y 10.000 lecturas al mes para TODA la cuenta; si se pasan, Vercel bloquea el almacén.
+  maxWrites: Number(env.BLOB_MAX_WRITES) || 1200,
+  maxReads: Number(env.BLOB_MAX_READS) || 6000,
   // Clave secreta para convertirse en propietario desde /auth/owner?key=...
   ownerKey: env.OWNER_KEY || '',
   // Acceso provisional sin Discord (solo con un nombre). Por defecto, solo mientras Discord no esté configurado.

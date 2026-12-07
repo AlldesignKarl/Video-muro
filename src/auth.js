@@ -59,10 +59,15 @@ function upsertDiscordUser({ id, username, display_name, avatar }) {
 }
 
 /** Middleware: carga req.user desde la cookie de sesión. */
-export function loadUser(req, _res, next) {
+export async function loadUser(req, res, next) {
   const token = parseCookies(req).sid;
   if (token) {
-    const s = db.prepare('SELECT * FROM sessions WHERE token_hash = ?').get(sha256(token));
+    const find = () => db.prepare('SELECT * FROM sessions WHERE token_hash = ?').get(sha256(token));
+    let s = find();
+    if (!s && res.locals.resync) {
+      // Puede que la sesión la acabe de crear otra instancia del servidor.
+      try { await res.locals.resync(); s = find(); } catch (err) { console.error('No se pudo recargar la base de datos:', err.message); }
+    }
     if (s && s.expires_at > Date.now()) {
       const user = q.user(s.user_id);
       if (user && !user.banned) {

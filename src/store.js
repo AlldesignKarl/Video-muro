@@ -1,12 +1,14 @@
 // Guarda la base de datos fuera del servidor cuando este no tiene disco persistente (Vercel).
 // La tablet trabaja con una copia SQLite local; después de cada cambio la copia entera
-// (comprimida) se sube a Postgres o a Vercel Blob. Si otra instancia guardó antes, se
-// descarta el cambio, se carga la versión buena y la tablet reintenta la petición.
+// (comprimida) se sube a Postgres, Upstash Redis o Vercel Blob. Si otra instancia guardó antes,
+// se descarta el cambio, se carga la versión buena y la tablet reintenta la petición.
+// Con Vercel Blob (modo ahorro) los cambios se agrupan y se suben unos segundos después.
 import fs from 'node:fs';
 import path from 'node:path';
 import zlib from 'node:zlib';
 import { settings } from './config.js';
-import { replaceDatabase, databaseBytes, totalChanges } from './db.js';
+import { waitUntil } from '@vercel/functions';
+import { db, replaceDatabase, databaseBytes, totalChanges } from './db.js';
 
 class Conflict extends Error {}
 
@@ -157,12 +159,31 @@ function adapter() {
 const DIRTY = '\u0000sin-guardar';
 let version = DIRTY;   // versión guardada que corresponde a la copia local
 let checkedAt = 0;
+let pending = false;   // modo ahorro: hay cambios locales que aún no se han subido
+let unsavedReads = 0;  // modo ahorro: lecturas del almacén aún sin anotar en store_usage
+
+const month = () => new Date().toISOString().slice(0, 7);
+
+/** Operaciones gastadas este mes en el almacén (modo ahorro). */
+export function storeUsage() {
+  if (!settings.frugal) return null;
+  const u = db.prepare('SELECT writes, reads FROM store_usage WHERE month = ?').get(month()) || { writes: 0, reads: 0 };
+  return { writes: u.writes, reads: u.reads + unsavedReads, maxWrites: settings.maxWrites, maxReads: settings.maxReads };
+}
+
+function syncInterval() {
+  if (settings.frugal && storeUsage().reads >= settings.maxReads) return Infinity;
+  return settings.syncMs;
+}
 
 async function pull(force) {
-  if (!force && version !== DIRTY && Date.now() - checkedAt < settings.syncMs) return;
+  // Con cambios propios sin subir, manda la copia local: al guardar se verá si otra instancia guardó antes.
+  if (pending) return;
+  if (!force && version !== DIRTY && Date.now() - checkedAt < syncInterval()) return;
   const a = await adapter();
   const r = await a.fetch(version === DIRTY ? null : version);
   checkedAt = Date.now();
+  if (settings.frugal) unsavedReads++;
   if (version === DIRTY) {
     replaceDatabase(r.bytes ? zlib.gunzipSync(r.bytes) : null);
     version = r.version ?? null;
@@ -175,7 +196,13 @@ async function pull(force) {
 
 async function save() {
   const a = await adapter();
+  if (settings.frugal) {
+    db.prepare(`INSERT INTO store_usage (month, writes, reads) VALUES (?, 1, ?)
+      ON CONFLICT(month) DO UPDATE SET writes = writes + 1, reads = reads + excluded.reads`).run(month(), unsavedReads);
+    unsavedReads = 0;
+  }
   version = await a.save(zlib.gzipSync(databaseBytes()), version);
+  pending = false;
   checkedAt = Date.now();
 }
 
@@ -189,8 +216,58 @@ function lock() {
   return ready;
 }
 
+// ---- Modo ahorro: guardado agrupado ----
+let flushTimer = null;
+let flushPromise = null;
+let flushFailures = 0;
+
+function keepAlive(promise) {
+  try { waitUntil(promise); } catch { /* fuera de Vercel no hace falta */ }
+}
+
+/** Sube los cambios pendientes. Devuelve true si hay que reintentarlo. */
+async function flushNow() {
+  const release = await lock();
+  try {
+    if (!pending) return false;
+    await save();
+    flushFailures = 0;
+    return false;
+  } catch (err) {
+    if (err instanceof Conflict) {
+      console.error('Otra instancia guardó a la vez: se cargan sus datos y se descartan los cambios sin subir de esta.');
+      pending = false;
+      version = DIRTY;
+      try { await pull(true); } catch { /* se recargará en la siguiente petición */ }
+      return false;
+    }
+    console.error('Error al guardar la base de datos (se reintentará):', err);
+    return ++flushFailures < 5;
+  } finally {
+    release();
+  }
+}
+
+function scheduleFlush() {
+  if (!flushTimer) {
+    let resolve;
+    flushPromise = new Promise((r) => { resolve = r; });
+    flushTimer = setTimeout(async () => {
+      flushTimer = null; // los cambios que lleguen mientras se sube programan otra subida
+      const retry = await flushNow();
+      if (retry && !flushTimer) scheduleFlush();
+      resolve();
+    }, settings.flushMs);
+  }
+  // Vercel mantiene viva la función hasta que se haya guardado.
+  keepAlive(flushPromise);
+}
+
+let lastResync = 0;
+
 const BUSY = 'El servidor estaba ocupado guardando otro cambio. Inténtalo otra vez.';
 const DOWN = 'No se puede conectar con la base de datos. Inténtalo en unos segundos.';
+const LIMIT = 'La tablet ha llegado al límite gratuito de guardado de este mes. Mientras tanto solo se puede consultar. El propietario puede conectar una base de datos gratuita en Vercel para quitar el límite.';
 
 /** Middleware para /api y /auth. */
 export async function persistence(req, res, next) {
@@ -210,7 +287,8 @@ export async function persistence(req, res, next) {
   const isAuth = req.originalUrl.startsWith('/auth/');
   const writes = isAuth || !['GET', 'HEAD'].includes(req.method);
   try {
-    await pull(writes);
+    // En modo ahorro no se lee antes de escribir: si otra instancia guardó antes, el guardado lo detecta.
+    await pull(writes && !settings.frugal);
   } catch (err) {
     console.error('Error al leer la base de datos:', err);
     done();
@@ -218,7 +296,22 @@ export async function persistence(req, res, next) {
     return res.status(503).json({ error: DOWN, retry: true });
   }
 
-  const before = totalChanges();
+  if (settings.frugal && writes && storeUsage().writes >= settings.maxWrites) {
+    done();
+    if (isAuth) return res.redirect('/?error=limit');
+    return res.status(503).json({ error: LIMIT });
+  }
+
+  let before = totalChanges();
+  if (settings.frugal) {
+    // Para loadUser: si no encuentra la sesión, puede que la haya creado otra instancia hace poco.
+    res.locals.resync = async () => {
+      if (pending || Date.now() - lastResync < 30000) return;
+      lastResync = Date.now();
+      await pull(true);
+      before = totalChanges();
+    };
+  }
   const end = res.end;
   res.end = function patchedEnd(...args) {
     res.end = end;
@@ -226,12 +319,22 @@ export async function persistence(req, res, next) {
       done();
       return end.apply(res, args);
     }
+    // Modo ahorro: se responde ya y el cambio se sube junto con los siguientes. Los inicios de
+    // sesión se guardan al momento para que la sesión valga aunque la atienda otra instancia.
+    if (settings.frugal && !isAuth) {
+      pending = true;
+      scheduleFlush();
+      done();
+      return end.apply(res, args);
+    }
+    if (settings.frugal) pending = true;
     saving = true;
     save().then(
       () => end.apply(res, args),
       async (err) => {
         const conflict = err instanceof Conflict;
         if (!conflict) console.error('Error al guardar la base de datos:', err);
+        pending = false;
         version = DIRTY;
         try { await pull(true); } catch { /* se recargará en la siguiente petición */ }
         for (const h of ['Set-Cookie', 'Location', 'Content-Length', 'Content-Type', 'ETag']) res.removeHeader(h);
