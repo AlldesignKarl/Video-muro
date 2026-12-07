@@ -78,10 +78,35 @@ async function load(name) {
   return { attempts };
 }
 
+// Búsquedas fijas para encontrar el archivo del logo en Commons (solo para ?list=1).
+const SEARCH = {
+  cnp: ['Logotipo Cuerpo Nacional de Policía'],
+  bombers: ['Bombers Generalitat de Catalunya logo', 'Bombers Generalitat logotip'],
+  sem: ["Sistema d'Emergències Mèdiques logo", 'SEM Catalunya logotip'],
+};
+
+async function listCandidates(name) {
+  const out = { pageFiles: {}, search: {} };
+  for (const src of SOURCES[name].filter((x) => x.page)) {
+    try {
+      const u = `https://${src.wiki}.wikipedia.org/w/api.php?action=query&format=json&formatversion=2&redirects=1&prop=images&imlimit=50&titles=${encodeURIComponent(src.page)}`;
+      out.pageFiles[`${src.wiki}:${src.page}`] = ((await json(u))?.query?.pages?.[0]?.images || []).map((i) => i.title);
+    } catch (err) { out.pageFiles[`${src.wiki}:${src.page}`] = err.message; }
+  }
+  for (const term of SEARCH[name] || []) {
+    try {
+      const u = `https://commons.wikimedia.org/w/api.php?action=query&format=json&formatversion=2&list=search&srnamespace=6&srlimit=20&srsearch=${encodeURIComponent(term)}`;
+      out.search[term] = ((await json(u))?.query?.search || []).map((r) => r.title);
+    } catch (err) { out.search[term] = err.message; }
+  }
+  return out;
+}
+
 /** GET /img/logo/:name -> imagen del logo (PNG). Con ?info=1 dice de dónde sale. */
 export async function logo(req, res) {
   const name = String(req.params.name || '').replace(/\.(png|svg)$/, '');
   if (!SOURCES[name]) return res.status(404).end();
+  if (req.query.list) return res.set('Cache-Control', 'no-store').json(await listCandidates(name));
   const found = await load(name);
   if (req.query.info) return res.set('Cache-Control', 'no-store').json({ name, source: found?.source || null, attempts: found?.attempts });
   if (!found?.bytes) {
