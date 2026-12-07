@@ -79,9 +79,14 @@ const DISCORD = '<path d="M20.317 4.3698a19.7913 19.7913 0 00-4.8851-1.5152.0741
 
 /** Logos oficiales (servidos por la tablet desde Wikimedia): icon('logo:cnp'). */
 export const logoUrl = (key) => `/img/logo/${key}`;
+// Bombers y SEM son logotipos alargados (texto): necesitan una caja más ancha.
+const WIDE_LOGOS = new Set(['bombers', 'sem']);
 
 export function icon(name, cls = '') {
-  if (String(name).startsWith('logo:')) return raw(`<img class="i i-logo ${cls}" src="${logoUrl(String(name).slice(5).replace(/[^a-z]/g, ''))}" alt="" draggable="false">`);
+  if (String(name).startsWith('logo:')) {
+    const key = String(name).slice(5).replace(/[^a-z]/g, '');
+    return raw(`<img class="i i-logo logo-${key} ${WIDE_LOGOS.has(key) ? 'logo-wide' : ''} ${cls}" src="${logoUrl(key)}" alt="" draggable="false">`);
+  }
   if (name === 'discord') return raw(`<svg viewBox="0 0 24 24" class="i i-fill ${cls}">${DISCORD}</svg>`);
   return raw(`<svg viewBox="0 0 24 24" class="i ${cls}" aria-hidden="true">${P[name] || P.info}</svg>`);
 }

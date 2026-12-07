@@ -586,13 +586,24 @@ table.table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
 .modal .card { background: rgba(255, 255, 255, .025); }
 
 /* ---------- Logos oficiales (CNP, Bombers, SEM) ---------- */
-.i-logo { object-fit: contain; stroke: none; display: block; }
+.i-logo { object-fit: contain; stroke: none; display: block; min-width: 0; min-height: 0; }
+/* Caja blanca con aire alrededor para que el escudo no toque los bordes */
 .zb-ico:has(.i-logo), .jh-ico:has(.i-logo), .sp-ico:has(.i-logo), .nav-ico:has(.i-logo), .q-ico:has(.i-logo),
-.stat-ico:has(.i-logo), .t-ico:has(.i-logo), .uc-logo:has(.i-logo), .mh-ico:has(.i-logo) { background: #fff !important; padding: 3px; }
-.zb-ico .i-logo, .jh-ico .i-logo, .sp-ico .i-logo, .nav-ico .i-logo, .q-ico .i-logo, .stat-ico .i-logo, .t-ico .i-logo { width: 100% !important; height: 100% !important; }
-.zone-banner .zb-ico:has(.i-logo) { width: 60px; height: 60px; padding: 4px; }
-.service-pick input:checked + .sp .sp-ico:has(.i-logo) { box-shadow: 0 0 0 3px var(--c); }
+.stat-ico:has(.i-logo), .t-ico:has(.i-logo), .uc-logo:has(.i-logo), .mh-ico:has(.i-logo) { background: #fff !important; padding: 4px; box-sizing: border-box; box-shadow: none; }
+.zb-ico .i-logo, .jh-ico .i-logo, .sp-ico .i-logo, .nav-ico .i-logo, .q-ico .i-logo, .stat-ico .i-logo, .t-ico .i-logo, .mh-ico .i-logo { width: 100% !important; height: 100% !important; }
+.nav-ico:has(.i-logo) { padding: 3px; }
+.stat-ico:has(.i-logo) { padding: 5px; }
+.stat-ico:has(.logo-wide) { width: 92px; }
+.zone-banner .zb-ico:has(.i-logo) { width: 60px; height: 60px; padding: 7px; box-shadow: 0 8px 24px rgba(0, 0, 0, .3); }
+.zone-banner .zb-ico:has(.logo-wide) { width: 136px; padding: 9px 12px; }
+.job-hero .jh-ico:has(.i-logo) { padding: 9px; }
+.job-hero .jh-ico:has(.logo-wide) { width: 160px; padding: 12px 14px; }
+/* 112: las tres fichas (Policía, Bomberos, SEM) con la misma caja ancha */
+.service-pick .sp .sp-ico:has(.i-logo) { width: min(100%, 124px); height: 64px; padding: 8px 12px; border-radius: 16px; }
+.service-pick input:checked + .sp .sp-ico:has(.i-logo) { box-shadow: 0 0 0 3px var(--surface-solid), 0 0 0 5px var(--c); }
+@media (max-width: 600px) { .service-pick .sp .sp-ico:has(.i-logo) { height: 52px; padding: 6px 8px; } }
 .pill .i-logo, .tab .i-logo, .faction-pick .i-logo { background: #fff; border-radius: 4px; padding: 1px; }
+.pill .logo-wide, .tab .logo-wide, .faction-pick .logo-wide { width: auto; aspect-ratio: auto; height: 1.1em; }
 
 /* ---------- Estado de servicio ---------- */
 .duty-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--c); box-shadow: 0 0 8px var(--c); display: inline-block; flex: none; }
