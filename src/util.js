@@ -40,14 +40,15 @@ export function generateIban() {
   return `ES${digits(2)} 2100 ${digits(4)} ${digits(2)}${digits(2)} ${digits(4)} ${digits(4)}`;
 }
 
-/** URL del avatar de Discord (o el avatar por defecto). */
 export function safeEqual(a, b) {
   const x = Buffer.from(String(a));
   const y = Buffer.from(String(b));
   return x.length === y.length && crypto.timingSafeEqual(x, y);
 }
 
+/** Foto de perfil: el avatar de Roblox si lo tiene vinculado; si no, el de Discord (o uno por defecto). */
 export function avatarUrl(user) {
+  if (user.roblox_id) return `/avatar/roblox/${user.roblox_id}`;
   if (user.avatar && /^(a_)?[0-9a-f]{32}$/.test(user.avatar) && /^\d+$/.test(user.id)) {
     return `https://cdn.discordapp.com/avatars/${user.id}/${user.avatar}.png?size=256`;
   }

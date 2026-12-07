@@ -5,8 +5,9 @@ import { requireAuth, requireRegistered, authInfo } from '../auth.js';
 import { toService, sendTo } from '../events.js';
 import {
   str, text, int, bad, personName, HttpError,
-  generateDni, generateSoporte, generateCan, generateEquipo, generateIban, avatarUrl,
+  generateDni, generateSoporte, generateCan, generateEquipo, generateIban, avatarUrl, asyncRoute,
 } from '../util.js';
+import { findRobloxUser, robloxAvatarPath, ROBLOX_NAME_RE } from '../roblox.js';
 import { dniOf, jobOf, salaryStatus } from './common.js';
 import { notifyWantedChange } from './wanted.js';
 import { serializeAlert } from './alerts.js';
@@ -38,14 +39,51 @@ function meOf(u, perms) {
   };
 }
 
-citizen.get('/me', (req, res) => {
+// Quien se sacó el DNI antes de que existiera la foto de Roblox (o cuando Roblox no respondía)
+// recibe su foto la próxima vez que abre la tablet. Como mucho un intento cada 10 minutos por persona.
+const robloxTried = new Map();
+async function linkRobloxLater(u) {
+  if (!u.registered || u.roblox_id || !u.roblox) return u;
+  if (Date.now() - (robloxTried.get(u.id) || 0) < 10 * 60 * 1000) return u;
+  robloxTried.set(u.id, Date.now());
+  try {
+    const r = await findRobloxUser(u.roblox);
+    if (!r) return u;
+    db.prepare('UPDATE users SET roblox_id = ?, roblox = ? WHERE id = ?').run(r.id, r.name, u.id);
+    return q.user(u.id);
+  } catch {
+    return u;
+  }
+}
+
+citizen.get('/me', asyncRoute(async (req, res) => {
   const base = { config: publicConfig(), auth: authInfo() };
   if (!req.user) return res.json({ authenticated: false, ...base });
-  res.json({ authenticated: true, ...base, ...meOf(req.user, req.perms) });
-});
+  const u = await linkRobloxLater(req.user);
+  res.json({ authenticated: true, ...base, ...meOf(u, req.perms) });
+}));
+
+/* ---------- Usuario de Roblox (vista previa del DNI) ---------- */
+const lookups = new Map(); // userId -> [marcas de tiempo]
+citizen.get('/roblox/lookup', requireAuth, asyncRoute(async (req, res) => {
+  const name = String(req.query.username || '').trim();
+  if (!ROBLOX_NAME_RE.test(name)) return res.json({ found: false, invalid: true });
+  const now = Date.now();
+  const recent = (lookups.get(req.user.id) || []).filter((t) => now - t < 60000);
+  if (recent.length >= 20) throw new HttpError(429, 'Demasiadas búsquedas. Espera un momento.');
+  recent.push(now);
+  lookups.set(req.user.id, recent);
+  try {
+    const r = await findRobloxUser(name);
+    if (!r) return res.json({ found: false });
+    res.json({ found: true, id: r.id, name: r.name, displayName: r.displayName, avatar: robloxAvatarPath(r.id) });
+  } catch {
+    res.json({ found: false, unavailable: true });
+  }
+}));
 
 /* ---------- Expedición del DNI ---------- */
-citizen.post('/register', requireAuth, (req, res) => {
+citizen.post('/register', requireAuth, asyncRoute(async (req, res) => {
   const u = req.user;
   if (u.registered) throw bad('Ya tienes DNI.');
   const b = req.body || {};
@@ -62,8 +100,20 @@ citizen.post('/register', requireAuth, (req, res) => {
 
   const birthPlace = str(b.birthPlace || 'Castelldefels', { max: 30, field: 'Lugar de nacimiento' });
   const address = str(b.address || '', { max: 40, field: 'Domicilio', required: false }) || 'C. Major 1';
-  const roblox = str(b.roblox, { max: 20, field: 'Usuario de Roblox' });
-  if (!/^[A-Za-z0-9_]{3,20}$/.test(roblox)) throw bad('Usuario de Roblox no válido');
+  let roblox = str(b.roblox, { max: 20, field: 'Usuario de Roblox' });
+  if (!ROBLOX_NAME_RE.test(roblox)) throw bad('Usuario de Roblox no válido');
+  // Se comprueba que exista para poner su foto en el DNI. Si Roblox no responde, se pone más tarde.
+  let robloxId = null;
+  try {
+    const r = await findRobloxUser(roblox);
+    if (!r) throw bad(`No existe ningún usuario de Roblox llamado "${roblox}". Revisa cómo se escribe.`);
+    roblox = r.name;
+    robloxId = r.id;
+  } catch (err) {
+    if (err instanceof HttpError) throw err;
+    console.error('No se pudo comprobar el usuario de Roblox:', err.message);
+  }
+  if (q.user(u.id).registered) throw bad('Ya tienes DNI.');
 
   const now = Date.now();
   const expires = new Date(now);
@@ -71,15 +121,15 @@ citizen.post('/register', requireAuth, (req, res) => {
   const firstTime = !u.iban;
 
   db.prepare(`UPDATE users SET registered = 1, first_name = ?, last_name1 = ?, last_name2 = ?, sex = ?, birth_date = ?,
-    birth_place = ?, address = ?, roblox = ?, dni = ?, soporte = ?, can = ?, equipo = ?, issued_at = ?, expires_at = ?,
+    birth_place = ?, address = ?, roblox = ?, roblox_id = ?, dni = ?, soporte = ?, can = ?, equipo = ?, issued_at = ?, expires_at = ?,
     iban = COALESCE(iban, ?), money = money + ? WHERE id = ?`)
-    .run(firstName, lastName1, lastName2, sex, birth, birthPlace, address, roblox, generateDni(), generateSoporte(),
+    .run(firstName, lastName1, lastName2, sex, birth, birthPlace, address, roblox, robloxId, generateDni(), generateSoporte(),
       generateCan(), generateEquipo(), now, expires.getTime(), generateIban(), firstTime ? rules.startingMoney : 0, u.id);
   if (firstTime) addTransaction(u.id, rules.startingMoney, 'ingreso', 'Ayuda de bienvenida a Castelldefels');
   const fresh = q.user(u.id);
   log(fresh, 'dni_expedido', fresh, fresh.dni);
   res.json(meOf(fresh, req.perms));
-});
+}));
 
 /* ---------- Banco ---------- */
 citizen.get('/bank', requireAuth, requireRegistered, (req, res) => {

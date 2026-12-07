@@ -50,6 +50,7 @@ function migrate() {
   const cols = new Set(conn.prepare('PRAGMA table_info(users)').all().map((c) => c.name));
   if (!cols.has('is_owner')) conn.exec('ALTER TABLE users ADD COLUMN is_owner INTEGER NOT NULL DEFAULT 0');
   if (!cols.has('guest')) conn.exec('ALTER TABLE users ADD COLUMN guest INTEGER NOT NULL DEFAULT 0');
+  if (!cols.has('roblox_id')) conn.exec('ALTER TABLE users ADD COLUMN roblox_id INTEGER');
 }
 
 const SCHEMA = `

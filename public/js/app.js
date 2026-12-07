@@ -337,7 +337,7 @@ function renderRegister() {
           <div class="card">
             <div class="reg-steps"><div class="on"></div><div class="on"></div><div></div></div>
             <h1 style="margin:0 0 6px;font-size:24px">Hola, ${me.displayName} 👋</h1>
-            <p class="muted" style="margin:0 0 20px;line-height:1.5">Para usar la tablet de <b>${state.config.serverName}</b> necesitas tu DNI. Rellena los datos de tu personaje: la foto será tu foto de perfil de Discord.</p>
+            <p class="muted" style="margin:0 0 20px;line-height:1.5">Para usar la tablet de <b>${state.config.serverName}</b> necesitas tu DNI. Rellena los datos de tu personaje: la foto del DNI será la de tu avatar de Roblox.</p>
             <form class="form" id="reg-form" autocomplete="off">
               <div class="field"><span>Nombre</span><input class="input" name="firstName" maxlength="24" required placeholder="Ej: Carlos"></div>
               <div class="form-row">
@@ -354,7 +354,7 @@ function renderRegister() {
                 <div class="field"><span>Lugar de nacimiento</span><input class="input" name="birthPlace" maxlength="30" value="Castelldefels"></div>
                 <div class="field"><span>Domicilio <em>(opcional)</em></span><input class="input" name="address" maxlength="40" placeholder="C. Major 1"></div>
               </div>
-              <div class="field"><span>Usuario de Roblox</span><input class="input" name="roblox" maxlength="20" required placeholder="Tu usuario en ERLC"><small class="hint">La policía podrá buscarte por este usuario.</small></div>
+              <div class="field"><span>Usuario de Roblox</span><input class="input" name="roblox" maxlength="20" required placeholder="Tu usuario en ERLC" autocapitalize="off" spellcheck="false"><small class="hint" id="rbx-hint">Se usará tu avatar de Roblox como foto. La policía podrá buscarte por este usuario.</small></div>
               <div class="form-error" hidden></div>
               <button class="btn btn-primary btn-lg btn-block">${icon('id')} Expedir mi DNI</button>
             </form>
@@ -367,16 +367,49 @@ function renderRegister() {
       </main>
     </div>`;
   const form = document.getElementById('reg-form');
+  let photo = null; // avatar de Roblox encontrado
   const preview = () => {
     const d = Object.fromEntries(new FormData(form).entries());
     const box = document.getElementById('reg-card');
     const flipped = box.querySelector('.dni-wrap')?.classList.contains('flipped');
-    box.innerHTML = dniCard({ ...d, expiresAt: exp.getTime() }, me.avatar);
+    box.innerHTML = dniCard({ ...d, expiresAt: exp.getTime() }, photo || me.avatar);
     if (flipped) box.querySelector('.dni-wrap').classList.add('flipped');
     bindDniFlip(box);
   };
   form.addEventListener('input', preview);
   preview();
+
+  // Busca el usuario de Roblox mientras se escribe y pone su avatar en la vista previa.
+  const hint = document.getElementById('rbx-hint');
+  const setHint = (text, color) => { hint.textContent = text; hint.style.color = color || ''; };
+  let lookupTimer = null;
+  let lookupSeq = 0;
+  form.roblox.addEventListener('input', () => {
+    clearTimeout(lookupTimer);
+    const name = form.roblox.value.trim();
+    const seq = ++lookupSeq;
+    if (photo) { photo = null; preview(); }
+    if (!name) return setHint('Se usará tu avatar de Roblox como foto. La policía podrá buscarte por este usuario.');
+    if (!/^[A-Za-z0-9_]{3,20}$/.test(name)) return setHint('Solo letras, números y _ (de 3 a 20).', 'var(--danger, #ef4444)');
+    setHint('Buscando en Roblox...');
+    lookupTimer = setTimeout(async () => {
+      try {
+        const r = await api(`/roblox/lookup?username=${encodeURIComponent(name)}`);
+        if (seq !== lookupSeq) return;
+        if (r.found) {
+          photo = r.avatar;
+          setHint(`✓ ${r.displayName && r.displayName !== r.name ? `${r.displayName} (@${r.name})` : r.name}: su avatar será la foto del DNI.`, '#22c55e');
+          preview();
+        } else if (r.unavailable) {
+          setHint('Roblox no responde ahora mismo. Puedes seguir: la foto se pondrá más tarde.');
+        } else {
+          setHint('No existe ningún usuario de Roblox con ese nombre.', 'var(--danger, #ef4444)');
+        }
+      } catch (ex) {
+        if (seq === lookupSeq) setHint(ex.message);
+      }
+    }, 600);
+  });
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
     const err = form.querySelector('.form-error');

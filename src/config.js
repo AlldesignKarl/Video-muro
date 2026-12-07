@@ -30,8 +30,8 @@ export const SERVER_NAME = 'Castelldefels RP';
 export const settings = {
   port: Number(env.PORT) || 3000,
   baseUrl: (env.CRP_BASE_URL || env.BASE_URL || (vercelUrl ? `https://${vercelUrl}` : `http://localhost:${Number(env.PORT) || 3000}`)).replace(/\/+$/, ''),
-  discordClientId: env.DISCORD_CLIENT_ID || '',
-  discordClientSecret: env.DISCORD_CLIENT_SECRET || '',
+  discordClientId: env.CRP_DISCORD_CLIENT_ID || env.DISCORD_CLIENT_ID || '',
+  discordClientSecret: env.CRP_DISCORD_CLIENT_SECRET || env.DISCORD_CLIENT_SECRET || '',
   ownerIds: (env.OWNER_DISCORD_IDS || '').split(',').map((s) => s.trim()).filter(Boolean),
   storage,
   postgresUrl,
@@ -52,7 +52,8 @@ export const settings = {
   // Clave secreta para convertirse en propietario desde /auth/owner?key=...
   ownerKey: env.CRP_OWNER_KEY || env.OWNER_KEY || '',
   // Acceso provisional sin Discord (solo con un nombre). Por defecto, solo mientras Discord no esté configurado.
-  guestLogin: env.GUEST_LOGIN ? env.GUEST_LOGIN === 'true' : !(env.DISCORD_CLIENT_ID && env.DISCORD_CLIENT_SECRET),
+  guestLogin: env.GUEST_LOGIN ? env.GUEST_LOGIN === 'true'
+    : !((env.CRP_DISCORD_CLIENT_ID || env.DISCORD_CLIENT_ID) && (env.CRP_DISCORD_CLIENT_SECRET || env.DISCORD_CLIENT_SECRET)),
   devLogin: env.DEV_LOGIN === 'true' && env.NODE_ENV !== 'production' && !env.VERCEL,
 };
 

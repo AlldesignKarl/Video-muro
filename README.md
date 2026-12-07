@@ -6,7 +6,7 @@ Se entra con Discord y cada jugador tiene su DNI con su foto de perfil de Discor
 ## Qué incluye
 
 **Ciudadanos** (menú de 3 rayas)
-- **DNI** con el diseño del DNI español actual (anverso y reverso, zona MRZ, chip, CAN), con la foto de Discord. Se gira al pulsarlo.
+- **DNI** con el diseño del DNI español actual (anverso y reverso, zona MRZ, chip, CAN). La foto es el **avatar de Roblox** del jugador (se comprueba que el usuario exista al sacarse el DNI); si no tiene, la de Discord. Se gira al pulsarlo.
 - **Banco**: saldo, IBAN, movimientos, **nómina cada 24 h** según empleo y rango (desempleado: 500 €) y Bizum entre ciudadanos por DNI.
 - **Empleo**: puesto, rango, escalafón y sueldos. Solo lo cambia la administración.
 - **Multas y antecedentes**: ver y pagar multas, arrestos e incautaciones.
@@ -71,7 +71,7 @@ Vercel no tiene disco persistente, así que la tablet guarda una copia comprimid
 - **Vercel Blob**: si no hay Postgres ni Redis pero sí `BLOB_READ_WRITE_TOKEN`, se usa Blob. Funciona sin configurar nada más, pero el plan gratuito solo da 2.000 escrituras y 10.000 lecturas al mes para toda la cuenta (si se pasan, Vercel bloquea el almacén). Por eso con Blob la tablet va en **modo ahorro**: agrupa los cambios y los sube unos segundos después, y tiene un tope mensual (`BLOB_MAX_WRITES`, 1.200; `BLOB_MAX_READS`, 6.000). Al llegar al tope queda en solo lectura hasta el mes siguiente. El propietario ve el consumo en el Panel de Administración.
 - `CRP_STORAGE` (`postgres`, `redis`, `blob`...) obliga a usar uno en concreto.
 
-Variables en *Settings → Environment Variables*: `DISCORD_CLIENT_ID`, `DISCORD_CLIENT_SECRET`, `OWNER_DISCORD_IDS` y, si quieres, `OWNER_KEY` y `BASE_URL` (si no, se usa el dominio de producción de Vercel). La redirección de Discord es `https://TU-PROYECTO.vercel.app/auth/discord/callback`.
+Variables en *Settings → Environment Variables*: `DISCORD_CLIENT_ID`, `DISCORD_CLIENT_SECRET` (o `CRP_DISCORD_CLIENT_ID` y `CRP_DISCORD_CLIENT_SECRET`, `CRP_BASE_URL`... si el proyecto de Vercel lo compartes con otra web), `OWNER_DISCORD_IDS` y, si quieres, `OWNER_KEY` y `BASE_URL` (si no, se usa el dominio de producción de Vercel). La redirección de Discord es `https://TU-PROYECTO.vercel.app/auth/discord/callback`.
 
 ### Acceso provisional y propietario
 
