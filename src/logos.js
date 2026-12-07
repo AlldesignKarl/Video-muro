@@ -96,6 +96,7 @@ export async function logo(req, res) {
   if (!SOURCES[name]) return res.status(404).end();
   const found = await load(name);
   if (req.query.info) return res.set('Cache-Control', 'no-store').json({ name, source: found?.source || null, attempts: found?.attempts });
+  if (req.query.b64 && found?.bytes) return res.set('Cache-Control', 'no-store').json({ name, type: found.type, source: found.source, b64: found.bytes.toString('base64') });
   if (!found?.bytes) {
     res.set('Cache-Control', 'public, max-age=300, s-maxage=300');
     return res.type('image/svg+xml').send(fallbackSvg(FALLBACK[name]));
