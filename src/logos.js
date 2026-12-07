@@ -1,6 +1,8 @@
 // Logos oficiales (Policía Nacional, Bombers de la Generalitat y SEM) sacados de Wikimedia Commons.
 // Se piden una vez y la caché de Vercel los guarda; si Wikimedia no responde se sirve un emblema de reserva.
-const UA = 'RPTablet/1.0 (logo fetcher)';
+// Wikimedia solo sirve miniaturas en tamaños estándar (120, 250, 330, 500...).
+const UA = 'RPTablet/1.0 (roleplay tablet; logo cache)';
+const SIZE = 330;
 const TIMEOUT = 7000;
 
 // Por orden: el primero que funcione. file = archivo de Commons; page = artículo de Wikipedia (imagen del artículo).
@@ -36,33 +38,44 @@ const json = async (url) => {
 
 async function resolve(src) {
   if (src.file) {
-    const u = `https://commons.wikimedia.org/w/api.php?action=query&format=json&formatversion=2&prop=imageinfo&iiprop=url&iiurlwidth=256&titles=${encodeURIComponent(`File:${src.file}`)}`;
+    const u = `https://commons.wikimedia.org/w/api.php?action=query&format=json&formatversion=2&prop=imageinfo&iiprop=url&iiurlwidth=${SIZE}&titles=${encodeURIComponent(`File:${src.file}`)}`;
     const page = (await json(u))?.query?.pages?.[0];
-    return page?.imageinfo?.[0]?.thumburl || null;
+    const info = page?.imageinfo?.[0];
+    return [info?.thumburl, info?.url].filter(Boolean);
   }
-  const u = `https://${src.wiki}.wikipedia.org/w/api.php?action=query&format=json&formatversion=2&redirects=1&prop=pageimages&piprop=thumbnail&pithumbsize=256&titles=${encodeURIComponent(src.page)}`;
-  return (await json(u))?.query?.pages?.[0]?.thumbnail?.source || null;
+  const u = `https://${src.wiki}.wikipedia.org/w/api.php?action=query&format=json&formatversion=2&redirects=1&prop=pageimages&piprop=thumbnail|original&pithumbsize=${SIZE}&titles=${encodeURIComponent(src.page)}`;
+  const page = (await json(u))?.query?.pages?.[0];
+  return [page?.thumbnail?.source, page?.original?.source].filter(Boolean);
 }
 
 const cache = new Map(); // name -> { type, bytes, source }
+const lastTry = new Map(); // name -> { at, attempts } (para no insistir si falla)
 
 async function load(name) {
   if (cache.has(name)) return cache.get(name);
+  const prev = lastTry.get(name);
+  if (prev && Date.now() - prev.at < 60e3) return { attempts: prev.attempts };
+  const attempts = [];
   for (const src of SOURCES[name]) {
     try {
-      const url = await resolve(src);
-      if (!url || !/^https:\/\/upload\.wikimedia\.org\//.test(url)) continue;
-      const img = await fetch(url, { headers: { 'User-Agent': UA }, signal: AbortSignal.timeout(TIMEOUT) });
-      const type = (img.headers.get('content-type') || '').toLowerCase();
-      if (!img.ok || !type.startsWith('image/')) continue;
-      const out = { type, bytes: Buffer.from(await img.arrayBuffer()), source: url };
-      cache.set(name, out);
-      return out;
+      const urls = await resolve(src);
+      if (!urls.length) { attempts.push({ src, result: 'sin imagen' }); continue; }
+      for (const url of urls) {
+        if (!/^https:\/\/upload\.wikimedia\.org\//.test(url)) { attempts.push({ url, result: 'url no permitida' }); continue; }
+        const img = await fetch(url, { headers: { 'User-Agent': UA }, signal: AbortSignal.timeout(TIMEOUT) });
+        const type = (img.headers.get('content-type') || '').toLowerCase();
+        if (!img.ok || !type.startsWith('image/')) { attempts.push({ url, result: `HTTP ${img.status} ${type}` }); continue; }
+        const out = { type, bytes: Buffer.from(await img.arrayBuffer()), source: url };
+        cache.set(name, out);
+        return out;
+      }
     } catch (err) {
-      console.error(`Logo ${name}:`, err.message);
+      attempts.push({ src, result: err.message });
     }
   }
-  return null;
+  console.error(`Logo ${name}: no se pudo cargar`, JSON.stringify(attempts));
+  lastTry.set(name, { at: Date.now(), attempts });
+  return { attempts };
 }
 
 /** GET /img/logo/:name -> imagen del logo (PNG). Con ?info=1 dice de dónde sale. */
@@ -70,8 +83,8 @@ export async function logo(req, res) {
   const name = String(req.params.name || '').replace(/\.(png|svg)$/, '');
   if (!SOURCES[name]) return res.status(404).end();
   const found = await load(name);
-  if (req.query.info) return res.set('Cache-Control', 'no-store').json({ name, source: found?.source || null });
-  if (!found) {
+  if (req.query.info) return res.set('Cache-Control', 'no-store').json({ name, source: found?.source || null, attempts: found?.attempts });
+  if (!found?.bytes) {
     res.set('Cache-Control', 'public, max-age=300, s-maxage=300');
     return res.type('image/svg+xml').send(fallbackSvg(FALLBACK[name]));
   }
