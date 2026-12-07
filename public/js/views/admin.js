@@ -1,0 +1,227 @@
+// Panel de Administración (solo propietario y administradores invitados).
+import { state, api, post } from '../api.js';
+import { html, icon, money, dateTime, timeAgo, toast, emptyState, loading, modal, confirmDialog, debounce } from '../ui.js';
+import { zoneBanner, tabs, FACTION_ICON } from './common.js';
+
+const banner = () => zoneBanner({
+  color: '#f2b84b', iconName: 'crown', title: 'Panel de Administración',
+  subtitle: 'Zona especial · Solo la ve la administración del servidor',
+  end: html`<span class="pill pill-gold">${state.perms.owner ? 'Propietario' : 'Administrador'}</span><div style="margin-top:6px">${state.me.name}</div>`,
+});
+const adminTabs = (active) => tabs([
+  { key: 'admin', label: 'Jugadores', icon: 'users' },
+  { key: 'admin/registro', label: 'Registro de actividad', icon: 'list' },
+], active);
+
+const FILTERS = {
+  all: ['Todos', () => true],
+  online: ['En línea', (u) => u.online],
+  police: ['Policía', (u) => u.job.zone === 'police'],
+  emergency: ['Emergencias', (u) => u.job.zone === 'emergency'],
+  civil: ['Civiles', (u) => !u.job.zone],
+  admins: ['Administración', (u) => u.isAdmin || u.isOwner],
+  wanted: ['Busca y captura', (u) => u.wanted],
+  banned: ['Bloqueados', (u) => u.banned],
+  noDni: ['Sin DNI', (u) => !u.registered],
+};
+
+export async function usersView(el, _p, ctx) {
+  let users = [];
+  let q = sessionStorage.getItem('crp_admin_q') || '';
+  let filter = sessionStorage.getItem('crp_admin_f') || 'all';
+
+  const load = async () => { users = await api('/admin/users'); draw(); };
+  const draw = () => {
+    const term = q.trim().toLowerCase();
+    const shown = users.filter(FILTERS[filter][1]).filter((u) => !term || [u.name, u.username, u.displayName, u.dni, u.roblox, u.id].join(' ').toLowerCase().includes(term));
+    const count = (fn) => users.filter(fn).length;
+    el.innerHTML = html`
+      ${banner()}
+      ${adminTabs('admin')}
+      <div class="grid grid-4 mb">
+        <div class="card stat" style="--c:#f2b84b"><div class="stat-ico">${icon('users')}</div><div class="stat-val">${users.length}</div><div class="stat-lbl">Jugadores · ${count((u) => u.registered)} con DNI</div></div>
+        <div class="card stat" style="--c:#22c55e"><div class="stat-ico">${icon('user')}</div><div class="stat-val">${count((u) => u.online)}</div><div class="stat-lbl">En línea ahora</div></div>
+        <div class="card stat" style="--c:#2f6bff"><div class="stat-ico">${icon('shield')}</div><div class="stat-val">${count((u) => u.job.zone === 'police')}</div><div class="stat-lbl">Agentes de policía</div></div>
+        <div class="card stat" style="--c:#ef4444"><div class="stat-ico">${icon('flame')}</div><div class="stat-val">${count((u) => u.job.zone === 'emergency')}</div><div class="stat-lbl">Bomberos y sanitarios</div></div>
+      </div>
+      <div class="flex wrap mb">
+        <div class="input-icon grow" style="min-width:240px">${icon('search')}<input class="input" id="uq" placeholder="Buscar jugador por nombre, Discord, DNI, Roblox o ID..." value="${q}"></div>
+        <select class="input" id="uf" style="width:auto">${Object.entries(FILTERS).map(([k, [label]]) => html`<option value="${k}" ${k === filter ? 'selected' : ''}>${label}</option>`)}</select>
+      </div>
+      ${shown.length ? html`<div class="table-wrap"><table class="table"><thead><tr>
+        <th>Jugador</th><th>DNI</th><th>Empleo</th><th class="num">Saldo</th><th>Estado</th><th>Último acceso</th><th></th>
+      </tr></thead><tbody>${shown.map((u) => html`<tr>
+        <td><div class="cell-user"><img src="${u.avatar}" alt="" referrerpolicy="no-referrer"><div><b>${u.name} <span class="online-dot ${u.online ? 'on' : ''}" title="${u.online ? 'En línea' : 'Desconectado'}"></span></b><span>@${u.username}</span></div></div></td>
+        <td class="mono">${u.dni || html`<span class="dim">Sin DNI</span>`}</td>
+        <td><span class="pill pill-c" style="--c:${u.job.color}">${u.job.rankName} · ${u.job.short}</span></td>
+        <td class="num money">${money(u.money)}</td>
+        <td><div class="flex wrap" style="gap:5px">
+          ${u.isOwner ? html`<span class="pill pill-gold">${icon('crown')} Dueño</span>` : u.isAdmin ? html`<span class="pill pill-gold">${icon('star')} Admin</span>` : ''}
+          ${u.banned ? html`<span class="pill pill-danger">${icon('ban')} Bloqueado</span>` : ''}
+          ${u.wanted ? html`<span class="pill pill-danger">${icon('target')} Busca</span>` : ''}
+        </div></td>
+        <td class="muted" style="white-space:nowrap">${u.lastLogin ? timeAgo(u.lastLogin) : '—'}</td>
+        <td class="num"><button class="btn btn-sm" data-manage="${u.id}">${icon('wrench')} Gestionar</button></td>
+      </tr>`)}</tbody></table></div>` : emptyState('users', 'Sin jugadores', 'Ningún jugador coincide con el filtro.')}`;
+
+    const qi = el.querySelector('#uq');
+    qi.oninput = debounce(() => {
+      q = qi.value; sessionStorage.setItem('crp_admin_q', q); draw();
+      const n = el.querySelector('#uq'); n.focus(); n.setSelectionRange(n.value.length, n.value.length);
+    }, 200);
+    el.querySelector('#uf').onchange = (e) => { filter = e.target.value; sessionStorage.setItem('crp_admin_f', filter); draw(); };
+    el.querySelectorAll('[data-manage]').forEach((b) => { b.onclick = () => manage(users.find((u) => u.id === b.dataset.manage), load, ctx); });
+  };
+
+  el.innerHTML = loading();
+  await load();
+  const t = setInterval(load, 30000);
+  ctx.cleanup = () => clearInterval(t);
+}
+
+function manage(u, reload, ctx) {
+  const F = state.config.factions;
+  const isOwner = state.perms.owner;
+  const self = u.id === state.me.id;
+  const protectedUser = self || u.isOwner || (u.isAdmin && !isOwner);
+  const rankOptions = (fk, sel) => F[fk].ranks.map((r, i) => html`<option value="${i}" ${i === sel ? 'selected' : ''}>${i + 1}. ${r.name} — ${money(r.salary)}</option>`);
+
+  const m = modal({
+    title: 'Gestionar jugador', iconName: 'wrench', color: '#f2b84b', wide: true, footer: false,
+    body: html`
+      <div class="flex" style="gap:16px;margin-bottom:18px">
+        <img class="avatar avatar-lg" src="${u.avatar}" alt="" referrerpolicy="no-referrer">
+        <div class="grow">
+          <b style="font-size:18px">${u.name}</b>
+          <div class="muted" style="font-size:13px">@${u.username} · ID ${u.id}${u.dni ? ` · DNI ${u.dni}` : ''}</div>
+          <div class="flex wrap" style="gap:6px;margin-top:6px">
+            <span class="pill pill-c" style="--c:${u.job.color}">${u.job.rankName} · ${u.job.factionName}</span>
+            <span class="pill">${money(u.money)}</span>
+            ${u.online ? html`<span class="pill pill-ok">En línea</span>` : ''}
+          </div>
+        </div>
+        ${u.registered ? html`<button class="btn btn-sm" data-go="policia/persona/${u.id}" id="see-file">${icon('shield')} Ficha policial</button>` : ''}
+      </div>
+
+      <div class="card" style="padding:16px">
+        <div class="card-head" style="margin-bottom:10px"><h2>${icon('briefcase')} Empleo · canal de servicio</h2><span class="card-sub">Policía, bomberos, sanitarios...</span></div>
+        <div class="faction-pick">
+          ${Object.entries(F).map(([k, f]) => html`<label><input type="radio" name="faction" value="${k}" ${k === u.job.faction ? 'checked' : ''}><span style="--c:${f.color}">${icon(FACTION_ICON[f.icon] || 'briefcase', 'i-sm')} ${f.name}</span></label>`)}
+        </div>
+        <div class="flex wrap mt">
+          <select class="input grow" name="rank" style="min-width:220px">${rankOptions(u.job.faction, u.job.rank)}</select>
+          <button type="button" class="btn btn-primary" id="save-job">${icon('check')} Guardar empleo</button>
+        </div>
+      </div>
+
+      <div class="card" style="padding:16px">
+        <div class="card-head" style="margin-bottom:10px"><h2>${icon('euro')} Dinero</h2><span class="card-sub">Usa un número negativo para quitar</span></div>
+        <div class="flex wrap">
+          <input class="input" name="amount" type="number" placeholder="Ej: 5000 o -500" style="width:170px">
+          <input class="input grow" name="mreason" maxlength="80" placeholder="Motivo (ej: premio evento)" style="min-width:180px">
+          <button type="button" class="btn" id="save-money">${icon('coins')} Aplicar</button>
+        </div>
+      </div>
+
+      <div class="card" style="padding:16px">
+        <div class="card-head" style="margin-bottom:10px"><h2>${icon('key')} Accesos y moderación</h2></div>
+        <div class="btn-row">
+          ${isOwner && !self && !u.isOwner ? (u.isAdmin
+            ? html`<button type="button" class="btn btn-warn" id="toggle-admin" data-v="0">${icon('crown')} Quitar acceso al panel</button>`
+            : html`<button type="button" class="btn btn-gold" id="toggle-admin" data-v="1">${icon('crown')} Invitar al Panel de Administración</button>`) : ''}
+          ${!protectedUser ? html`
+            <button type="button" class="btn" id="kick">${icon('door')} Echar de la tablet</button>
+            ${u.banned
+              ? html`<button type="button" class="btn btn-ok" id="ban" data-v="0">${icon('check')} Desbloquear</button>`
+              : html`<button type="button" class="btn btn-danger" id="ban" data-v="1">${icon('ban')} Bloquear acceso</button>`}
+            ${u.registered ? html`<button type="button" class="btn btn-danger" id="reset">${icon('id')} Anular DNI</button>` : ''}` : html`<span class="muted" style="font-size:13px">${self ? 'Es tu propia cuenta.' : 'Solo el propietario puede moderar a otros administradores.'}</span>`}
+        </div>
+        <p class="hint" style="margin:10px 0 0">«Echar» cierra su sesión al momento. «Bloquear» además le impide volver a entrar hasta que lo desbloquees.</p>
+      </div>`,
+    onOpen: (form, close) => {
+      const after = async (msg) => { toast(msg, 'success'); close(); await reload(); };
+      form.querySelectorAll('input[name=faction]').forEach((r) => {
+        r.onchange = () => { form.rank.innerHTML = rankOptions(r.value, 0).map(String).join(''); };
+      });
+      form.querySelector('#see-file')?.addEventListener('click', () => { close(); ctx.go(`policia/persona/${u.id}`); });
+      form.querySelector('#save-job').onclick = async () => {
+        try {
+          const faction = form.querySelector('input[name=faction]:checked').value;
+          const r = await post(`/admin/users/${encodeURIComponent(u.id)}/job`, { faction, rank: Number(form.rank.value) });
+          await after(`${u.name} ahora es ${r.job.rankName} · ${r.job.factionName}`);
+        } catch (e) { toast(e.message, 'danger'); }
+      };
+      form.querySelector('#save-money').onclick = async () => {
+        try {
+          const amount = Number(form.amount.value);
+          if (!amount) throw new Error('Pon un importe distinto de 0.');
+          await post(`/admin/users/${encodeURIComponent(u.id)}/money`, { amount, reason: form.mreason.value || undefined });
+          await after(`${amount > 0 ? 'Ingresados' : 'Retirados'} ${money(Math.abs(amount))} a ${u.name}`);
+        } catch (e) { toast(e.message, 'danger'); }
+      };
+      form.querySelector('#toggle-admin')?.addEventListener('click', async (e) => {
+        const v = e.currentTarget.dataset.v === '1';
+        if (!await confirmDialog({ title: v ? 'Invitar al panel' : 'Quitar acceso', message: v ? `${u.name} podrá ver a todos los jugadores, cambiar empleos, meter a gente en la policía y echar de la tablet.` : `${u.name} dejará de ver el Panel de Administración.`, confirmText: v ? 'Dar acceso' : 'Quitar acceso', iconName: 'crown' })) return;
+        try { await post(`/admin/users/${encodeURIComponent(u.id)}/admin`, { isAdmin: v }); await after(v ? `${u.name} ya tiene acceso al panel` : `${u.name} ya no tiene acceso al panel`); } catch (ex) { toast(ex.message, 'danger'); }
+      });
+      form.querySelector('#kick')?.addEventListener('click', async () => {
+        if (!await confirmDialog({ title: 'Echar de la tablet', message: `Se cerrará la sesión de ${u.name} en todos sus dispositivos.`, confirmText: 'Echar', danger: true, iconName: 'door' })) return;
+        try { await post(`/admin/users/${encodeURIComponent(u.id)}/kick`); await after(`${u.name} ha sido expulsado de la tablet`); } catch (e) { toast(e.message, 'danger'); }
+      });
+      form.querySelector('#ban')?.addEventListener('click', async (e) => {
+        const v = e.currentTarget.dataset.v === '1';
+        if (v && !await confirmDialog({ title: 'Bloquear acceso', message: `${u.name} no podrá volver a entrar en la tablet hasta que lo desbloquees.`, confirmText: 'Bloquear', danger: true, iconName: 'ban' })) return;
+        try { await post(`/admin/users/${encodeURIComponent(u.id)}/ban`, { banned: v }); await after(v ? `${u.name} bloqueado` : `${u.name} desbloqueado`); } catch (ex) { toast(ex.message, 'danger'); }
+      });
+      form.querySelector('#reset')?.addEventListener('click', async () => {
+        if (!await confirmDialog({ title: 'Anular DNI', message: `${u.name} tendrá que volver a sacarse el DNI. Su historial policial, dinero y empleo se mantienen.`, confirmText: 'Anular DNI', danger: true, iconName: 'id' })) return;
+        try { await post(`/admin/users/${encodeURIComponent(u.id)}/reset-dni`); await after(`DNI de ${u.name} anulado`); } catch (e) { toast(e.message, 'danger'); }
+      });
+    },
+  });
+  return m;
+}
+
+/* =========================================================
+   Registro de actividad
+   ========================================================= */
+const ACTIONS = {
+  login: ['Inicio de sesión', '#64748b'], dni_expedido: ['DNI expedido', '#7c9bff'], dni_anulado: ['DNI anulado', '#ef4444'],
+  multa: ['Multa', '#f59e0b'], multa_pagada: ['Multa pagada', '#22c55e'], multa_anulada: ['Multa anulada', '#94a3b8'], multa_borrado: ['Multa borrada', '#94a3b8'],
+  arresto: ['Arresto', '#ef4444'], arresto_borrado: ['Arresto borrado', '#94a3b8'], incautacion: ['Incautación', '#a855f7'], incautacion_borrado: ['Incautación borrada', '#94a3b8'],
+  busca_y_captura: ['Busca y captura', '#ef4444'], fin_busca_y_captura: ['Fin busca y captura', '#22c55e'], orden_busca_captura: ['Orden de busca', '#ef4444'], retirar_busca_captura: ['Orden retirada', '#22c55e'],
+  vehiculo_buscado: ['Vehículo buscado', '#2f6bff'], vehiculo_localizado: ['Vehículo localizado', '#22c55e'],
+  aviso_112: ['Aviso 112', '#ef4444'], aviso_en_curso: ['Aviso atendido', '#f59e0b'], aviso_cerrada: ['Aviso cerrado', '#22c55e'], aviso_pendiente: ['Aviso reabierto', '#f59e0b'],
+  bizum: ['Bizum', '#22c55e'], cambio_empleo: ['Cambio de empleo', '#a855f7'], ajuste_dinero: ['Ajuste de dinero', '#f2b84b'],
+  expulsado: ['Expulsado', '#ef4444'], bloqueado: ['Bloqueado', '#ef4444'], desbloqueado: ['Desbloqueado', '#22c55e'],
+  acceso_admin: ['Acceso al panel', '#f2b84b'], quitar_admin: ['Acceso retirado', '#f2b84b'],
+};
+
+export async function logsView(el, _p, ctx) {
+  let logs = [];
+  let q = '';
+  const draw = () => {
+    const term = q.toLowerCase();
+    const shown = logs.filter((l) => !term || [l.actor_label, l.target_label, l.details, ACTIONS[l.action]?.[0] || l.action].join(' ').toLowerCase().includes(term));
+    el.innerHTML = html`
+      ${banner()}
+      ${adminTabs('admin/registro')}
+      <div class="flex mb"><div class="input-icon grow">${icon('search')}<input class="input" id="lq" placeholder="Filtrar por jugador, acción o detalle..." value="${q}"></div><button class="btn" id="lr">${icon('refresh')} Actualizar</button></div>
+      ${shown.length ? html`<div class="table-wrap logs"><table class="table"><thead><tr><th>Fecha</th><th>Acción</th><th>Quién</th><th>A quién</th><th>Detalles</th></tr></thead><tbody>
+        ${shown.map((l) => { const [label, c] = ACTIONS[l.action] || [l.action, '#94a3b8']; return html`<tr>
+          <td class="muted" style="white-space:nowrap">${dateTime(l.created_at)}</td>
+          <td><span class="pill pill-c log-action" style="--c:${c}">${label}</span></td>
+          <td>${l.actor_label || 'Sistema'}</td>
+          <td class="muted">${l.target_label || '—'}</td>
+          <td class="desc">${l.details || ''}</td>
+        </tr>`; })}
+      </tbody></table></div>` : emptyState('list', 'Sin actividad', '')}`;
+    const li = el.querySelector('#lq');
+    li.oninput = debounce(() => { q = li.value; draw(); const n = el.querySelector('#lq'); n.focus(); n.setSelectionRange(n.value.length, n.value.length); }, 200);
+    el.querySelector('#lr').onclick = load;
+  };
+  const load = async () => { logs = await api('/admin/logs?limit=300'); draw(); };
+  el.innerHTML = loading();
+  await load();
+  ctx.onEvent = () => {};
+}

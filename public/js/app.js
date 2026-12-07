@@ -1,0 +1,521 @@
+// Tablet · Castelldefels RP — arranque, menú, rutas y notificaciones en tiempo real.
+import { state, api, post, saveNotifications } from './api.js';
+import { html, icon, toast, timeAgo, emptyState, esc } from './ui.js';
+import { dniCard, bindDniFlip } from './dni.js';
+import { SERVICE_ICON } from './views/common.js';
+import * as C from './views/citizen.js';
+import * as P from './views/police.js';
+import * as E from './views/emergency.js';
+import * as A from './views/admin.js';
+
+const root = document.getElementById('root');
+let events = null;
+let current = { ctx: null };
+
+/* =========================================================
+   Barra de estado (hora, fecha, batería)
+   ========================================================= */
+function tickClock() {
+  const now = new Date();
+  document.getElementById('sb-time').textContent = now.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' });
+  document.getElementById('sb-date').textContent = now.toLocaleDateString('es-ES', { weekday: 'short', day: 'numeric', month: 'short' });
+  const lc = document.getElementById('lock-clock');
+  if (lc) {
+    lc.textContent = now.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' });
+    document.getElementById('lock-date').textContent = now.toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long' });
+  }
+}
+setInterval(tickClock, 5000);
+tickClock();
+function setBattery(level) {
+  const pct = Math.round(level * 100);
+  document.getElementById('sb-bat-pct').textContent = `${pct}%`;
+  const lvl = document.getElementById('sb-bat-lvl');
+  lvl.style.width = `${pct}%`;
+  lvl.style.background = pct <= 20 ? '#ef4444' : '#fff';
+}
+if (navigator.getBattery) {
+  navigator.getBattery().then((b) => { setBattery(b.level); b.addEventListener('levelchange', () => setBattery(b.level)); }).catch(() => setBattery(1));
+} else setBattery(1);
+
+/* =========================================================
+   Sonido de avisos
+   ========================================================= */
+let actx = null;
+document.addEventListener('pointerdown', () => {
+  if (!actx) { try { actx = new (window.AudioContext || window.webkitAudioContext)(); } catch { /* sin audio */ } }
+  if (actx?.state === 'suspended') actx.resume();
+});
+function beep(kind) {
+  if (!state.sound || !actx) return;
+  const seqs = {
+    police: [[960, .13], [720, .13], [960, .13], [720, .13], [960, .13], [720, .18]],
+    alert: [[740, .14], [988, .26]],
+    info: [[880, .09], [1175, .12]],
+  };
+  let t = actx.currentTime + .02;
+  for (const [f, d] of seqs[kind] || seqs.info) {
+    const o = actx.createOscillator(), g = actx.createGain();
+    o.type = kind === 'police' ? 'square' : 'sine';
+    o.frequency.value = f;
+    g.gain.setValueAtTime(.0001, t);
+    g.gain.exponentialRampToValueAtTime(kind === 'police' ? .06 : .16, t + .015);
+    g.gain.exponentialRampToValueAtTime(.0001, t + d);
+    o.connect(g).connect(actx.destination);
+    o.start(t); o.stop(t + d + .02);
+    t += d + .02;
+  }
+}
+
+/* =========================================================
+   Notificaciones
+   ========================================================= */
+function notify({ title, message, kind = 'info', color, iconName, urgent = false, sound = 'info', link = null }) {
+  state.notifications.unshift({ id: Date.now() + Math.random(), title, message, kind, color, iconName, link, ts: Date.now(), read: false });
+  saveNotifications();
+  updateBell();
+  toast(message, kind, { title, color, iconName, urgent, onClick: link ? () => go(link) : null });
+  beep(sound);
+  if (document.hidden && 'Notification' in window && Notification.permission === 'granted') {
+    try { new Notification(title, { body: message, icon: '/img/logo.svg', tag: String(Date.now()) }); } catch { /* sin permiso */ }
+  }
+}
+
+function updateBell() {
+  const b = document.getElementById('bell-count');
+  if (!b) return;
+  const n = state.notifications.filter((x) => !x.read).length;
+  b.textContent = n > 9 ? '9+' : n;
+  b.hidden = !n;
+}
+
+function toggleNotifPanel() {
+  const existing = document.getElementById('notif-panel');
+  if (existing) { existing.remove(); return; }
+  const panel = document.createElement('div');
+  panel.id = 'notif-panel';
+  panel.className = 'notif-panel';
+  const list = state.notifications;
+  const canAsk = 'Notification' in window && Notification.permission === 'default';
+  panel.innerHTML = html`
+    <div class="np-head">
+      <b>Notificaciones</b>
+      <div class="flex">
+        <button class="icon-btn" data-np="sound" title="${state.sound ? 'Silenciar' : 'Activar sonido'}">${icon(state.sound ? 'volume' : 'mute')}</button>
+        <button class="btn btn-sm btn-ghost" data-np="clear">Limpiar</button>
+      </div>
+    </div>
+    ${canAsk ? html`<div style="padding:10px 14px 0"><button class="btn btn-sm btn-block" data-np="perm">${icon('bell')} Avisarme aunque la tablet esté en segundo plano</button></div>` : ''}
+    <div class="np-list">
+      ${list.length ? list.map((n) => html`
+        <div class="notif-item ${n.read ? '' : 'unread'}" style="--c:${n.color || '#7c9bff'};${n.link ? 'cursor:pointer' : ''}" data-link="${n.link || ''}">
+          <div class="t-ico">${icon(n.iconName || 'bell')}</div>
+          <div><b>${n.title || 'Aviso'}</b><p>${n.message}</p><small>${timeAgo(n.ts)}</small></div>
+        </div>`) : emptyState('bell', 'Sin notificaciones', '')}
+    </div>`;
+  root.querySelector('.app').appendChild(panel);
+  state.notifications.forEach((n) => { n.read = true; });
+  saveNotifications();
+  updateBell();
+  panel.addEventListener('click', async (e) => {
+    const b = e.target.closest('[data-np]');
+    if (b?.dataset.np === 'sound') {
+      state.sound = !state.sound;
+      localStorage.setItem('crp_sound', state.sound ? 'on' : 'off');
+      panel.remove(); toggleNotifPanel();
+    } else if (b?.dataset.np === 'clear') {
+      state.notifications = []; saveNotifications(); panel.remove(); updateBell();
+    } else if (b?.dataset.np === 'perm') {
+      await Notification.requestPermission(); panel.remove(); toggleNotifPanel();
+    } else {
+      const item = e.target.closest('[data-link]');
+      if (item?.dataset.link) { panel.remove(); go(item.dataset.link); }
+    }
+  });
+  setTimeout(() => document.addEventListener('mousedown', function off(ev) {
+    if (!panel.contains(ev.target) && !ev.target.closest('#bell')) { panel.remove(); document.removeEventListener('mousedown', off); }
+    if (!panel.isConnected) document.removeEventListener('mousedown', off);
+  }), 0);
+}
+
+/* =========================================================
+   Tiempo real
+   ========================================================= */
+function connectEvents() {
+  events?.close();
+  events = new EventSource('/api/events');
+  const on = (type, fn) => events.addEventListener(type, (e) => {
+    let d = {};
+    try { d = JSON.parse(e.data); } catch { /* vacío */ }
+    fn?.(d);
+    try { current.ctx?.onEvent?.(type, d); } catch (err) { console.error(err); }
+  });
+  on('alert:new', (a) => {
+    const s = state.config.services[a.service] || {};
+    notify({
+      title: `Aviso 112 · ${s.name || a.service}`, message: `${a.location} — ${a.message}`,
+      color: s.color, iconName: SERVICE_ICON[a.service] || 'siren', urgent: true, sound: 'alert',
+      link: a.service === 'policia' && state.perms.police ? 'policia/avisos' : 'emergencias',
+    });
+  });
+  on('alert:update');
+  on('vehicle:new', (v) => notify({
+    title: 'Vehículo buscado', message: `${[v.plate, v.model, v.color].filter(Boolean).join(' · ')} — ${v.reason}`,
+    color: '#2f6bff', iconName: 'car', urgent: true, sound: 'police', link: 'policia/vehiculos',
+  }));
+  on('vehicle:update');
+  on('wanted:new', (d) => notify({
+    title: 'BUSCA Y CAPTURA', message: `${d.person.name} (${d.person.dni}) — ${d.reason}`,
+    color: '#ef4444', iconName: 'target', urgent: true, sound: 'police', link: `policia/persona/${d.person.id}`,
+  }));
+  on('wanted:clear', (d) => toast(`${d.person.name} ya no está en busca y captura.`, 'success', { title: 'Busca y captura' }));
+  on('record:new');
+  on('me:update', async (d) => {
+    if (d.message) notify({ title: 'Tablet', message: d.message, kind: d.kind || 'info', sound: d.kind === 'danger' ? 'alert' : 'info' });
+    await refreshMe(!!d.refresh);
+  });
+  on('kicked', () => kicked());
+}
+
+async function refreshMe(full = false) {
+  try {
+    const data = await api('/me');
+    if (!data.authenticated) return kicked();
+    const permsBefore = JSON.stringify(state.perms);
+    state.me = data.user;
+    state.perms = data.perms;
+    if (!state.me.registered) return renderRegister();
+    if (full || permsBefore !== JSON.stringify(state.perms)) {
+      renderShell();
+      route();
+    } else {
+      updateChrome();
+      current.ctx?.onEvent?.('me', state.me);
+    }
+  } catch { /* se reintentará */ }
+}
+
+function kicked() {
+  events?.close();
+  root.innerHTML = html`
+    <div class="kick-screen view-enter"><div class="locked-screen">
+      <div class="ls-ico">${icon('door')}</div>
+      <h2>Sesión cerrada</h2>
+      <p>La administración te ha expulsado de la tablet o tu sesión ha caducado.</p>
+      <button class="btn btn-primary mt">Volver al inicio</button>
+    </div></div>`;
+  root.querySelector('button').onclick = () => { location.href = '/'; };
+}
+window.addEventListener('crp:unauthorized', kicked);
+
+/* =========================================================
+   Inicio de sesión
+   ========================================================= */
+const LOGIN_ERRORS = {
+  config: 'El inicio de sesión con Discord aún no está configurado en el servidor.',
+  cancelled: 'Has cancelado el inicio de sesión.',
+  state: 'La solicitud ha caducado. Vuelve a intentarlo.',
+  discord: 'Discord no ha respondido. Vuelve a intentarlo.',
+  banned: 'La administración ha bloqueado tu acceso a la tablet.',
+};
+
+function renderLogin() {
+  const params = new URLSearchParams(location.search);
+  const error = LOGIN_ERRORS[params.get('error')];
+  if (params.has('error')) history.replaceState(null, '', '/');
+  const { auth, config } = state;
+  root.innerHTML = html`
+    <div class="lock view-enter">
+      <div>
+        <div class="lock-clock" id="lock-clock"></div>
+        <div class="lock-date" id="lock-date"></div>
+        <div class="lock-brand"><img src="/img/logo.svg" alt=""><div><b>${config.serverName}</b><span>Servidor de rol · Emergency Response: Liberty County</span></div></div>
+      </div>
+      <div class="login-card">
+        <h1>Bienvenido/a</h1>
+        <p>Inicia sesión con tu cuenta de Discord para acceder a la tablet: tu DNI, el banco, tu empleo y los servicios de la ciudad.</p>
+        ${error ? html`<div class="form-error mb">${error}</div>` : ''}
+        ${!auth.discordConfigured ? html`<div class="form-error mb">Falta configurar DISCORD_CLIENT_ID y DISCORD_CLIENT_SECRET en el servidor.</div>` : ''}
+        <a class="btn-discord" href="/auth/discord">${icon('discord')} Iniciar sesión con Discord</a>
+        <div class="login-feats">
+          <div>${icon('id')} DNI con tu foto</div>
+          <div>${icon('bank')} Banco y nóminas</div>
+          <div>${icon('siren')} Avisos al 112</div>
+          <div>${icon('shield')} Zonas de servicio</div>
+        </div>
+        ${auth.devLogin ? html`
+          <form class="login-dev" action="/auth/dev" method="get">
+            <small>Modo pruebas activo (DEV_LOGIN): entrar sin Discord</small>
+            <div class="flex"><input class="input" name="name" placeholder="nombre de prueba" required maxlength="20"><button class="btn">Entrar</button></div>
+          </form>` : ''}
+      </div>
+    </div>`;
+  tickClock();
+}
+
+/* =========================================================
+   Expedición del DNI
+   ========================================================= */
+function renderRegister() {
+  events?.close();
+  const me = state.me;
+  const exp = new Date(); exp.setFullYear(exp.getFullYear() + 10);
+  root.innerHTML = html`
+    <div class="app">
+      <header class="appbar">
+        <img src="/img/logo.svg" alt="" style="width:30px;height:36px">
+        <div class="appbar-title"><b>Expedición del DNI</b></div>
+        <div class="appbar-right"><button class="btn btn-sm btn-ghost" id="reg-logout">${icon('logout')} Salir</button></div>
+      </header>
+      <main class="main view-enter">
+        <div class="register">
+          <div class="card">
+            <div class="reg-steps"><div class="on"></div><div class="on"></div><div></div></div>
+            <h1 style="margin:0 0 6px;font-size:24px">Hola, ${me.displayName} 👋</h1>
+            <p class="muted" style="margin:0 0 20px;line-height:1.5">Para usar la tablet de <b>${state.config.serverName}</b> necesitas tu DNI. Rellena los datos de tu personaje: la foto será tu foto de perfil de Discord.</p>
+            <form class="form" id="reg-form" autocomplete="off">
+              <div class="field"><span>Nombre</span><input class="input" name="firstName" maxlength="24" required placeholder="Ej: Carlos"></div>
+              <div class="form-row">
+                <div class="field"><span>Primer apellido</span><input class="input" name="lastName1" maxlength="24" required placeholder="Ej: García"></div>
+                <div class="field"><span>Segundo apellido <em>(opcional)</em></span><input class="input" name="lastName2" maxlength="24" placeholder="Ej: López"></div>
+              </div>
+              <div class="form-row">
+                <div class="field"><span>Sexo</span>
+                  <div class="seg"><label><input type="radio" name="sex" value="M" checked><span>Hombre (M)</span></label><label><input type="radio" name="sex" value="F"><span>Mujer (F)</span></label></div>
+                </div>
+                <div class="field"><span>Fecha de nacimiento</span><input class="input" type="date" name="birthDate" required min="1926-01-01" max="${new Date(Date.now() - 16 * 365.25 * 864e5).toISOString().slice(0, 10)}"></div>
+              </div>
+              <div class="form-row">
+                <div class="field"><span>Lugar de nacimiento</span><input class="input" name="birthPlace" maxlength="30" value="Castelldefels"></div>
+                <div class="field"><span>Domicilio <em>(opcional)</em></span><input class="input" name="address" maxlength="40" placeholder="C. Major 1"></div>
+              </div>
+              <div class="field"><span>Usuario de Roblox</span><input class="input" name="roblox" maxlength="20" required placeholder="Tu usuario en ERLC"><small class="hint">La policía podrá buscarte por este usuario.</small></div>
+              <div class="form-error" hidden></div>
+              <button class="btn btn-primary btn-lg btn-block">${icon('id')} Expedir mi DNI</button>
+            </form>
+          </div>
+          <div class="reg-preview">
+            <div id="reg-card"></div>
+            <div class="dni-hint">Vista previa · pulsa la tarjeta para ver el reverso</div>
+          </div>
+        </div>
+      </main>
+    </div>`;
+  const form = document.getElementById('reg-form');
+  const preview = () => {
+    const d = Object.fromEntries(new FormData(form).entries());
+    const box = document.getElementById('reg-card');
+    const flipped = box.querySelector('.dni-wrap')?.classList.contains('flipped');
+    box.innerHTML = dniCard({ ...d, expiresAt: exp.getTime() }, me.avatar);
+    if (flipped) box.querySelector('.dni-wrap').classList.add('flipped');
+    bindDniFlip(box);
+  };
+  form.addEventListener('input', preview);
+  preview();
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const err = form.querySelector('.form-error');
+    const btn = form.querySelector('button');
+    err.hidden = true; btn.disabled = true;
+    try {
+      const data = await post('/register', Object.fromEntries(new FormData(form).entries()));
+      state.me = data.user; state.perms = data.perms;
+      location.hash = '#/dni';
+      connectEvents(); renderShell(); route();
+      toast('Tu DNI se ha expedido correctamente. ¡Bienvenido/a a Castelldefels!', 'success', { title: 'DNI expedido' });
+    } catch (ex) {
+      err.textContent = ex.message; err.hidden = false;
+    } finally { btn.disabled = false; }
+  });
+  document.getElementById('reg-logout').onclick = logout;
+}
+
+async function logout() {
+  await fetch('/auth/logout', { method: 'POST' }).catch(() => {});
+  events?.close();
+  location.href = '/';
+}
+
+/* =========================================================
+   Rutas
+   ========================================================= */
+const ROUTES = [
+  { path: 'dni', title: 'Mi DNI', view: C.dniView },
+  { path: 'banco', title: 'Banco', view: C.bankView },
+  { path: 'empleo', title: 'Mi empleo', view: C.jobView },
+  { path: 'multas', title: 'Multas y antecedentes', view: C.recordView },
+  { path: '112', title: 'Emergencias 112', view: C.emergencyView },
+  { path: 'policia', title: 'Zona Policial', view: P.dashboardView, perm: 'police', zone: '#2f6bff' },
+  { path: 'policia/avisos', title: 'Zona Policial · Avisos', view: P.alertsView, perm: 'police', zone: '#2f6bff' },
+  { path: 'policia/buscar', title: 'Zona Policial · Buscar persona', view: P.searchView, perm: 'police', zone: '#2f6bff' },
+  { path: 'policia/persona/:id', title: 'Zona Policial · Ficha', view: P.personView, perm: 'police', zone: '#2f6bff' },
+  { path: 'policia/busca-captura', title: 'Zona Policial · Busca y captura', view: P.wantedView, perm: 'police', zone: '#2f6bff' },
+  { path: 'policia/vehiculos', title: 'Zona Policial · Vehículos buscados', view: P.vehiclesView, perm: 'police', zone: '#2f6bff' },
+  { path: 'emergencias', title: 'Zona de Emergencias', view: E.alertsView, perm: 'emergency', zone: '#ef4444' },
+  { path: 'admin', title: 'Panel de Administración', view: A.usersView, perm: 'admin', zone: '#f2b84b' },
+  { path: 'admin/registro', title: 'Administración · Registro', view: A.logsView, perm: 'admin', zone: '#f2b84b' },
+];
+
+function match(hash) {
+  const parts = hash.replace(/^#\/?/, '').split('?')[0].split('/').filter(Boolean);
+  for (const r of ROUTES) {
+    const rp = r.path.split('/');
+    if (rp.length !== parts.length) continue;
+    const params = {};
+    if (rp.every((seg, i) => (seg.startsWith(':') ? ((params[seg.slice(1)] = decodeURIComponent(parts[i])), true) : seg === parts[i]))) return { r, params };
+  }
+  return null;
+}
+
+export function go(path) {
+  if (location.hash === `#/${path}`) route();
+  else location.hash = `#/${path}`;
+}
+window.addEventListener('hashchange', () => { if (state.me?.registered && document.getElementById('main')) route(); });
+
+async function route() {
+  const main = document.getElementById('main');
+  if (!main) return;
+  let m = match(location.hash);
+  if (!m) { history.replaceState(null, '', '#/dni'); m = match('#/dni'); }
+  const { r, params } = m;
+  current.ctx?.cleanup?.();
+  closeDrawer();
+  document.getElementById('notif-panel')?.remove();
+  document.getElementById('appbar-title').textContent = r.title;
+  document.querySelector('.appbar-title .zone-dot').style.setProperty('--zone', r.zone || '#4f7cff');
+  root.querySelectorAll('.nav-item[data-go]').forEach((n) => {
+    const p = n.dataset.go;
+    n.classList.toggle('active', p === r.path || (p !== 'dni' && r.path.startsWith(p + '/')) );
+  });
+  main.scrollTop = 0;
+  const ctx = { params, onEvent: null, cleanup: null, go, notify, me: () => state.me };
+  current = { ctx, route: r };
+  if (r.perm && !state.perms[r.perm]) {
+    main.innerHTML = lockedScreen(r.perm);
+    return;
+  }
+  main.innerHTML = '';
+  const el = document.createElement('div');
+  el.className = 'view-enter';
+  main.appendChild(el);
+  try {
+    await r.view(el, params, ctx);
+  } catch (err) {
+    console.error(err);
+    el.innerHTML = emptyState('alert', 'No se ha podido cargar', esc(err.message));
+  }
+}
+
+function lockedScreen(perm) {
+  const t = {
+    police: ['Zona Policial', 'Solo los agentes de la Policía Nacional, Guardia Civil, Mossos d\'Esquadra y Policía Local pueden entrar. Si eres agente, pide a la administración que te dé de alta.'],
+    emergency: ['Zona de Emergencias', 'Solo Bomberos y Sanitarios pueden entrar. Pide a la administración que te dé de alta en tu servicio.'],
+    admin: ['Panel de Administración', 'Esta zona es solo para la administración del servidor.'],
+  }[perm];
+  return html`<div class="locked-screen view-enter">
+    <div class="ls-ico">${icon('lock')}</div>
+    <h2>${t[0]} · Acceso restringido</h2>
+    <p>${t[1]}</p>
+  </div>`.toString();
+}
+
+/* =========================================================
+   Estructura principal (barra superior + menú de 3 rayas)
+   ========================================================= */
+function navItem(path, label, iconName, color, { locked = false, end = '' } = {}) {
+  return html`<a class="nav-item ${locked ? 'locked' : ''}" data-go="${path}" style="--c:${color}">
+    <span class="nav-ico">${icon(iconName)}</span>${label}
+    <span class="nav-end">${end}${locked ? icon('lock', 'i-sm') : ''}</span>
+  </a>`;
+}
+
+function renderShell() {
+  const me = state.me, p = state.perms;
+  root.innerHTML = html`
+    <div class="app">
+      <header class="appbar">
+        <button class="icon-btn burger" id="burger" aria-label="Menú">${icon('menu')}</button>
+        <div class="appbar-title"><span class="zone-dot"></span><b id="appbar-title"></b></div>
+        <div class="appbar-right">
+          <button class="icon-btn" id="bell" aria-label="Notificaciones">${icon('bell')}<span class="badge-count" id="bell-count" hidden></span></button>
+          <div class="me-chip" id="me-chip" data-go="dni">
+            <img src="${me.avatar}" alt="" referrerpolicy="no-referrer">
+            <div><b id="chip-name"></b><span id="chip-job"></span></div>
+          </div>
+        </div>
+      </header>
+      <main class="main" id="main"></main>
+      <div class="drawer-backdrop" id="drawer-backdrop"></div>
+      <aside class="drawer" id="drawer">
+        <div class="drawer-head">
+          <img src="${me.avatar}" alt="" referrerpolicy="no-referrer">
+          <div><b>${me.name}</b><span>@${me.username}</span><div style="margin-top:6px" id="drawer-job"></div></div>
+        </div>
+        <nav class="drawer-nav">
+          <div class="nav-sec">Ciudadano</div>
+          ${navItem('dni', 'DNI', 'id', '#7c9bff')}
+          ${navItem('banco', 'Banco', 'bank', '#22c55e')}
+          ${navItem('empleo', 'Empleo', 'briefcase', '#a855f7')}
+          ${navItem('multas', 'Multas y antecedentes', 'receipt', '#f59e0b', { end: html`<span id="nav-unpaid"></span>` })}
+          ${navItem('112', 'Emergencias 112', 'siren', '#ef4444')}
+          <div class="nav-sec">Servicios</div>
+          ${navItem('policia', 'Zona Policial', 'shield', '#2f6bff', { locked: !p.police })}
+          ${navItem('emergencias', 'Zona de Emergencias', 'flame', '#ef4444', { locked: !p.emergency })}
+          ${p.admin ? html`<div class="nav-sec">Administración</div>${navItem('admin', 'Panel de Administración', 'crown', '#f2b84b', { end: p.owner ? html`<span class="pill pill-gold">Dueño</span>` : '' })}` : ''}
+        </nav>
+        <div class="drawer-foot"><a class="nav-item" id="logout"><span class="nav-ico" style="--c:#ef4444">${icon('logout')}</span>Cerrar sesión</a></div>
+      </aside>
+    </div>`;
+  updateChrome();
+  updateBell();
+  const app = root.querySelector('.app');
+  app.addEventListener('click', (e) => {
+    const g = e.target.closest('[data-go]');
+    if (g) { e.preventDefault(); go(g.dataset.go); }
+  });
+  document.getElementById('burger').onclick = () => app.classList.add('drawer-open');
+  document.getElementById('drawer-backdrop').onclick = closeDrawer;
+  document.getElementById('bell').onclick = toggleNotifPanel;
+  document.getElementById('logout').onclick = logout;
+}
+
+function closeDrawer() { root.querySelector('.app')?.classList.remove('drawer-open'); }
+
+function updateChrome() {
+  const me = state.me;
+  const job = me.job;
+  const n = document.getElementById('chip-name');
+  if (!n) return;
+  n.textContent = me.name;
+  document.getElementById('chip-job').textContent = `${job.rankName} · ${job.short}`;
+  document.getElementById('drawer-job').innerHTML = html`<span class="pill pill-c" style="--c:${job.color}">${job.rankName} · ${job.factionName}</span>`;
+  const u = document.getElementById('nav-unpaid');
+  if (u) u.innerHTML = me.unpaid ? html`<span class="pill ${me.wanted ? 'pill-danger' : 'pill-warn'}">${me.unpaid.toLocaleString('es-ES')} €</span>` : '';
+}
+
+/* =========================================================
+   Arranque
+   ========================================================= */
+async function boot() {
+  try {
+    const data = await api('/me');
+    state.config = data.config;
+    state.auth = data.auth;
+    document.title = `Tablet · ${data.config.serverName}`;
+    if (!data.authenticated) return renderLogin();
+    state.me = data.user;
+    state.perms = data.perms;
+    if (!state.me.registered) return renderRegister();
+    connectEvents();
+    renderShell();
+    if (!location.hash) history.replaceState(null, '', '#/dni');
+    route();
+  } catch (err) {
+    root.innerHTML = html`<div class="locked-screen"><div class="ls-ico">${icon('alert')}</div><h2>Sin conexión con el servidor</h2><p>${err.message}</p><button class="btn btn-primary mt" id="retry">Reintentar</button></div>`;
+    document.getElementById('retry').onclick = boot;
+  }
+}
+
+export { notify, refreshMe };
+boot();

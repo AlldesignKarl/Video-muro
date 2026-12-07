@@ -1,0 +1,175 @@
+// Configuración general de la tablet. Edita aquí facciones, rangos, sueldos y el código penal.
+
+try { process.loadEnvFile(); } catch { /* sin .env: se usan las variables del sistema */ }
+
+const env = process.env;
+
+export const SERVER_NAME = 'Castelldefels RP';
+
+export const settings = {
+  port: Number(env.PORT) || 3000,
+  baseUrl: (env.BASE_URL || `http://localhost:${Number(env.PORT) || 3000}`).replace(/\/+$/, ''),
+  discordClientId: env.DISCORD_CLIENT_ID || '',
+  discordClientSecret: env.DISCORD_CLIENT_SECRET || '',
+  ownerIds: (env.OWNER_DISCORD_IDS || '').split(',').map((s) => s.trim()).filter(Boolean),
+  databaseFile: env.DATABASE_FILE || './data/tablet.db',
+  devLogin: env.DEV_LOGIN === 'true' && env.NODE_ENV !== 'production',
+};
+
+// Reglas de juego
+export const rules = {
+  maxFine: 25000,              // importe máximo de una sola multa (€)
+  wantedFineThreshold: 25000,  // con MÁS de esto en multas sin pagar -> busca y captura automática
+  salaryCooldownHours: 24,     // cada cuánto se puede cobrar el sueldo
+  startingMoney: 2000,         // dinero con el que empieza cada ciudadano al sacarse el DNI
+  maxArrestMonths: 300,
+  maxTransfer: 100000,
+};
+
+// zone: 'police' da acceso a la Zona Policial, 'emergency' a la Zona de Emergencias.
+// service: tipo de aviso 112 que recibe esa facción en la Zona de Emergencias.
+// El sueldo es por cada cobro (cada 24 h). Cuanto más alto el rango, más cobra.
+export const FACTIONS = {
+  civil: {
+    name: 'Civil', short: 'CIV', zone: null, color: '#94a3b8', icon: 'user',
+    ranks: [{ name: 'Desempleado', salary: 500 }],
+  },
+  policia_nacional: {
+    name: 'Policía Nacional', short: 'CNP', zone: 'police', service: 'policia', color: '#2f6bff', icon: 'shield',
+    ranks: [
+      { name: 'Policía', salary: 1200 },
+      { name: 'Oficial de Policía', salary: 1400 },
+      { name: 'Subinspector', salary: 1650 },
+      { name: 'Inspector', salary: 1900 },
+      { name: 'Inspector Jefe', salary: 2200 },
+      { name: 'Comisario', salary: 2600 },
+      { name: 'Comisario Principal', salary: 3000 },
+    ],
+  },
+  guardia_civil: {
+    name: 'Guardia Civil', short: 'GC', zone: 'police', service: 'policia', color: '#16a34a', icon: 'shield',
+    ranks: [
+      { name: 'Guardia Civil', salary: 1200 },
+      { name: 'Cabo', salary: 1350 },
+      { name: 'Sargento', salary: 1600 },
+      { name: 'Teniente', salary: 1900 },
+      { name: 'Capitán', salary: 2200 },
+      { name: 'Comandante', salary: 2600 },
+      { name: 'Coronel', salary: 3000 },
+    ],
+  },
+  mossos: {
+    name: "Mossos d'Esquadra", short: 'ME', zone: 'police', service: 'policia', color: '#6366f1', icon: 'shield',
+    ranks: [
+      { name: 'Mosso', salary: 1200 },
+      { name: 'Caporal', salary: 1400 },
+      { name: 'Sergent', salary: 1650 },
+      { name: 'Sotsinspector', salary: 1900 },
+      { name: 'Inspector', salary: 2200 },
+      { name: 'Intendent', salary: 2600 },
+      { name: 'Comissari', salary: 3000 },
+    ],
+  },
+  policia_local: {
+    name: 'Policía Local', short: 'PL', zone: 'police', service: 'policia', color: '#0ea5e9', icon: 'shield',
+    ranks: [
+      { name: 'Agente', salary: 1100 },
+      { name: 'Oficial', salary: 1300 },
+      { name: 'Subinspector', salary: 1550 },
+      { name: 'Inspector', salary: 1800 },
+      { name: 'Intendente', salary: 2100 },
+      { name: 'Comisario Jefe', salary: 2500 },
+    ],
+  },
+  bomberos: {
+    name: 'Bomberos', short: 'BOM', zone: 'emergency', service: 'bomberos', color: '#ef4444', icon: 'flame',
+    ranks: [
+      { name: 'Bombero', salary: 1100 },
+      { name: 'Cabo', salary: 1300 },
+      { name: 'Sargento', salary: 1550 },
+      { name: 'Suboficial', salary: 1800 },
+      { name: 'Oficial', salary: 2100 },
+      { name: 'Jefe de Bomberos', salary: 2500 },
+    ],
+  },
+  sanitarios: {
+    name: 'Sanitarios (SEM)', short: 'SEM', zone: 'emergency', service: 'sanitarios', color: '#f59e0b', icon: 'cross',
+    ranks: [
+      { name: 'Técnico en Emergencias', salary: 1050 },
+      { name: 'Enfermero/a', salary: 1300 },
+      { name: 'Médico/a', salary: 1650 },
+      { name: 'Coordinador/a', salary: 2000 },
+      { name: 'Jefe/a Médico', salary: 2400 },
+    ],
+  },
+  mecanico: {
+    name: 'Taller Mecánico', short: 'MEC', zone: null, color: '#a855f7', icon: 'wrench',
+    ranks: [
+      { name: 'Aprendiz', salary: 750 },
+      { name: 'Mecánico/a', salary: 950 },
+      { name: 'Jefe/a de taller', salary: 1250 },
+    ],
+  },
+  taxi: {
+    name: 'Taxi', short: 'TAXI', zone: null, color: '#eab308', icon: 'car',
+    ranks: [
+      { name: 'Taxista', salary: 800 },
+      { name: 'Jefe/a de flota', salary: 1050 },
+    ],
+  },
+};
+
+export const SERVICES = {
+  policia: { name: 'Policía', color: '#2f6bff' },
+  bomberos: { name: 'Bomberos', color: '#ef4444' },
+  sanitarios: { name: 'Sanitarios', color: '#f59e0b' },
+};
+
+// Código penal rápido: al elegir uno en la tablet se rellenan motivo, importe y meses.
+// fine = multa sugerida (€), months = meses de prisión sugeridos (0 = no conlleva arresto).
+export const PENAL_CODE = [
+  { id: 'T1', group: 'Tráfico', title: 'Exceso de velocidad leve', fine: 300, months: 0 },
+  { id: 'T2', group: 'Tráfico', title: 'Exceso de velocidad grave', fine: 800, months: 0 },
+  { id: 'T3', group: 'Tráfico', title: 'Saltarse un semáforo en rojo', fine: 250, months: 0 },
+  { id: 'T4', group: 'Tráfico', title: 'Estacionamiento indebido', fine: 100, months: 0 },
+  { id: 'T5', group: 'Tráfico', title: 'Uso del móvil al volante', fine: 200, months: 0 },
+  { id: 'T6', group: 'Tráfico', title: 'Conducir sin permiso', fine: 600, months: 0 },
+  { id: 'T7', group: 'Tráfico', title: 'Conducción temeraria', fine: 1200, months: 5 },
+  { id: 'T8', group: 'Tráfico', title: 'Conducir bajo los efectos del alcohol o drogas', fine: 1000, months: 6 },
+  { id: 'T9', group: 'Tráfico', title: 'Huida de un control policial', fine: 3000, months: 10 },
+  { id: 'O1', group: 'Orden público', title: 'Alteración del orden público', fine: 600, months: 0 },
+  { id: 'O2', group: 'Orden público', title: 'Falta de respeto a la autoridad', fine: 800, months: 0 },
+  { id: 'O3', group: 'Orden público', title: 'Desobediencia a la autoridad', fine: 1500, months: 5 },
+  { id: 'O4', group: 'Orden público', title: 'Vandalismo / daños al mobiliario público', fine: 1200, months: 0 },
+  { id: 'O5', group: 'Orden público', title: 'Llamada falsa al 112', fine: 1000, months: 0 },
+  { id: 'P1', group: 'Patrimonio', title: 'Hurto', fine: 1000, months: 5 },
+  { id: 'P2', group: 'Patrimonio', title: 'Robo de vehículo', fine: 2500, months: 12 },
+  { id: 'P3', group: 'Patrimonio', title: 'Robo con violencia', fine: 5000, months: 20 },
+  { id: 'P4', group: 'Patrimonio', title: 'Atraco a establecimiento', fine: 8000, months: 25 },
+  { id: 'P5', group: 'Patrimonio', title: 'Atraco a banco / joyería', fine: 15000, months: 40 },
+  { id: 'A1', group: 'Armas y drogas', title: 'Tenencia de arma blanca', fine: 1200, months: 0 },
+  { id: 'A2', group: 'Armas y drogas', title: 'Tenencia ilícita de arma de fuego', fine: 5000, months: 18 },
+  { id: 'A3', group: 'Armas y drogas', title: 'Tenencia de estupefacientes', fine: 2500, months: 6 },
+  { id: 'A4', group: 'Armas y drogas', title: 'Tráfico de estupefacientes', fine: 10000, months: 30 },
+  { id: 'V1', group: 'Personas', title: 'Agresión', fine: 2000, months: 10 },
+  { id: 'V2', group: 'Personas', title: 'Agresión a un agente de la autoridad', fine: 6000, months: 25 },
+  { id: 'V3', group: 'Personas', title: 'Secuestro', fine: 15000, months: 50 },
+  { id: 'V4', group: 'Personas', title: 'Intento de homicidio', fine: 20000, months: 45 },
+  { id: 'V5', group: 'Personas', title: 'Homicidio', fine: 25000, months: 60 },
+  { id: 'V6', group: 'Personas', title: 'Evasión de la custodia policial', fine: 4000, months: 15 },
+];
+
+export function factionOf(user) {
+  return FACTIONS[user?.faction] || FACTIONS.civil;
+}
+
+export function rankOf(user) {
+  const f = factionOf(user);
+  const i = Math.min(Math.max(Number(user?.rank) || 0, 0), f.ranks.length - 1);
+  return { index: i, ...f.ranks[i] };
+}
+
+// Lo que se manda al navegador (sin datos sensibles).
+export function publicConfig() {
+  return { serverName: SERVER_NAME, rules, factions: FACTIONS, services: SERVICES, penalCode: PENAL_CODE };
+}

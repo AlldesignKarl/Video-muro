@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Tablet · Castelldefels RP</title>
+  <meta name="theme-color" content="#05070b">
+  <meta name="description" content="Tablet del servidor de rol Castelldefels RP (ERLC).">
+  <link rel="icon" href="/img/logo.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/css/styles.css">
+  <link rel="stylesheet" href="/css/dni.css">
+  <script type="module" src="/js/app.js"></script>
+</head>
+<body>
+  <div class="desk">
+    <div class="tablet" id="tablet">
+      <div class="tablet-cam" aria-hidden="true"></div>
+      <div class="tablet-btn tablet-btn-power" aria-hidden="true"></div>
+      <div class="tablet-btn tablet-btn-vol" aria-hidden="true"></div>
+      <div class="screen" id="screen">
+        <div class="statusbar" id="statusbar">
+          <div class="sb-left"><span id="sb-time">--:--</span><span class="sb-date" id="sb-date"></span></div>
+          <div class="sb-center">Castelldefels RP</div>
+          <div class="sb-right">
+            <span class="sb-net">CRP 5G</span>
+            <svg viewBox="0 0 24 24" class="sb-ico"><path d="M5 13a10 10 0 0 1 14 0M8.5 16.5a5 5 0 0 1 7 0M2 8.8a15 15 0 0 1 20 0M12 20h.01"/></svg>
+            <span id="sb-bat-pct">100%</span>
+            <span class="sb-bat"><span id="sb-bat-lvl"></span></span>
+          </div>
+        </div>
+        <div id="root" class="root"><div class="boot"><div class="boot-logo"></div></div></div>
+        <div id="toasts" class="toasts" aria-live="polite"></div>
+        <div id="modals"></div>
+        <div class="homebar" aria-hidden="true"></div>
+      </div>
+    </div>
+  </div>
+</body>
+</html>

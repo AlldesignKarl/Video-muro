@@ -1,0 +1,56 @@
+import express from 'express';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { settings, SERVER_NAME } from './src/config.js';
+import './src/db.js';
+import { authRouter, loadUser } from './src/auth.js';
+import { api } from './src/api/index.js';
+
+const root = path.dirname(fileURLToPath(import.meta.url));
+const app = express();
+
+app.set('trust proxy', 1);
+app.disable('x-powered-by');
+
+app.use((req, res, next) => {
+  res.set({
+    'X-Content-Type-Options': 'nosniff',
+    'Referrer-Policy': 'same-origin',
+    'X-Frame-Options': 'SAMEORIGIN',
+    'Content-Security-Policy': [
+      "default-src 'self'",
+      "img-src 'self' data: https://cdn.discordapp.com",
+      "style-src 'self' 'unsafe-inline'",
+      "script-src 'self'",
+      "connect-src 'self'",
+      "frame-ancestors 'self'",
+      "base-uri 'none'",
+      "form-action 'self'",
+    ].join('; '),
+  });
+  next();
+});
+
+// Las peticiones que cambian datos solo se aceptan desde la propia web.
+app.use((req, res, next) => {
+  if (req.method === 'GET' || req.method === 'HEAD') return next();
+  const origin = req.headers.origin;
+  if (origin && origin !== `${req.protocol}://${req.get('host')}` && origin !== settings.baseUrl) {
+    return res.status(403).json({ error: 'Origen no permitido' });
+  }
+  next();
+});
+
+app.use(express.json({ limit: '32kb' }));
+app.use(loadUser);
+app.use(authRouter);
+app.use('/api', api);
+app.use(express.static(path.join(root, 'public'), { index: 'index.html' }));
+app.get('*', (_req, res) => res.sendFile(path.join(root, 'public', 'index.html')));
+
+app.listen(settings.port, () => {
+  console.log(`📱 Tablet de ${SERVER_NAME} en ${settings.baseUrl} (puerto ${settings.port})`);
+  if (!settings.discordClientId) console.warn('⚠️  Falta DISCORD_CLIENT_ID / DISCORD_CLIENT_SECRET en .env: el login con Discord no funcionará.');
+  if (!settings.ownerIds.length) console.warn('⚠️  Falta OWNER_DISCORD_IDS en .env: nadie verá el Panel de Administración.');
+  if (settings.devLogin) console.warn('🧪 DEV_LOGIN activado: se puede entrar sin Discord. Desactívalo en el servidor real.');
+});
