@@ -18,6 +18,9 @@ const roleOf = (u) => (u.mainOwner ? ['Dueño', 'crown'] : u.isOwner ? ['Control
 /** ¿Puedo quitarle el acceso al panel? El propietario a cualquiera; un moderador, a quien añadió él. */
 const canRemoveMod = (u) => u.isAdmin && !u.isOwner && !u.mainOwner && u.id !== state.me.id && (state.perms.owner || u.adminById === state.me.id);
 
+// Eliminar cuentas: solo el propietario; a otro propietario, solo el principal; nunca el fijado en la configuración.
+const canDelete = (u) => state.perms.owner && u.id !== state.me.id && !u.fixedOwner && (!(u.isOwner || u.mainOwner) || state.perms.mainOwner);
+
 // Echar o bloquear desde Moderadores: solo el propietario (y al de control total, solo el principal).
 const canExpel = (u) => state.perms.owner && u.id !== state.me.id && !u.mainOwner && (!u.isOwner || state.perms.mainOwner);
 
@@ -184,6 +187,10 @@ function manage(u, reload, ctx, all = []) {
             ${u.registered ? html`<button type="button" class="btn btn-danger" id="reset">${icon('id')} Anular DNI</button>` : ''}` : html`<span class="muted" style="font-size:13px">${self ? 'Es tu propia cuenta.' : u.mainOwner ? 'Es el propietario principal de la tablet.' : u.isOwner ? 'Solo el propietario principal puede moderar a quien tiene el control total.' : 'Solo el propietario puede moderar a otros administradores.'}</span>`}
         </div>
         <p class="hint" style="margin:10px 0 0">«Echar» cierra su sesión al momento. «Bloquear» además le impide volver a entrar hasta que lo desbloquees.</p>
+        ${canDelete(u) ? html`<div class="danger-zone">
+          <div class="grow"><b>${icon('trash', 'i-sm')} Eliminar cuenta</b><span>Para cuentas repetidas o antiguas. Se borra para siempre: DNI, dinero, vehículos, licencias y antecedentes. Si es tu cuenta vieja y quieres conservar sus cosas, usa «Recuperar cuenta».</span></div>
+          <button type="button" class="btn btn-solid-danger" id="delete-user">${icon('trash')} Eliminar cuenta</button>
+        </div>` : ''}
       </div>`,
     onOpen: (form, close) => {
       const after = async (msg) => { toast(msg, 'success'); close(); await reload(); };
@@ -248,6 +255,10 @@ function manage(u, reload, ctx, all = []) {
         if (v && !await confirmDialog({ title: 'Bloquear acceso', message: `${u.name} no podrá volver a entrar en la tablet hasta que lo desbloquees.`, confirmText: 'Bloquear', danger: true, iconName: 'ban' })) return;
         try { await post(`/admin/users/${encodeURIComponent(u.id)}/ban`, { banned: v }); await after(v ? `${u.name} bloqueado` : `${u.name} desbloqueado`); } catch (ex) { toast(ex.message, 'danger'); }
       });
+      form.querySelector('#delete-user')?.addEventListener('click', async () => {
+        if (!await confirmDialog({ title: 'Eliminar cuenta', message: `Se borrará la cuenta de ${u.name} (@${u.username})${u.dni ? ` con el DNI ${u.dni}` : ''}, su dinero, vehículos, licencias y antecedentes. No se puede deshacer.`, confirmText: 'Eliminar para siempre', danger: true, iconName: 'trash' })) return;
+        try { await post(`/admin/users/${encodeURIComponent(u.id)}/delete`); await after(`Cuenta de ${u.name} eliminada`); } catch (e) { toast(e.message, 'danger'); }
+      });
       form.querySelector('#reset')?.addEventListener('click', async () => {
         if (!await confirmDialog({ title: 'Anular DNI', message: `${u.name} tendrá que volver a sacarse el DNI. Su historial policial, dinero y empleo se mantienen.`, confirmText: 'Anular DNI', danger: true, iconName: 'id' })) return;
         try { await post(`/admin/users/${encodeURIComponent(u.id)}/reset-dni`); await after(`DNI de ${u.name} anulado`); } catch (e) { toast(e.message, 'danger'); }
@@ -269,7 +280,7 @@ const ACTIONS = {
   aviso_112: ['Aviso 112', '#ef4444'], aviso_en_curso: ['Aviso atendido', '#f59e0b'], aviso_cerrada: ['Aviso cerrado', '#22c55e'], aviso_pendiente: ['Aviso reabierto', '#f59e0b'],
   bizum: ['Bizum', '#22c55e'], cambio_empleo: ['Cambio de empleo', '#a855f7'], ajuste_dinero: ['Ajuste de dinero', '#f2b84b'],
   expulsado: ['Expulsado', '#ef4444'], bloqueado: ['Bloqueado', '#ef4444'], desbloqueado: ['Desbloqueado', '#22c55e'],
-  acceso_admin: ['Nuevo moderador', '#f2b84b'], quitar_admin: ['Moderador retirado', '#f2b84b'], cuenta_recuperada: ['Cuenta recuperada', '#22c55e'],
+  acceso_admin: ['Nuevo moderador', '#f2b84b'], quitar_admin: ['Moderador retirado', '#f2b84b'], cuenta_recuperada: ['Cuenta recuperada', '#22c55e'], cuenta_borrada: ['Cuenta eliminada', '#ef4444'],
   cargo_staff: ['Cargo del servidor', '#38bdf8'], acceso_propietario: ['Control total', '#f2b84b'], quitar_propietario: ['Control total retirado', '#f2b84b'], propietario: ['Propietario', '#f2b84b'],
   vehiculo_matriculado: ['Matriculación', '#38bdf8'], vehiculo_baja: ['Baja de vehículo', '#94a3b8'],
   licencia_armas: ['Licencia de armas', '#0ea5e9'], licencia_retirada: ['Licencia retirada', '#ef4444'],

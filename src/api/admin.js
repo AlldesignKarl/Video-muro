@@ -44,6 +44,8 @@ admin.get('/users', (req, res) => {
       adminBy: u.is_admin && u.admin_by ? names.get(u.admin_by) || null : null,
       isOwner: p.owner,
       mainOwner: p.mainOwner,
+      // Propietario fijado en la configuración del servidor (OWNER_DISCORD_IDS): no se puede borrar.
+      fixedOwner: settings.ownerIds.includes(u.id),
       banned: !!u.banned,
       online: online.has(u.id),
       lastLogin: u.last_login,
@@ -202,6 +204,26 @@ admin.post('/users/:id/merge', requireOwner, (req, res) => {
   disconnect(from.id);
   sendTo(to.id, 'me:update', { message: 'Se han recuperado los datos de tu cuenta antigua.', kind: 'info', refresh: true });
   res.json({ ok: true, user: personSummary(after, { money: after.money }) });
+});
+
+// Eliminar una cuenta (cuentas repetidas o antiguas): solo el propietario. Se borra con su DNI, dinero,
+// vehículos, licencias y antecedentes. El propietario fijado en la configuración no se puede borrar.
+admin.post('/users/:id/delete', requireOwner, (req, res) => {
+  const u = q.user(String(req.params.id));
+  if (!u) throw new HttpError(404, 'Jugador no encontrado.');
+  if (u.id === req.user.id) throw bad('No puedes borrar tu propia cuenta.');
+  if (settings.ownerIds.includes(u.id)) throw new HttpError(403, 'Es el propietario fijado en la configuración del servidor: no se puede borrar.');
+  const tp = permsOf(u);
+  if ((tp.owner || tp.mainOwner) && !req.perms.mainOwner) throw new HttpError(403, 'Solo el propietario principal puede borrar a otro propietario.');
+  log(req.user, 'cuenta_borrada', u, u.dni ? `DNI ${u.dni}` : null);
+  tx(() => {
+    db.prepare('UPDATE users SET admin_by = NULL WHERE admin_by = ?').run(u.id);
+    db.prepare('UPDATE users SET owner_by = NULL WHERE owner_by = ?').run(u.id);
+    db.prepare('DELETE FROM sessions WHERE user_id = ?').run(u.id);
+    db.prepare('DELETE FROM users WHERE id = ?').run(u.id);
+  });
+  disconnect(u.id);
+  res.json({ ok: true });
 });
 
 admin.post('/users/:id/reset-dni', (req, res) => {
