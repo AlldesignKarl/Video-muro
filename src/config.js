@@ -5,6 +5,9 @@ try { process.loadEnvFile(); } catch { /* sin .env: se usan las variables del si
 const env = process.env;
 
 // Dónde se guardan los datos:
+//  - 'turso':    base de datos Turso (TURSO_DATABASE_URL + TURSO_AUTH_TOKEN). Gratis y sin tope de guardados:
+//                cada cambio se guarda al momento y las copias del servidor se pasan solo lo que cambia.
+//                Si están sus variables, se usa Turso aunque CRP_STORAGE diga otra cosa (salvo 'file' o 'dir').
 //  - 'postgres': base de datos Postgres (Neon, Supabase...) con POSTGRES_URL o DATABASE_URL. La mejor opción en Vercel.
 //  - 'blob':     Vercel Blob (BLOB_READ_WRITE_TOKEN). Funciona en Vercel sin configurar nada más.
 //  - 'dir':      carpeta local compartida (SNAPSHOT_DIR), solo para pruebas.
@@ -14,8 +17,11 @@ const postgresUrl = env.POSTGRES_URL || env.DATABASE_URL || '';
 const redisUrl = env.KV_REST_API_URL || env.UPSTASH_REDIS_REST_URL || '';
 const redisToken = env.KV_REST_API_TOKEN || env.UPSTASH_REDIS_REST_TOKEN || '';
 // CRP_STORAGE obliga a usar uno en concreto (por ejemplo, si el proyecto tiene variables de un Redis que ya no existe).
-const STORAGES = ['postgres', 'redis', 'blob', 'dir', 'file'];
-const storage = STORAGES.includes(env.CRP_STORAGE) ? env.CRP_STORAGE
+const tursoUrl = env.TURSO_DATABASE_URL || env.LIBSQL_URL || '';
+const STORAGES = ['turso', 'postgres', 'redis', 'blob', 'dir', 'file'];
+const forced = STORAGES.includes(env.CRP_STORAGE) ? env.CRP_STORAGE : null;
+const storage = tursoUrl && forced !== 'file' && forced !== 'dir' ? 'turso'
+  : forced ? forced
   : postgresUrl ? 'postgres'
     : (redisUrl && redisToken) ? 'redis'
       : (env.BLOB_READ_WRITE_TOKEN || env.BLOB_STORE_ID) ? 'blob'
@@ -34,6 +40,8 @@ export const settings = {
   discordClientSecret: env.CRP_DISCORD_CLIENT_SECRET || env.DISCORD_CLIENT_SECRET || '',
   ownerIds: (env.OWNER_DISCORD_IDS || '').split(',').map((s) => s.trim()).filter(Boolean),
   storage,
+  tursoUrl,
+  tursoToken: env.TURSO_AUTH_TOKEN || env.LIBSQL_AUTH_TOKEN || '',
   postgresUrl,
   redisUrl,
   redisToken,
@@ -92,7 +100,7 @@ export const FACTIONS = {
     ],
   },
   guardia_civil: {
-    name: 'Guardia Civil', short: 'GC', zone: 'police', service: 'policia', color: '#16a34a', icon: 'shield',
+    name: 'Guardia Civil', short: 'GC', zone: 'police', service: 'policia', color: '#16a34a', icon: 'shield', logo: 'gc',
     ranks: [
       { name: 'Guardia Civil', salary: 1200 },
       { name: 'Cabo', salary: 1350 },
@@ -104,7 +112,7 @@ export const FACTIONS = {
     ],
   },
   mossos: {
-    name: "Mossos d'Esquadra", short: 'ME', zone: 'police', service: 'policia', color: '#6366f1', icon: 'shield',
+    name: "Mossos d'Esquadra", short: 'ME', zone: 'police', service: 'policia', color: '#6366f1', icon: 'shield', logo: 'mossos',
     ranks: [
       { name: 'Mosso', salary: 1200 },
       { name: 'Caporal', salary: 1400 },
@@ -116,7 +124,7 @@ export const FACTIONS = {
     ],
   },
   policia_local: {
-    name: 'Policía Local', short: 'PL', zone: 'police', service: 'policia', color: '#0ea5e9', icon: 'shield',
+    name: 'Policía Local de Barcelona', short: 'GUB', zone: 'police', service: 'policia', color: '#0ea5e9', icon: 'shield', logo: 'gub',
     ranks: [
       { name: 'Agente', salary: 1100 },
       { name: 'Oficial', salary: 1300 },
@@ -148,7 +156,7 @@ export const FACTIONS = {
     ],
   },
   mecanico: {
-    name: 'Taller y Grúa', short: 'GRÚA', zone: 'tow', service: 'grua', color: '#a855f7', icon: 'truck',
+    name: 'Taller y Grúa', short: 'GRÚA', zone: 'tow', service: 'grua', color: '#a855f7', icon: 'truck', logo: 'mapfre',
     ranks: [
       { name: 'Aprendiz', salary: 750 },
       { name: 'Mecánico/a · Gruista', salary: 950 },
@@ -168,7 +176,7 @@ export const SERVICES = {
   policia: { name: 'Policía', color: '#2f6bff', logo: 'cnp' },
   bomberos: { name: 'Bomberos', color: '#ef4444', logo: 'bombers' },
   sanitarios: { name: 'Sanitarios', color: '#f59e0b', logo: 'sem' },
-  grua: { name: 'Grúa', color: '#a855f7' },
+  grua: { name: 'Grúa', color: '#a855f7', logo: 'mapfre' },
 };
 
 // Cargos del servidor (aparte del empleo): cobran este sueldo extra con cada nómina.

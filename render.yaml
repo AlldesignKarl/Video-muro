@@ -1,0 +1,26 @@
+# Tablet en Render (plan Free). Los datos se guardan en Turso (gratis), así que no hace falta disco.
+# Render → New → Blueprint → este repositorio. Rellena las variables marcadas como «sync: false».
+services:
+  - type: web
+    name: castelldefels-rp
+    runtime: node
+    plan: free
+    region: frankfurt
+    buildCommand: npm install
+    startCommand: npm start
+    healthCheckPath: /api/me
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: CRP_DISCORD_CLIENT_ID
+        value: "1579583034275930275"
+      - key: CRP_DISCORD_CLIENT_SECRET
+        sync: false
+      - key: TURSO_DATABASE_URL
+        sync: false
+      - key: TURSO_AUTH_TOKEN
+        sync: false
+      - key: CRP_BASE_URL
+        sync: false
+      - key: OWNER_DISCORD_IDS
+        sync: false

@@ -81,19 +81,32 @@ La base de datos es un archivo SQLite (`data/tablet.db`). Si lo alojas en Railwa
 
 El botón crea el proyecto y un almacén Vercel Blob privado para los datos. Al terminar, abre tu enlace `*.vercel.app` y **entra tú primero**: la primera cuenta es la del propietario (mientras no pongas `OWNER_DISCORD_IDS`).
 
-Vercel no tiene disco persistente, así que la tablet guarda una copia comprimida de la base de datos fuera:
+Vercel no tiene disco persistente, así que la tablet guarda los datos fuera:
 
-- **Postgres** (recomendado): en el proyecto de Vercel, *Storage → Create Database → Neon (gratis) → Connect*. Crea `POSTGRES_URL`/`DATABASE_URL` y la tablet la usa sola (si antes usabas Blob, copia los datos automáticamente).
+- **Turso** (recomendado, gratis y sin tope de guardados): crea una base de datos gratuita en [turso.tech](https://turso.tech) (entra con GitHub → *Create Database*), copia su URL (`libsql://...`) y crea un token (*Create Token*). Ponlos en Vercel como `TURSO_DATABASE_URL` y `TURSO_AUTH_TOKEN` y vuelve a desplegar. Cada cambio se guarda al momento (solo lo que cambia, no la base de datos entera) y las copias del servidor se ponen al día entre ellas en 1–2 s: no se pierde nada aunque dos guarden a la vez. La primera vez copia sola los datos que hubiera en Vercel Blob. Con las variables de Turso se usa Turso aunque `CRP_STORAGE` diga otra cosa. El plan gratuito de Turso da 500 millones de lecturas y 10 millones de escrituras al mes.
+- **Postgres**: en el proyecto de Vercel, *Storage → Create Database → Neon (gratis) → Connect*. Crea `POSTGRES_URL`/`DATABASE_URL` y la tablet la usa sola (si antes usabas Blob, copia los datos automáticamente).
 - **Upstash Redis**: si hay `KV_REST_API_URL` y `KV_REST_API_TOKEN` (o `UPSTASH_REDIS_REST_*`), guarda los datos bajo las claves `castelldefels-rp:*`.
 - **Vercel Blob**: si no hay Postgres ni Redis pero sí `BLOB_READ_WRITE_TOKEN`, se usa Blob. Funciona sin configurar nada más, pero el plan gratuito solo da 2.000 escrituras y 10.000 lecturas al mes para toda la cuenta (si se pasan, Vercel bloquea el almacén). Por eso con Blob la tablet va en **modo ahorro**: agrupa los cambios y los sube unos segundos después, y tiene un tope mensual (`BLOB_MAX_WRITES`, 1.200; `BLOB_MAX_READS`, 6.000). Al llegar al tope queda en solo lectura hasta el mes siguiente. El propietario ve el consumo en el Panel de Administración.
 - `CRP_STORAGE` (`postgres`, `redis`, `blob`...) obliga a usar uno en concreto.
 
 Variables en *Settings → Environment Variables*: `DISCORD_CLIENT_ID`, `DISCORD_CLIENT_SECRET` (o `CRP_DISCORD_CLIENT_ID` y `CRP_DISCORD_CLIENT_SECRET`, `CRP_BASE_URL`... si el proyecto de Vercel lo compartes con otra web), `OWNER_DISCORD_IDS` y, si quieres, `OWNER_KEY` y `BASE_URL` (si no, se usa el dominio de producción de Vercel). La redirección de Discord es `https://TU-PROYECTO.vercel.app/auth/discord/callback`.
 
-### Acceso provisional y propietario
+### Servidor siempre encendido (Render, gratis)
+
+Si en Vercel se queda corto el plan gratuito (muchas peticiones), el archivo `render.yaml` monta la tablet en [Render](https://render.com) (plan Free): *New → Blueprint* → elige el repositorio y rellena `TURSO_DATABASE_URL`, `TURSO_AUTH_TOKEN`, `CRP_DISCORD_CLIENT_SECRET`, `CRP_BASE_URL` (la dirección `https://...onrender.com`) y `OWNER_DISCORD_IDS`. Los datos siguen en Turso, así que se pueden usar las dos a la vez. Añade en Discord la redirección `https://...onrender.com/auth/discord/callback`. En el plan Free el servidor se duerme tras 15 min sin nadie y tarda unos segundos en despertar.
+
+### Avisos en tiempo real
+
+La tablet pide los avisos con una espera larga: la petición se queda abierta hasta 20 s y vuelve en cuanto llega algo. Así los avisos llegan al momento haciendo muchas menos peticiones (importante en el plan gratuito de Vercel).
+
+### Acceso provisional, propietario y moderadores
 
 - Mientras Discord no esté configurado, la pantalla de inicio deja entrar **solo con un nombre** (cada acceso es una cuenta nueva). Se desactiva sola al poner las claves de Discord (o con `GUEST_LOGIN=false`).
 - Con `OWNER_KEY` (o `CRP_OWNER_KEY`), el enlace `/auth/owner?key=TU_CLAVE` convierte en propietario la cuenta con la que hayas entrado. Guárdalo en privado.
+- `OWNER_DISCORD_IDS` (IDs de Discord separados por comas) hace propietario principal para siempre a esas cuentas, pase lo que pase con los datos. Cada uno ve su ID de Discord en el menú lateral (toca para copiarlo).
+- **Moderadores**: en *Panel de Administración → Moderadores* se busca a un jugador y se le añade. Los moderadores también pueden añadir a otros; cada uno solo puede quitar a quien añadió él, y el propietario a cualquiera.
+- **Recuperar cuenta**: si alguien entra con otra cuenta de Discord (o la suya era la provisional), el propietario abre la cuenta vieja en *Jugadores → Gestionar → Recuperar cuenta* y la pasa a la nueva: DNI, dinero, empleo, vehículos, licencias, multas y permisos. La vieja se borra.
+- Al abrir la tablet sale primero el logo del servidor (`public/img/castelldefels-rp.png`) con el botón **Entrar**: si ya hay sesión entra directo; si no, entra con Discord y recupera su cuenta.
 
 ### Probar en local sin Discord
 
@@ -114,7 +127,7 @@ src/config.js        Facciones, sueldos, reglas y código penal
 src/db.js            Base de datos SQLite
 src/auth.js          Login con Discord y sesiones
 src/events.js        Notificaciones (la tablet consulta cada 3 s)
-src/store.js         Guardado en Postgres, Upstash Redis o Vercel Blob (para Vercel)
+src/store.js         Guardado en Turso (registro de cambios), Postgres, Upstash Redis o Vercel Blob
 src/api/             Rutas: ciudadano, avisos 112, policía y administración
 public/              La tablet (HTML, CSS y JS sin compilar)
 ```

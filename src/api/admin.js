@@ -1,6 +1,6 @@
 import express from 'express';
 import { FACTIONS, STAFF_ROLES, settings } from '../config.js';
-import { db, q, addTransaction, log } from '../db.js';
+import { db, q, addTransaction, log, rpName, tx } from '../db.js';
 import { requireAuth, requireAdmin, requireOwner, destroySessions } from '../auth.js';
 import { sendTo, disconnect, onlineIds } from '../events.js';
 import { str, int, bad, HttpError } from '../util.js';
@@ -34,11 +34,14 @@ function target(req, { protect = false } = {}) {
 admin.get('/users', (req, res) => {
   const online = onlineIds();
   const rows = db.prepare('SELECT * FROM users ORDER BY registered DESC, last_login DESC').all();
+  const names = new Map(rows.map((u) => [u.id, rpName(u)]));
   res.json(rows.map((u) => {
     const p = permsOf(u);
     return personSummary(u, {
       money: u.money,
       isAdmin: !!u.is_admin,
+      adminById: u.is_admin ? u.admin_by || null : null,
+      adminBy: u.is_admin && u.admin_by ? names.get(u.admin_by) || null : null,
       isOwner: p.owner,
       mainOwner: p.mainOwner,
       banned: !!u.banned,
@@ -99,10 +102,19 @@ admin.post('/users/:id/ban', (req, res) => {
   res.json({ ok: true, banned });
 });
 
-admin.post('/users/:id/admin', requireOwner, (req, res) => {
-  const u = target(req, { protect: true });
+// Moderadores: cualquiera del panel puede añadir a otros. Quitar el acceso: el propietario a cualquiera,
+// y un moderador solo a quien haya añadido él.
+admin.post('/users/:id/admin', (req, res) => {
+  const u = target(req);
+  if (u.id === req.user.id) throw bad('No puedes cambiar tu propio acceso.');
+  if (permsOf(u).owner) throw new HttpError(403, 'Tiene el control total: siempre entra en el panel.');
   const isAdmin = !!req.body?.isAdmin;
-  db.prepare('UPDATE users SET is_admin = ? WHERE id = ?').run(isAdmin ? 1 : 0, u.id);
+  if (isAdmin && u.banned) throw bad('Está bloqueado: desbloquéalo antes de darle acceso.');
+  if (!isAdmin && !req.perms.owner && u.admin_by !== req.user.id) {
+    throw new HttpError(403, 'Solo puedes quitar el acceso a quien hayas añadido tú. A los demás se lo quita el propietario.');
+  }
+  if (!!u.is_admin === isAdmin) return res.json({ ok: true, isAdmin });
+  db.prepare('UPDATE users SET is_admin = ?, admin_by = ? WHERE id = ?').run(isAdmin ? 1 : 0, isAdmin ? req.user.id : null, u.id);
   log(req.user, isAdmin ? 'acceso_admin' : 'quitar_admin', u, null);
   sendTo(u.id, 'me:update', {
     message: isAdmin ? 'Te han dado acceso al Panel de Administración.' : 'Ya no tienes acceso al Panel de Administración.',
@@ -143,6 +155,49 @@ admin.post('/users/:id/staff', requireOwner, (req, res) => {
   log(req.user, 'cargo_staff', u, r ? `${r.name} · ${r.salary} €` : 'Sin cargo');
   if (!self) sendTo(u.id, 'me:update', { message: r ? `Ahora eres ${r.name} del servidor: cobrarás ${new Intl.NumberFormat('es-ES').format(r.salary)} € extra con cada nómina.` : 'Ya no tienes cargo en el servidor.', kind: 'info', refresh: true });
   res.json({ ok: true, staff: r ? { key: role, ...r } : null });
+});
+
+// Recuperar cuenta: pasa todo lo de una cuenta (DNI, dinero, empleo, vehículos, licencias, multas...)
+// a otra, por ejemplo si alguien entró con otra cuenta de Discord. La cuenta vieja se borra.
+const PROFILE = ['registered', 'first_name', 'last_name1', 'last_name2', 'sex', 'birth_date', 'birth_place', 'address',
+  'roblox', 'roblox_id', 'dni', 'soporte', 'can', 'equipo', 'iban', 'issued_at', 'expires_at', 'faction', 'rank', 'money',
+  'last_salary_at', 'wanted_manual', 'wanted_reason', 'wanted_by', 'wanted_at', 'duty_status', 'duty_at'];
+const MOVE = [
+  ['fines', 'user_id'], ['fines', 'officer_id'], ['arrests', 'user_id'], ['arrests', 'officer_id'],
+  ['seizures', 'user_id'], ['seizures', 'officer_id'], ['wanted_vehicles', 'officer_id'], ['alerts', 'user_id'],
+  ['transactions', 'user_id'], ['vehicles', 'user_id'], ['weapon_licenses', 'user_id'], ['joint_requests', 'from_id'],
+  ['users', 'admin_by'], ['users', 'owner_by'],
+];
+
+admin.post('/users/:id/merge', requireOwner, (req, res) => {
+  const from = q.user(String(req.params.id));
+  const to = q.user(String(req.body?.into || ''));
+  if (!from || !to) throw new HttpError(404, 'Jugador no encontrado.');
+  if (from.id === to.id) throw bad('Elige otra cuenta distinta.');
+  const fp = permsOf(from);
+  const tp = permsOf(to);
+  if ((fp.mainOwner || tp.mainOwner) && !req.perms.mainOwner) throw new HttpError(403, 'Solo el propietario principal puede recuperar la cuenta del propietario.');
+  if ((fp.owner || tp.owner) && !req.perms.owner) throw new HttpError(403, 'Solo el propietario.');
+  tx(() => {
+    if (from.registered) {
+      // Los datos de la cuenta vieja (la que se recupera) sustituyen a los de la nueva.
+      db.prepare('UPDATE users SET dni = NULL WHERE id = ?').run(from.id);
+      db.prepare(`UPDATE users SET ${PROFILE.map((c) => `${c} = ?`).join(', ')} WHERE id = ?`).run(...PROFILE.map((c) => from[c] ?? null), to.id);
+    }
+    // Permisos y cargo: se queda con lo mejor de las dos.
+    const ownerFlag = from.is_owner || to.is_owner ? 1 : 0;
+    const ownerBy = (from.is_owner && !from.owner_by) || (to.is_owner && !to.owner_by) ? null : (to.owner_by || from.owner_by || null);
+    db.prepare('UPDATE users SET is_owner = ?, owner_by = ?, is_admin = ?, admin_by = COALESCE(admin_by, ?), staff_role = COALESCE(staff_role, ?) WHERE id = ?')
+      .run(ownerFlag, ownerFlag ? ownerBy : null, from.is_admin || to.is_admin ? 1 : 0, from.admin_by, from.staff_role, to.id);
+    for (const [table, col] of MOVE) db.prepare(`UPDATE ${table} SET ${col} = ? WHERE ${col} = ?`).run(to.id, from.id);
+    db.prepare('DELETE FROM sessions WHERE user_id = ?').run(from.id);
+    db.prepare('DELETE FROM users WHERE id = ?').run(from.id);
+  });
+  const after = q.user(to.id);
+  log(req.user, 'cuenta_recuperada', after, `Datos de ${rpName(from)} (@${from.username}) pasados a @${to.username}`);
+  disconnect(from.id);
+  sendTo(to.id, 'me:update', { message: 'Se han recuperado los datos de tu cuenta antigua.', kind: 'info', refresh: true });
+  res.json({ ok: true, user: personSummary(after, { money: after.money }) });
 });
 
 admin.post('/users/:id/reset-dni', (req, res) => {

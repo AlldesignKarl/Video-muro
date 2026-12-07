@@ -2,6 +2,8 @@
 // los recoge cada pocos segundos (funciona igual con una o con varias instancias del servidor).
 import { db } from './db.js';
 import { permsOf } from './perms.js';
+import { readOnly } from './store.js';
+import { sessionUser } from './auth.js';
 
 const KEEP_MS = 15 * 60 * 1000;
 const ONLINE_MS = 45 * 1000;
@@ -50,20 +52,56 @@ function canSee(audience, user, perms) {
   return false;
 }
 
-/** GET /api/events?after=ID -> avisos nuevos para este usuario. */
-export function poll(req, res) {
-  seen.set(req.user.id, Date.now());
+function collect(user, afterRaw) {
+  seen.set(user.id, Date.now());
   const last = db.prepare('SELECT COALESCE(MAX(id), 0) AS m FROM events').get().m;
-  const after = Number(req.query.after);
-  if (!Number.isInteger(after) || after < 0 || after > last) return res.json({ last, events: [] });
-  const perms = permsOf(req.user);
+  const after = Number(afterRaw);
+  if (!Number.isInteger(after) || after < 0 || after > last) return { last, events: [], reset: true };
+  const perms = permsOf(user);
   const rows = db.prepare('SELECT id, type, audience, data FROM events WHERE id > ? ORDER BY id LIMIT 200').all(after);
   const events = [];
   for (const r of rows) {
-    if (!canSee(r.audience, req.user, perms)) continue;
+    if (!canSee(r.audience, user, perms)) continue;
     let data = {};
     try { data = JSON.parse(r.data); } catch { /* vacío */ }
     events.push({ id: r.id, type: r.type, data });
   }
-  res.json({ last: rows.length ? rows[rows.length - 1].id : last, events });
+  return { last: rows.length ? rows[rows.length - 1].id : last, events };
+}
+
+/** GET /api/events?after=ID -> avisos nuevos para este usuario. */
+export function poll(req, res) {
+  res.json(collect(req.user, req.query.after));
+}
+
+const WAIT_MS = 20000; // con ?wait=1 la petición espera hasta 20 s a que llegue algún aviso
+const STEP_MS = 2000;
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+/**
+ * GET /api/events?after=ID&wait=1 -> espera a que haya avisos (o 20 s). Así la tablet hace una
+ * petición cada 20 s en vez de cada 3 s, y los avisos siguen llegando al momento.
+ */
+export async function longPoll(req, res) {
+  const deadline = Date.now() + (req.query.wait ? WAIT_MS : 0);
+  let gone = false;
+  req.on('close', () => { gone = true; });
+  for (;;) {
+    let out;
+    try {
+      out = await readOnly(() => {
+        const user = sessionUser(req);
+        return user ? collect(user, req.query.after) : null;
+      });
+    } catch (err) {
+      console.error('Error al leer los avisos:', err.message);
+      return res.status(503).json({ error: 'No se puede conectar con la base de datos.', retry: true });
+    }
+    if (!out) return res.status(401).json({ error: 'Sesión caducada. Vuelve a iniciar sesión.' });
+    if (out.events.length || out.reset || gone || Date.now() + STEP_MS > deadline) {
+      delete out.reset;
+      return res.set('Cache-Control', 'no-store').json(out);
+    }
+    await sleep(STEP_MS);
+  }
 }

@@ -6,12 +6,19 @@ import { zoneBanner, tabs, factionIcon } from './common.js';
 const banner = () => zoneBanner({
   color: '#f2b84b', iconName: 'crown', title: 'Panel de Administración',
   subtitle: 'Zona especial · Solo la ve la administración del servidor',
-  end: html`<span class="pill pill-gold">${state.perms.mainOwner ? 'Propietario' : state.perms.owner ? 'Control total' : 'Administrador'}</span><div style="margin-top:6px">${state.me.name}</div>`,
+  end: html`<span class="pill pill-gold">${state.perms.mainOwner ? 'Propietario' : state.perms.owner ? 'Control total' : 'Moderador'}</span><div style="margin-top:6px">${state.me.name}</div>`,
 });
 const adminTabs = (active) => tabs([
   { key: 'admin', label: 'Jugadores', icon: 'users' },
+  { key: 'admin/equipo', label: 'Moderadores', icon: 'key' },
   { key: 'admin/registro', label: 'Registro de actividad', icon: 'list' },
 ], active);
+
+const roleOf = (u) => (u.mainOwner ? ['Dueño', 'crown'] : u.isOwner ? ['Control total', 'crown'] : u.isAdmin ? ['Moderador', 'star'] : null);
+/** ¿Puedo quitarle el acceso al panel? El propietario a cualquiera; un moderador, a quien añadió él. */
+const canRemoveMod = (u) => u.isAdmin && !u.isOwner && !u.mainOwner && u.id !== state.me.id && (state.perms.owner || u.adminById === state.me.id);
+
+const MOD_TEXT = (name) => `${name} entrará en el Panel de Administración: podrá ver a todos los jugadores, cambiar empleos, meter a gente en la policía, echar de la tablet y añadir a otros moderadores.`;
 
 const FILTERS = {
   all: ['Todos', () => true],
@@ -20,7 +27,7 @@ const FILTERS = {
   emergency: ['Emergencias', (u) => u.job.zone === 'emergency'],
   tow: ['Grúa', (u) => u.job.zone === 'tow'],
   civil: ['Civiles', (u) => !u.job.zone],
-  admins: ['Administración', (u) => u.isAdmin || u.isOwner],
+  admins: ['Moderadores', (u) => u.isAdmin || u.isOwner],
   wanted: ['Busca y captura', (u) => u.wanted],
   banned: ['Bloqueados', (u) => u.banned],
   noDni: ['Sin DNI', (u) => !u.registered],
@@ -49,7 +56,8 @@ export async function usersView(el, _p, ctx) {
         <div class="card stat" style="--c:#2f6bff"><div class="stat-ico">${icon('logo:cnp')}</div><div class="stat-val">${count((u) => u.job.zone === 'police')}</div><div class="stat-lbl">Agentes de policía</div></div>
         <div class="card stat" style="--c:#ef4444"><div class="stat-ico">${icon('logo:bombers')}</div><div class="stat-val">${count((u) => u.job.zone === 'emergency')}</div><div class="stat-lbl">Bomberos y sanitarios</div></div>
       </div>
-      ${storage?.usage && state.perms.owner ? html`<div class="form-info mb">${icon('info')} Guardado en modo ahorro: ${storage.usage.writes} de ${storage.usage.maxWrites} guardados gratuitos este mes${storage.usage.writes >= storage.usage.maxWrites * 0.8 ? ' · casi en el límite: conecta una base de datos gratuita (Neon) en Vercel para quitarlo' : ''}.</div>` : ''}
+      ${storage?.mode === 'turso' && state.perms.owner ? html`<div class="form-info form-ok mb">${icon('check')} Guardado en Turso: cada cambio se guarda al momento y sin límite de guardados.</div>` : ''}
+      ${storage?.usage && state.perms.owner ? html`<div class="form-info mb">${icon('info')} Guardado en modo ahorro: ${storage.usage.writes} de ${storage.usage.maxWrites} guardados gratuitos este mes${storage.usage.writes >= storage.usage.maxWrites * 0.8 ? ' · casi en el límite: conecta Turso (gratis) para quitarlo' : ''}.</div>` : ''}
       <div class="flex wrap mb">
         <div class="input-icon grow" style="min-width:240px">${icon('search')}<input class="input" id="uq" placeholder="Buscar jugador por nombre, Discord, DNI, Roblox o ID..." value="${q}"></div>
         <select class="input" id="uf" style="width:auto">${Object.entries(FILTERS).map(([k, [label]]) => html`<option value="${k}" ${k === filter ? 'selected' : ''}>${label}</option>`)}</select>
@@ -62,7 +70,7 @@ export async function usersView(el, _p, ctx) {
         <td><span class="pill pill-c" style="--c:${u.job.color}">${u.job.rankName} · ${u.job.short}</span></td>
         <td class="num money">${money(u.money)}</td>
         <td><div class="flex wrap" style="gap:5px">
-          ${u.mainOwner ? html`<span class="pill pill-gold">${icon('crown')} Dueño</span>` : u.isOwner ? html`<span class="pill pill-gold">${icon('crown')} Control total</span>` : u.isAdmin ? html`<span class="pill pill-gold">${icon('star')} Admin</span>` : ''}
+          ${roleOf(u) ? html`<span class="pill pill-gold">${icon(roleOf(u)[1])} ${roleOf(u)[0]}</span>` : ''}
           ${u.staff ? html`<span class="pill pill-c" style="--c:${u.staff.color}">${icon('star')} ${u.staff.name}</span>` : ''}
           ${u.banned ? html`<span class="pill pill-danger">${icon('ban')} Bloqueado</span>` : ''}
           ${u.wanted ? html`<span class="pill pill-danger">${icon('target')} Busca</span>` : ''}
@@ -77,7 +85,7 @@ export async function usersView(el, _p, ctx) {
       const n = el.querySelector('#uq'); n.focus(); n.setSelectionRange(n.value.length, n.value.length);
     }, 200);
     el.querySelector('#uf').onchange = (e) => { filter = e.target.value; sessionStorage.setItem('crp_admin_f', filter); draw(); };
-    el.querySelectorAll('[data-manage]').forEach((b) => { b.onclick = () => manage(users.find((u) => u.id === b.dataset.manage), load, ctx); });
+    el.querySelectorAll('[data-manage]').forEach((b) => { b.onclick = () => manage(users.find((u) => u.id === b.dataset.manage), load, ctx, users); });
   };
 
   el.innerHTML = loading();
@@ -86,7 +94,7 @@ export async function usersView(el, _p, ctx) {
   ctx.cleanup = () => clearInterval(t);
 }
 
-function manage(u, reload, ctx) {
+function manage(u, reload, ctx, all = []) {
   const F = state.config.factions;
   const isOwner = state.perms.owner;
   const mainOwner = state.perms.mainOwner;
@@ -143,6 +151,15 @@ function manage(u, reload, ctx) {
         </div>
       </div>
 
+      ${isOwner && !self && (!u.mainOwner || mainOwner) ? html`<div class="card" style="padding:16px">
+        <div class="card-head" style="margin-bottom:10px"><h2>${icon('refresh')} Recuperar cuenta</h2><span class="card-sub">Si entró con otra cuenta de Discord: pasa todo lo de esta cuenta a la nueva</span></div>
+        <p class="hint" style="margin:0 0 10px">Se pasan el DNI, el dinero, el empleo, los vehículos, las licencias, las multas y los permisos. Esta cuenta (${u.name}, @${u.username}) se borra después.</p>
+        <div class="flex wrap">
+          <select class="input grow" name="mergeInto" style="min-width:220px"><option value="">Elige la cuenta nueva…</option>${all.filter((x) => x.id !== u.id).map((x) => html`<option value="${x.id}">${x.name} · @${x.username}${x.registered ? '' : ' · sin DNI'}</option>`)}</select>
+          <button type="button" class="btn btn-primary" id="merge">${icon('refresh')} Pasar a esa cuenta</button>
+        </div>
+      </div>` : ''}
+
       <div class="card" style="padding:16px">
         <div class="card-head" style="margin-bottom:10px"><h2>${icon('key')} Accesos y moderación</h2></div>
         ${isOwner && !self && !u.mainOwner ? html`<div class="owner-grant ${u.isOwner ? 'on' : ''}">
@@ -153,9 +170,9 @@ function manage(u, reload, ctx) {
             : html`<button type="button" class="btn btn-gold" id="toggle-owner" data-v="1">${icon('crown')} Dar control total</button>`}
         </div>` : ''}
         <div class="btn-row">
-          ${isOwner && !self && !u.isOwner && !u.mainOwner ? (u.isAdmin
-            ? html`<button type="button" class="btn btn-warn" id="toggle-admin" data-v="0">${icon('crown')} Quitar acceso al panel</button>`
-            : html`<button type="button" class="btn btn-gold" id="toggle-admin" data-v="1">${icon('crown')} Invitar al Panel de Administración</button>`) : ''}
+          ${!self && !u.isOwner && !u.mainOwner ? (u.isAdmin
+            ? (canRemoveMod(u) ? html`<button type="button" class="btn btn-warn" id="toggle-admin" data-v="0">${icon('crown')} Quitar de moderador</button>` : '')
+            : (!u.banned ? html`<button type="button" class="btn btn-gold" id="toggle-admin" data-v="1">${icon('crown')} Hacer moderador (acceso al panel)</button>` : '')) : ''}
           ${!protectedUser ? html`
             <button type="button" class="btn" id="kick">${icon('door')} Echar de la tablet</button>
             ${u.banned
@@ -196,8 +213,19 @@ function manage(u, reload, ctx) {
       };
       form.querySelector('#toggle-admin')?.addEventListener('click', async (e) => {
         const v = e.currentTarget.dataset.v === '1';
-        if (!await confirmDialog({ title: v ? 'Invitar al panel' : 'Quitar acceso', message: v ? `${u.name} podrá ver a todos los jugadores, cambiar empleos, meter a gente en la policía y echar de la tablet.` : `${u.name} dejará de ver el Panel de Administración.`, confirmText: v ? 'Dar acceso' : 'Quitar acceso', iconName: 'crown' })) return;
-        try { await post(`/admin/users/${encodeURIComponent(u.id)}/admin`, { isAdmin: v }); await after(v ? `${u.name} ya tiene acceso al panel` : `${u.name} ya no tiene acceso al panel`); } catch (ex) { toast(ex.message, 'danger'); }
+        if (!await confirmDialog({ title: v ? 'Hacer moderador' : 'Quitar de moderador', message: v ? MOD_TEXT(u.name) : `${u.name} dejará de ver el Panel de Administración.`, confirmText: v ? 'Hacer moderador' : 'Quitar acceso', iconName: 'crown' })) return;
+        try { await post(`/admin/users/${encodeURIComponent(u.id)}/admin`, { isAdmin: v }); await after(v ? `${u.name} ya es moderador` : `${u.name} ya no es moderador`); } catch (ex) { toast(ex.message, 'danger'); }
+      });
+      form.querySelector('#merge')?.addEventListener('click', async () => {
+        const into = form.mergeInto.value;
+        const dest = all.find((x) => x.id === into);
+        if (!dest) return toast('Elige la cuenta nueva.', 'warning');
+        if (!await confirmDialog({
+          title: 'Recuperar cuenta',
+          message: `Todo lo de ${u.name} (@${u.username}) pasará a ${dest.name} (@${dest.username}): DNI, dinero, empleo, vehículos, licencias, multas y permisos.${u.registered && dest.registered ? ' El DNI que tenga ahora la cuenta nueva se sustituye por el de la antigua.' : ''} La cuenta @${u.username} se borra.`,
+          confirmText: 'Recuperar', iconName: 'refresh',
+        })) return;
+        try { await post(`/admin/users/${encodeURIComponent(u.id)}/merge`, { into }); await after(`Cuenta recuperada: todo está ahora en @${dest.username}`); } catch (ex) { toast(ex.message, 'danger'); }
       });
       form.querySelector('#toggle-owner')?.addEventListener('click', async (e) => {
         const v = e.currentTarget.dataset.v === '1';
@@ -238,11 +266,81 @@ const ACTIONS = {
   aviso_112: ['Aviso 112', '#ef4444'], aviso_en_curso: ['Aviso atendido', '#f59e0b'], aviso_cerrada: ['Aviso cerrado', '#22c55e'], aviso_pendiente: ['Aviso reabierto', '#f59e0b'],
   bizum: ['Bizum', '#22c55e'], cambio_empleo: ['Cambio de empleo', '#a855f7'], ajuste_dinero: ['Ajuste de dinero', '#f2b84b'],
   expulsado: ['Expulsado', '#ef4444'], bloqueado: ['Bloqueado', '#ef4444'], desbloqueado: ['Desbloqueado', '#22c55e'],
-  acceso_admin: ['Acceso al panel', '#f2b84b'], quitar_admin: ['Acceso retirado', '#f2b84b'],
+  acceso_admin: ['Nuevo moderador', '#f2b84b'], quitar_admin: ['Moderador retirado', '#f2b84b'], cuenta_recuperada: ['Cuenta recuperada', '#22c55e'],
   cargo_staff: ['Cargo del servidor', '#38bdf8'], acceso_propietario: ['Control total', '#f2b84b'], quitar_propietario: ['Control total retirado', '#f2b84b'], propietario: ['Propietario', '#f2b84b'],
   vehiculo_matriculado: ['Matriculación', '#38bdf8'], vehiculo_baja: ['Baja de vehículo', '#94a3b8'],
   licencia_armas: ['Licencia de armas', '#0ea5e9'], licencia_retirada: ['Licencia retirada', '#ef4444'],
 };
+
+/* =========================================================
+   Moderadores: quién entra en el panel y añadir a más gente
+   ========================================================= */
+export async function teamView(el, _p, ctx) {
+  el.innerHTML = loading();
+  let users = await api('/admin/users');
+  let q = '';
+  const draw = () => {
+    const team = users.filter((u) => u.isAdmin || u.isOwner || u.mainOwner)
+      .sort((a, b) => (b.mainOwner - a.mainOwner) || (b.isOwner - a.isOwner) || a.name.localeCompare(b.name));
+    const term = q.trim().toLowerCase();
+    const found = term.length < 2 ? [] : users
+      .filter((u) => !u.isAdmin && !u.isOwner && !u.mainOwner && !u.banned)
+      .filter((u) => [u.name, u.username, u.displayName, u.dni, u.roblox, u.id].join(' ').toLowerCase().includes(term))
+      .slice(0, 8);
+    el.innerHTML = html`
+      ${banner()}
+      ${adminTabs('admin/equipo')}
+      <div class="grid team-grid">
+        <div class="card" style="--c:#f2b84b">
+          <div class="card-head"><h2>${icon('plus')} Añadir moderador</h2><span class="card-sub">Entrará en este panel la próxima vez que abra la tablet</span></div>
+          <div class="input-icon mb">${icon('search')}<input class="input" id="tq" placeholder="Busca por nombre, Discord, DNI o Roblox..." value="${q}" autocomplete="off"></div>
+          <div class="list" id="found">${term.length < 2
+            ? html`<p class="hint" style="margin:4px 0">Escribe al menos 2 letras del nombre del jugador. Tiene que haber entrado antes en la tablet.</p>`
+            : found.length ? found.map((u) => html`<div class="person-row">
+                <img class="avatar" src="${u.avatar}" alt="" referrerpolicy="no-referrer">
+                <div class="grow"><b>${u.name}</b><span>@${u.username} · ${u.job.rankName} · ${u.job.factionName}</span></div>
+                <button class="btn btn-sm btn-gold" data-add="${u.id}">${icon('plus')} Añadir</button>
+              </div>`) : emptyState('search', 'Nadie con ese nombre', 'Puede que aún no haya entrado en la tablet, o que ya sea moderador.')}</div>
+          <p class="hint" style="margin:12px 0 0">Los moderadores pueden gestionar jugadores, cambiar empleos, echar de la tablet y añadir a otros moderadores. Un moderador solo puede quitar a quien haya añadido él; el propietario puede quitar a cualquiera.</p>
+        </div>
+        <div class="card">
+          <div class="card-head"><h2>${icon('key')} Equipo del panel</h2><span class="card-sub">${team.length} con acceso</span></div>
+          <div class="list">${team.map((u) => html`<div class="person-row">
+            <img class="avatar" src="${u.avatar}" alt="" referrerpolicy="no-referrer">
+            <div class="grow"><b>${u.name}${u.id === state.me.id ? ' (tú)' : ''}</b><span>@${u.username}${u.adminBy && !u.isOwner ? ` · lo añadió ${u.adminBy}` : ''}</span></div>
+            <span class="pill pill-gold">${icon(roleOf(u)[1])} ${roleOf(u)[0]}</span>
+            ${canRemoveMod(u) ? html`<button class="btn btn-sm btn-ghost" data-remove="${u.id}" title="Quitar de moderador">${icon('x')}</button>` : ''}
+          </div>`)}</div>
+        </div>
+      </div>`;
+    const input = el.querySelector('#tq');
+    input.oninput = debounce(() => { q = input.value; draw(); const i = el.querySelector('#tq'); i.focus(); i.setSelectionRange(i.value.length, i.value.length); }, 200);
+    el.querySelectorAll('[data-add]').forEach((b) => {
+      b.onclick = async () => {
+        const u = users.find((x) => x.id === b.dataset.add);
+        if (!await confirmDialog({ title: 'Hacer moderador', message: MOD_TEXT(u.name), confirmText: 'Hacer moderador', iconName: 'crown' })) return;
+        b.disabled = true;
+        try {
+          await post(`/admin/users/${encodeURIComponent(u.id)}/admin`, { isAdmin: true });
+          toast(`${u.name} ya es moderador.`, 'success');
+          users = await api('/admin/users'); q = ''; draw();
+        } catch (ex) { toast(ex.message, 'danger'); b.disabled = false; }
+      };
+    });
+    el.querySelectorAll('[data-remove]').forEach((b) => {
+      b.onclick = async () => {
+        const u = users.find((x) => x.id === b.dataset.remove);
+        if (!await confirmDialog({ title: 'Quitar de moderador', message: `${u.name} dejará de ver el Panel de Administración.`, confirmText: 'Quitar acceso', danger: true, iconName: 'crown' })) return;
+        try {
+          await post(`/admin/users/${encodeURIComponent(u.id)}/admin`, { isAdmin: false });
+          toast(`${u.name} ya no es moderador.`, 'success');
+          users = await api('/admin/users'); draw();
+        } catch (ex) { toast(ex.message, 'danger'); }
+      };
+    });
+  };
+  draw();
+}
 
 export async function logsView(el, _p, ctx) {
   let logs = [];

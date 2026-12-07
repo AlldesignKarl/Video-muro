@@ -8,6 +8,7 @@ import { authRouter, loadUser } from './src/auth.js';
 import { api } from './src/api/index.js';
 import { robloxAvatar } from './src/roblox.js';
 import { logo } from './src/logos.js';
+import { longPoll } from './src/events.js';
 
 const root = path.dirname(fileURLToPath(import.meta.url));
 const app = express();
@@ -47,6 +48,8 @@ app.use((req, res, next) => {
 app.use(express.json({ limit: '32kb' }));
 app.get('/avatar/roblox/:id', robloxAvatar);
 app.get('/img/logo/:name', logo);
+// Los avisos van aparte: la petición espera a que llegue algo sin bloquear al resto.
+app.get('/api/events', longPoll);
 app.use(['/api', '/auth'], persistence, loadUser);
 app.use(authRouter);
 app.use('/api', api);

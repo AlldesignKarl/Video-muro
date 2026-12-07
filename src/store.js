@@ -1,14 +1,17 @@
-// Guarda la base de datos fuera del servidor cuando este no tiene disco persistente (Vercel).
-// La tablet trabaja con una copia SQLite local; después de cada cambio la copia entera
-// (comprimida) se sube a Postgres, Upstash Redis o Vercel Blob. Si otra instancia guardó antes,
-// se descarta el cambio, se carga la versión buena y la tablet reintenta la petición.
-// Con Vercel Blob (modo ahorro) los cambios se agrupan y se suben unos segundos después.
+// Guarda la base de datos fuera del servidor cuando este no tiene disco persistente (Vercel, Render...).
+// La tablet trabaja con una copia SQLite local.
+//  - Con Turso (recomendado) cada petición que cambia algo manda solo sus cambios (un «changeset» de
+//    SQLite) y se apuntan en orden en un registro. Las demás copias del servidor leen ese registro y
+//    aplican los cambios que les falten. Si dos copias guardan a la vez, la segunda deshace lo suyo,
+//    se pone al día y la tablet reintenta la petición: no se pierde nada.
+//  - Con Postgres, Upstash Redis o Vercel Blob se sube la copia entera (comprimida) después de cada
+//    cambio. Con Vercel Blob (modo ahorro) los cambios se agrupan y se suben unos segundos después.
 import fs from 'node:fs';
 import path from 'node:path';
 import zlib from 'node:zlib';
 import { settings } from './config.js';
 import { waitUntil } from '@vercel/functions';
-import { db, replaceDatabase, databaseBytes, totalChanges } from './db.js';
+import { db, replaceDatabase, databaseBytes, totalChanges, startSession, applyChanges } from './db.js';
 
 class Conflict extends Error {}
 
@@ -145,10 +148,78 @@ function dirAdapter() {
   };
 }
 
+// ---- Turso: registro de cambios ----
+// crp_head guarda el número del último cambio; crp_log, cada cambio; crp_snapshot, una copia entera
+// (comprimida) cada cierto número de cambios para que una copia nueva del servidor arranque rápido.
+const toBuf = (v) => (v == null ? null : Buffer.from(v instanceof ArrayBuffer ? new Uint8Array(v) : v));
+
+async function tursoAdapter() {
+  const url = settings.tursoUrl;
+  const { createClient } = url.startsWith('file:') ? await import('@libsql/client') : await import('@libsql/client/web');
+  const client = createClient({ url, authToken: settings.tursoToken || undefined });
+  // Archivo local (pruebas con varias copias del servidor en el mismo ordenador): esperar si está ocupado.
+  if (url.startsWith('file:')) await client.execute('PRAGMA busy_timeout = 5000');
+  await client.batch([
+    'CREATE TABLE IF NOT EXISTS crp_head (id INTEGER PRIMARY KEY, seq INTEGER NOT NULL)',
+    'CREATE TABLE IF NOT EXISTS crp_snapshot (id INTEGER PRIMARY KEY, seq INTEGER NOT NULL, data BLOB, updated_at INTEGER)',
+    'CREATE TABLE IF NOT EXISTS crp_log (seq INTEGER PRIMARY KEY, data BLOB NOT NULL, created_at INTEGER NOT NULL)',
+  ], 'write');
+  const head = await client.execute('SELECT seq FROM crp_head WHERE id = 1');
+  if (!head.rows.length) {
+    // Primera vez: si antes se usaba Vercel Blob, se empieza con esos datos. Si no se pueden leer,
+    // no se empieza de cero (se perderían): se reintentará en la siguiente petición.
+    let seed = null;
+    if (process.env.BLOB_READ_WRITE_TOKEN || process.env.BLOB_STORE_ID) {
+      const old = await (await blobAdapter()).fetch(null);
+      seed = old.bytes || null;
+    }
+    await client.batch([
+      { sql: 'INSERT OR IGNORE INTO crp_snapshot (id, seq, data, updated_at) VALUES (1, 0, ?, ?)', args: [seed, Date.now()] },
+      'INSERT OR IGNORE INTO crp_head (id, seq) VALUES (1, 0)',
+    ], 'write');
+    if (seed) console.log('Datos copiados de Vercel Blob a Turso.');
+  }
+  const rowsOf = (r) => r.rows.map((x) => ({ seq: Number(x.seq), data: toBuf(x.data) }));
+  return {
+    /** Copia entera + los cambios posteriores. */
+    async snapshot() {
+      const [snap, log] = await client.batch([
+        'SELECT seq, data FROM crp_snapshot WHERE id = 1',
+        'SELECT seq, data FROM crp_log WHERE seq > (SELECT seq FROM crp_snapshot WHERE id = 1) ORDER BY seq',
+      ], 'read');
+      const s0 = snap.rows[0];
+      return { seq: Number(s0?.seq ?? 0), data: toBuf(s0?.data), log: rowsOf(log) };
+    },
+    /** Cambios posteriores a `seq`. */
+    async since(seq) {
+      return rowsOf(await client.execute({ sql: 'SELECT seq, data FROM crp_log WHERE seq > ? ORDER BY seq LIMIT 500', args: [seq] }));
+    },
+    /** Apunta un cambio si nadie ha guardado desde `seq`. Devuelve el número nuevo. */
+    async append(seq, data) {
+      const [, up] = await client.batch([
+        { sql: 'INSERT INTO crp_log (seq, data, created_at) SELECT seq + 1, ?, ? FROM crp_head WHERE id = 1 AND seq = ?', args: [data, Date.now(), seq] },
+        { sql: 'UPDATE crp_head SET seq = seq + 1 WHERE id = 1 AND seq = ?', args: [seq] },
+      ], 'write');
+      if (up.rowsAffected !== 1) throw new Conflict();
+      return seq + 1;
+    },
+    /** Guarda una copia entera en el cambio `seq` y borra los cambios viejos que ya incluye. */
+    async compact(seq, data) {
+      await client.batch([
+        { sql: 'UPDATE crp_snapshot SET seq = ?, data = ?, updated_at = ? WHERE id = 1 AND seq < ?', args: [seq, data, Date.now(), seq] },
+        // Se deja siempre el último cambio de la copia (y los de los últimos minutos) para que las demás
+        // copias del servidor sepan si les falta algo.
+        { sql: 'DELETE FROM crp_log WHERE seq < (SELECT seq FROM crp_snapshot WHERE id = 1) AND created_at < ?', args: [Date.now() - 10 * 60 * 1000] },
+      ], 'write');
+    },
+  };
+}
+
 let adapterPromise = null;
 function adapter() {
   if (!adapterPromise) {
-    adapterPromise = (settings.storage === 'postgres' ? postgresAdapter()
+    adapterPromise = (settings.storage === 'turso' ? tursoAdapter()
+      : settings.storage === 'postgres' ? postgresAdapter()
       : settings.storage === 'redis' ? Promise.resolve(redisAdapter())
         : settings.storage === 'blob' ? blobAdapter() : Promise.resolve(dirAdapter()));
     adapterPromise.catch(() => { adapterPromise = null; });
@@ -271,9 +342,172 @@ const BUSY = 'El servidor estaba ocupado guardando otro cambio. Inténtalo otra 
 const DOWN = 'No se puede conectar con la base de datos. Inténtalo en unos segundos.';
 const LIMIT = 'La tablet ha llegado al límite gratuito de guardado de este mes. Mientras tanto solo se puede consultar. El propietario puede conectar una base de datos gratuita en Vercel para quitar el límite.';
 
+// ---- Turso: ponerse al día y guardar ----
+const COMPACT_EVERY = 300; // cambios entre copias enteras
+let snapSeq = 0;
+
+async function loadSnapshot(a) {
+  const s0 = await a.snapshot();
+  replaceDatabase(s0.data ? zlib.gunzipSync(s0.data) : null);
+  version = s0.seq;
+  snapSeq = s0.seq;
+  for (const r of s0.log) {
+    if (r.seq !== version + 1 || !applyChanges(r.data)) {
+      version = DIRTY;
+      throw new Error(`El registro de cambios no encaja (cambio ${r.seq}).`);
+    }
+    version = r.seq;
+  }
+  checkedAt = Date.now();
+}
+
+async function pullLog(force) {
+  if (!force && version !== DIRTY && Date.now() - checkedAt < settings.syncMs) return;
+  const a = await adapter();
+  if (version === DIRTY) return loadSnapshot(a);
+  for (;;) {
+    const rows = await a.since(version);
+    checkedAt = Date.now();
+    if (!rows.length) return;
+    for (const r of rows) {
+      // Si faltan cambios (ya se borraron porque están en la copia entera) o no encajan, se carga la copia.
+      if (r.seq !== version + 1 || !applyChanges(r.data)) {
+        version = DIRTY;
+        return loadSnapshot(a);
+      }
+      version = r.seq;
+    }
+    if (rows.length < 500) return;
+  }
+}
+
+async function maybeCompact() {
+  if (version === DIRTY || version - snapSeq < COMPACT_EVERY) return;
+  const seq = version;
+  const bytes = zlib.gzipSync(databaseBytes());
+  snapSeq = seq;
+  try {
+    await (await adapter()).compact(seq, bytes);
+  } catch (err) {
+    console.error('No se pudo guardar la copia entera (se reintentará más adelante):', err.message);
+    snapSeq = 0;
+  }
+}
+
+async function logPersistence(req, res, next) {
+  const release = await lock();
+  let finished = false;
+  let session = null;
+  let open = false; // hay un savepoint abierto con los cambios de esta petición
+  const closeSession = () => { try { session?.close(); } catch { /* ya cerrada */ } session = null; };
+  const discard = () => {
+    // Deshace en la copia local lo que no se ha podido guardar.
+    if (open) { try { db.exec('ROLLBACK TO req; RELEASE req'); } catch { version = DIRTY; } open = false; }
+    closeSession();
+  };
+  const begin = () => { session = startSession(); db.exec('SAVEPOINT req'); open = true; };
+  const done = () => {
+    if (finished) return;
+    finished = true;
+    clearTimeout(timer);
+    if (open) {
+      // La petición no terminó a tiempo: se deshace lo suyo y la siguiente carga los datos de nuevo
+      // (por si aún hace algún cambio después).
+      discard();
+      version = DIRTY;
+    }
+    release();
+  };
+  const timer = setTimeout(done, 25000);
+
+  const isAuth = req.originalUrl.startsWith('/auth/');
+  const writes = isAuth || !['GET', 'HEAD'].includes(req.method);
+  try {
+    await pullLog(writes);
+    begin();
+  } catch (err) {
+    console.error('Error al leer la base de datos:', err);
+    done();
+    if (isAuth) return res.redirect('/?error=busy');
+    return res.status(503).json({ error: DOWN, retry: true });
+  }
+
+  // Para needPerm: antes de negar un acceso se mira si hay cambios nuevos (por si le acaban de dar el puesto).
+  res.locals.recheck = async () => {
+    if (!open || session.changeset().length) return false;
+    discard();
+    await pullLog(true);
+    begin();
+    return true;
+  };
+
+  const end = res.end;
+  res.end = function patchedEnd(...args) {
+    res.end = end;
+    if (finished || !open) return end.apply(res, args);
+    let changes;
+    try { changes = session.changeset(); } catch { changes = new Uint8Array(0); }
+    if (!changes.length) {
+      db.exec('RELEASE req'); open = false; closeSession();
+      done();
+      return end.apply(res, args);
+    }
+    adapter()
+      .then((a) => a.append(version, Buffer.from(changes)))
+      .then(async (seq) => {
+        db.exec('RELEASE req'); open = false; closeSession();
+        version = seq;
+        end.apply(res, args);
+        const compacting = maybeCompact();
+        keepAlive(compacting);
+        await compacting;
+      }, async (err) => {
+        const conflict = err instanceof Conflict;
+        if (!conflict) console.error('Error al guardar la base de datos:', err);
+        discard();
+        // Si falló la conexión no se sabe si llegó a guardarse: se vuelve a cargar todo.
+        if (!conflict) version = DIRTY;
+        try { await pullLog(true); } catch { version = DIRTY; }
+        // Una consulta que solo limpiaba datos viejos responde igual (ya se limpiará en otra).
+        if (!writes && conflict) return end.apply(res, args);
+        for (const h of ['Set-Cookie', 'Location', 'Content-Length', 'Content-Type', 'ETag']) res.removeHeader(h);
+        if (isAuth) {
+          res.statusCode = 302;
+          res.setHeader('Location', '/?error=busy');
+          return end.call(res);
+        }
+        const body = JSON.stringify({ error: conflict ? BUSY : DOWN, retry: true });
+        res.statusCode = conflict ? 409 : 503;
+        res.setHeader('Content-Type', 'application/json; charset=utf-8');
+        res.setHeader('Content-Length', Buffer.byteLength(body));
+        return end.call(res, body);
+      })
+      .finally(done);
+    return res;
+  };
+  next();
+}
+
+/**
+ * Lectura rápida fuera del middleware (para la espera de avisos): se pone al día con lo que hayan
+ * guardado las demás copias del servidor y ejecuta fn sin cambiar nada.
+ */
+export async function readOnly(fn) {
+  if (settings.storage === 'file') return fn();
+  const release = await lock();
+  try {
+    if (settings.storage === 'turso') await pullLog(false);
+    else await pull(false);
+    return fn();
+  } finally {
+    release();
+  }
+}
+
 /** Middleware para /api y /auth. */
 export async function persistence(req, res, next) {
   if (settings.storage === 'file') return next();
+  if (settings.storage === 'turso') return logPersistence(req, res, next);
   const release = await lock();
   let saving = false;
   let released = false;

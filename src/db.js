@@ -57,6 +57,8 @@ function migrate() {
   if (!cols.has('duty_status')) conn.exec("ALTER TABLE users ADD COLUMN duty_status TEXT NOT NULL DEFAULT 'fuera'");
   if (!cols.has('duty_at')) conn.exec('ALTER TABLE users ADD COLUMN duty_at INTEGER');
   if (!cols.has('staff_role')) conn.exec('ALTER TABLE users ADD COLUMN staff_role TEXT');
+  // admin_by: quién le dio acceso al panel (puede quitárselo él o el propietario).
+  if (!cols.has('admin_by')) conn.exec('ALTER TABLE users ADD COLUMN admin_by TEXT');
 }
 
 const SCHEMA = `
@@ -236,17 +238,27 @@ CREATE INDEX IF NOT EXISTS idx_weapons_user ON weapon_licenses(user_id);
 if (snapshot) removeFiles();
 open();
 
-/** Ejecuta fn dentro de una transacción. */
+/** Ejecuta fn dentro de una transacción (un savepoint: vale también dentro de otra transacción). */
 export function tx(fn) {
-  db.exec('BEGIN IMMEDIATE');
+  db.exec('SAVEPOINT tx');
   try {
     const out = fn();
-    db.exec('COMMIT');
+    db.exec('RELEASE tx');
     return out;
   } catch (err) {
-    db.exec('ROLLBACK');
+    db.exec('ROLLBACK TO tx; RELEASE tx');
     throw err;
   }
+}
+
+/** Empieza a apuntar los cambios de la base de datos (para mandarlos al almacén). */
+export function startSession() {
+  return conn.createSession();
+}
+
+/** Aplica los cambios que guardó otra copia del servidor. Devuelve false si no encajan. */
+export function applyChanges(bytes) {
+  return conn.applyChangeset(bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes));
 }
 
 export const q = {

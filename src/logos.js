@@ -1,15 +1,32 @@
-// Logos oficiales (Policía Nacional, Bombers de la Generalitat y SEM) sacados de Wikimedia Commons.
+// Logos oficiales (Policía Nacional, Guardia Civil, Mossos, Guàrdia Urbana, Bombers, SEM y la grúa)
+// sacados de Wikimedia Commons, o de la imagen principal del artículo de Wikipedia si no se encuentra el archivo.
 // Se piden una vez y la caché de Vercel los guarda; si Wikimedia no responde se sirve un emblema de reserva.
 // Wikimedia solo sirve miniaturas en tamaños estándar (120, 250, 330, 500...).
 const UA = 'RPTablet/1.0 (roleplay tablet; logo cache)';
 const SIZE = 330;
 const TIMEOUT = 7000;
 
-// Archivos de Wikimedia Commons, por orden (el primero que funcione).
+// Por orden (el primero que funcione): archivos de Wikimedia Commons o artículos de Wikipedia (idioma:título).
 const SOURCES = {
   cnp: [{ file: 'Logotipo del Cuerpo Nacional de Policía de España.svg' }],
   bombers: [{ file: 'Bombers.svg' }],                // Bombers de la Generalitat de Catalunya
   sem: [{ file: 'Emergències mèdiques.svg' }],      // SEM · Sistema d'Emergències Mèdiques
+  mossos: [
+    { file: "Mossos d'Esquadra.svg" }, { file: "Logo Mossos d'Esquadra.svg" }, { file: "Logotip dels Mossos d'Esquadra.svg" },
+    { article: "ca:Mossos d'Esquadra" }, { article: "es:Mozos de Escuadra" }, { article: "en:Mossos d'Esquadra" },
+  ],
+  gc: [
+    { file: 'Emblem of the Spanish Civil Guard.svg' }, { file: 'Emblema de la Guardia Civil.svg' }, { file: 'Guardia Civil emblem.svg' },
+    { article: 'es:Guardia Civil' }, { article: 'en:Civil Guard (Spain)' },
+  ],
+  gub: [
+    { file: 'Logotip de la Guàrdia Urbana de Barcelona.svg' }, { file: 'Logo Guàrdia Urbana de Barcelona.svg' }, { file: 'Guàrdia Urbana de Barcelona.svg' },
+    { article: 'ca:Guàrdia Urbana de Barcelona' }, { article: 'es:Guardia Urbana de Barcelona' }, { article: 'en:Guàrdia Urbana' },
+  ],
+  mapfre: [
+    { file: 'Mapfre logo.svg' }, { file: 'MAPFRE logo.svg' }, { file: 'Logo Mapfre.svg' },
+    { article: 'es:Mapfre' }, { article: 'en:Mapfre' },
+  ],
 };
 
 // Emblemas de reserva (por si Wikimedia no responde).
@@ -17,8 +34,12 @@ const FALLBACK = {
   cnp: { c: '#1e3a8a', t: 'POLICÍA' },
   bombers: { c: '#b91c1c', t: 'BOMBERS' },
   sem: { c: '#ca8a04', t: 'SEM' },
+  mossos: { c: '#1e3a8a', t: 'MOSSOS' },
+  gc: { c: '#166534', t: 'GUARDIA CIVIL' },
+  gub: { c: '#991b1b', t: 'GUÀRDIA URBANA' },
+  mapfre: { c: '#dc2626', t: 'MAPFRE' },
 };
-const fallbackSvg = ({ c, t }) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><path d="M50 4 88 18v30c0 24-17 40-38 48C29 88 12 72 12 48V18z" fill="${c}" stroke="#facc15" stroke-width="4"/><text x="50" y="58" font-family="Arial,sans-serif" font-weight="800" font-size="${t.length > 5 ? 13 : 20}" fill="#fff" text-anchor="middle">${t}</text></svg>`;
+const fallbackSvg = ({ c, t }) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><path d="M50 4 88 18v30c0 24-17 40-38 48C29 88 12 72 12 48V18z" fill="${c}" stroke="#facc15" stroke-width="4"/><text x="50" y="58" font-family="Arial,sans-serif" font-weight="800" font-size="${t.length > 9 ? 11 : t.length > 5 ? 13 : 20}" fill="#fff" text-anchor="middle">${t.length > 9 ? t.split(' ').map((w, i) => `<tspan x="50" dy="${i ? 14 : -6}">${w}</tspan>`).join('') : t}</text></svg>`;
 
 const json = async (url) => {
   const r = await fetch(url, { headers: { 'User-Agent': UA, Accept: 'application/json' }, signal: AbortSignal.timeout(TIMEOUT) });
@@ -27,6 +48,13 @@ const json = async (url) => {
 };
 
 async function resolve(src) {
+  if (src.article) {
+    // Imagen principal del artículo (normalmente el escudo o el logotipo de la ficha).
+    const [lang, ...rest] = src.article.split(':');
+    const u = `https://${lang}.wikipedia.org/w/api.php?action=query&format=json&formatversion=2&redirects=1&prop=pageimages&piprop=thumbnail|original&pithumbsize=${SIZE}&titles=${encodeURIComponent(rest.join(':'))}`;
+    const page = (await json(u))?.query?.pages?.[0];
+    return [page?.thumbnail?.source, page?.original?.source].filter(Boolean);
+  }
   const u = `https://commons.wikimedia.org/w/api.php?action=query&format=json&formatversion=2&prop=imageinfo&iiprop=url&iiurlwidth=${SIZE}&titles=${encodeURIComponent(`File:${src.file}`)}`;
   const info = (await json(u))?.query?.pages?.[0]?.imageinfo?.[0];
   return [info?.thumburl, info?.url].filter(Boolean);

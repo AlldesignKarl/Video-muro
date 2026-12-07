@@ -58,6 +58,16 @@ function upsertDiscordUser({ id, username, display_name, avatar }) {
   return q.user(id);
 }
 
+/** Usuario de la cookie de sesión (o null), sin recargar nada. */
+export function sessionUser(req) {
+  const token = parseCookies(req).sid;
+  if (!token) return null;
+  const s = db.prepare('SELECT * FROM sessions WHERE token_hash = ?').get(sha256(token));
+  if (!s || s.expires_at <= Date.now()) return null;
+  const user = q.user(s.user_id);
+  return user && !user.banned ? user : null;
+}
+
 /** Middleware: carga req.user desde la cookie de sesión. */
 export async function loadUser(req, res, next) {
   const token = parseCookies(req).sid;
@@ -126,7 +136,7 @@ authRouter.get('/auth/discord', (req, res) => {
     response_type: 'code',
     scope: 'identify',
     state,
-    prompt: 'none',
+    prompt: 'consent', // Discord enseña con qué cuenta se entra (y deja cambiarla)
   });
   res.redirect(`https://discord.com/oauth2/authorize?${params}`);
 });

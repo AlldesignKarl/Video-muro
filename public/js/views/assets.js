@@ -175,7 +175,7 @@ export async function towView(el, _p, ctx) {
       <div class="grid grid-2">
         <div class="card" style="--c:#a855f7">
           <form class="form" id="tow-form" autocomplete="off">
-            <div class="tow-hero"><div class="th-ico">${icon('truck')}</div><div><b>Servicio de grúa</b><span>Averías, accidentes y retirada de vehículos</span></div></div>
+            <div class="tow-hero"><div class="th-ico th-logo">${icon('logo:mapfre')}</div><div><b>Servicio de grúa</b><span>Averías, accidentes y retirada de vehículos</span></div></div>
             <div class="field"><span>¿Qué vehículo?</span>
               <select class="input" name="vehicle">
                 ${veh.vehicles.map((v) => html`<option value="${v.plate} · ${v.model} ${v.color}">${v.plate} · ${v.model} (${v.color})</option>`)}

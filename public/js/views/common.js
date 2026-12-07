@@ -2,8 +2,8 @@
 import { state, post } from '../api.js';
 import { html, icon, money, timeAgo, dateTime, toast } from '../ui.js';
 
-// Policía, Bomberos y Sanitarios llevan su logo oficial; la grúa un icono.
-export const SERVICE_ICON = { policia: 'logo:cnp', bomberos: 'logo:bombers', sanitarios: 'logo:sem', grua: 'truck' };
+// Cada servicio lleva su logo (la grúa, el de Mapfre).
+export const SERVICE_ICON = { policia: 'logo:cnp', bomberos: 'logo:bombers', sanitarios: 'logo:sem', grua: 'logo:mapfre' };
 export const FACTION_ICON = { user: 'user', shield: 'shield', flame: 'flame', cross: 'cross', wrench: 'wrench', car: 'car', truck: 'truck' };
 /** Icono (o logo oficial) de un empleo. */
 export function factionIcon(key) {
@@ -108,7 +108,7 @@ export function towBanner() {
   const j = state.me.job;
   const inService = j.zone === 'tow';
   return zoneBanner({
-    color: '#a855f7', iconName: 'truck', title: 'Zona Grúa · Taller',
+    color: '#a855f7', iconName: 'logo:mapfre', title: 'Zona Grúa · Taller',
     subtitle: 'Avisos de grúa de los ciudadanos: vehículos averiados, accidentados o mal aparcados.',
     end: zoneEnd(inService),
   });
@@ -118,7 +118,8 @@ export function policeBanner() {
   const j = state.me.job;
   const inForce = j.zone === 'police';
   return zoneBanner({
-    color: '#2f6bff', iconName: 'logo:cnp', title: 'Zona Policial',
+    // Cada agente ve el logo de su cuerpo (CNP, Guardia Civil, Mossos o Policía Local).
+    color: '#2f6bff', iconName: inForce && state.config.factions[j.faction]?.logo ? factionIcon(j.faction) : 'logo:cnp', title: 'Zona Policial',
     subtitle: 'Acceso restringido · Uso exclusivo de agentes de la autoridad',
     end: zoneEnd(inForce),
   });

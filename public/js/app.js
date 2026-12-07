@@ -163,15 +163,20 @@ function connectEvents() {
     if (gen !== poller.gen || busy) return;
     busy = true;
     clearTimeout(poller.timer);
+    // La petición espera en el servidor hasta que llega un aviso (máx. 20 s). Los servicios esperan
+    // siempre; el resto, solo con la tablet a la vista (si no, mira cada minuto).
+    const waiting = !document.hidden || state.perms.joint || state.perms.admin;
+    let delay = waiting ? 250 : 60000;
     try {
-      const data = await api(`/events${poller.last === null ? '' : `?after=${poller.last}`}`);
+      const q = poller.last === null ? '' : `?after=${poller.last}${waiting ? '&wait=1' : ''}`;
+      const data = await api(`/events${q}`);
       if (gen !== poller.gen) return;
       poller.last = data.last;
       for (const e of data.events) dispatch(e.type, e.data || {});
-    } catch { /* sin conexión: se reintenta */ } finally {
+    } catch { delay = 5000; /* sin conexión: se reintenta */ } finally {
       busy = false;
     }
-    if (gen === poller.gen) poller.timer = setTimeout(tick, document.hidden ? 15000 : 3000);
+    if (gen === poller.gen) poller.timer = setTimeout(tick, delay);
   };
   poller.tick = tick;
   on('alert:new', (a) => {
@@ -281,7 +286,7 @@ function renderLogin() {
       <div>
         <div class="lock-clock" id="lock-clock"></div>
         <div class="lock-date" id="lock-date"></div>
-        <div class="lock-brand"><img src="/img/logo.svg" alt=""><div><b>${config.serverName}</b><span>Servidor de rol · Emergency Response: Liberty County</span></div></div>
+        <div class="lock-brand"><img src="${SERVER_LOGO}" alt="" id="brand-logo"><div><b>${config.serverName}</b><span>Servidor de rol · Emergency Response: Liberty County</span></div></div>
       </div>
       <div class="login-card">
         <h1>Bienvenido/a</h1>
@@ -311,6 +316,8 @@ function renderLogin() {
       </div>
     </div>`;
   tickClock();
+  const brand = document.getElementById('brand-logo');
+  brand?.addEventListener('error', () => { brand.src = '/img/logo.svg'; }, { once: true });
   const gf = document.getElementById('guest-form');
   if (gf) {
     gf.onsubmit = async (e) => {
@@ -477,6 +484,7 @@ const ROUTES = [
   { path: 'taller/personal', title: 'Zona Grúa · Gruistas', view: E.towStaffView, perm: 'tow', zone: '#a855f7' },
   { path: 'conjunta', title: 'Radio conjunta', view: J.jointView, perm: 'joint', zone: '#14b8a6' },
   { path: 'admin', title: 'Panel de Administración', view: A.usersView, perm: 'admin', zone: '#f2b84b' },
+  { path: 'admin/equipo', title: 'Administración · Moderadores', view: A.teamView, perm: 'admin', zone: '#f2b84b' },
   { path: 'admin/registro', title: 'Administración · Registro', view: A.logsView, perm: 'admin', zone: '#f2b84b' },
 ];
 
@@ -559,7 +567,8 @@ function renderShell() {
       <aside class="drawer" id="drawer">
         <div class="drawer-head">
           <img src="${me.avatar}" alt="" referrerpolicy="no-referrer">
-          <div><b>${me.name}</b><span>@${me.username}</span><div style="margin-top:6px" id="drawer-job"></div></div>
+          <div><b>${me.name}</b><span>@${me.username}</span><div style="margin-top:6px" id="drawer-job"></div>
+            ${/^\d+$/.test(me.id) ? html`<button type="button" class="drawer-id" id="copy-id" title="Copiar">${icon('copy', 'i-sm')} ID de Discord: ${me.id}</button>` : ''}</div>
         </div>
         <nav class="drawer-nav">
           <div class="nav-sec">Ciudadano</div>
@@ -572,9 +581,9 @@ function renderShell() {
           ${navItem('112', 'Emergencias 112', 'siren', '#ef4444')}
           ${navItem('grua', 'Llamar a la grúa', 'truck', '#a855f7')}
           ${p.joint ? html`<div class="nav-sec">Mi servicio</div>` : ''}
-          ${p.police ? navItem('policia', 'Zona Policial', 'logo:cnp', '#2f6bff') : ''}
+          ${p.police ? navItem('policia', 'Zona Policial', me.job.zone === 'police' && state.config.factions[me.job.faction]?.logo ? `logo:${state.config.factions[me.job.faction].logo}` : 'logo:cnp', '#2f6bff') : ''}
           ${p.emergency ? navItem('emergencias', 'Zona de Emergencias', me.job.faction === 'sanitarios' ? 'logo:sem' : 'logo:bombers', '#ef4444') : ''}
-          ${p.tow ? navItem('taller', 'Zona Grúa', 'truck', '#a855f7') : ''}
+          ${p.tow ? navItem('taller', 'Zona Grúa', 'logo:mapfre', '#a855f7') : ''}
           ${p.joint ? navItem('conjunta', 'Radio conjunta', 'radio', '#14b8a6') : ''}
           ${p.admin ? html`<div class="nav-sec">Administración</div>${navItem('admin', 'Panel de Administración', 'crown', '#f2b84b', { end: p.owner ? html`<span class="pill pill-gold">${p.mainOwner ? 'Dueño' : 'Control total'}</span>` : '' })}` : ''}
         </nav>
@@ -599,6 +608,9 @@ function renderShell() {
   document.getElementById('drawer-backdrop').onclick = closeDrawer;
   document.getElementById('bell').onclick = toggleNotifPanel;
   document.getElementById('logout').onclick = logout;
+  document.getElementById('copy-id')?.addEventListener('click', async () => {
+    try { await navigator.clipboard.writeText(state.me.id); toast('ID de Discord copiado.', 'success'); } catch { toast(`Tu ID de Discord: ${state.me.id}`, 'info'); }
+  });
 }
 
 function closeDrawer() { root.querySelector('.app')?.classList.remove('drawer-open'); }
@@ -618,12 +630,47 @@ function updateChrome() {
 /* =========================================================
    Arranque
    ========================================================= */
+/* ---------- Pantalla de entrada: logo del servidor y «Entrar» ---------- */
+const SERVER_LOGO = '/img/castelldefels-rp.png';
+
+function renderSplash(data) {
+  root.innerHTML = html`
+    <div class="splash view-enter">
+      <div class="splash-glow"></div>
+      <img class="splash-logo" id="splash-logo" src="${SERVER_LOGO}" alt="${data.config.serverName}" draggable="false">
+      <button class="btn-enter" id="enter">${icon('door')} Entrar</button>
+      <small class="splash-sub">${data.authenticated ? html`Entrarás como <b>${data.user.name}</b>` : 'Entrarás con tu cuenta de Discord: si ya tienes cuenta, recuperas todo lo que tenías.'}</small>
+    </div>`;
+  const img = document.getElementById('splash-logo');
+  img.addEventListener('error', () => { img.src = '/img/logo.svg'; img.classList.add('is-fallback'); }, { once: true });
+  document.getElementById('enter').onclick = () => {
+    sessionStorage.setItem('crp_entered', '1');
+    if (data.authenticated) return enter(data);
+    if (data.auth.discordConfigured) { location.href = '/auth/discord'; return; }
+    renderLogin();
+  };
+}
+
+function enter(data) {
+  state.me = data.user;
+  state.perms = data.perms;
+  if (!state.me.registered) return renderRegister();
+  connectEvents();
+  renderShell();
+  if (!location.hash) history.replaceState(null, '', '#/dni');
+  route();
+}
+
 async function boot() {
   try {
     const data = await api('/me');
     state.config = data.config;
     state.auth = data.auth;
     document.title = `Tablet · ${data.config.serverName}`;
+    // Al abrir la tablet sale primero el logo con «Entrar» (una vez por pestaña; si vuelve de Discord
+    // con un error se enseña directamente la pantalla de inicio de sesión).
+    const hasError = new URLSearchParams(location.search).has('error');
+    if (!hasError && sessionStorage.getItem('crp_entered') !== '1') return renderSplash(data);
     if (!data.authenticated) return renderLogin();
     state.me = data.user;
     state.perms = data.perms;
