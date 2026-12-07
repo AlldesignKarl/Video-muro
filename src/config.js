@@ -50,7 +50,7 @@ export const settings = {
   maxWrites: Number(env.BLOB_MAX_WRITES) || 1200,
   maxReads: Number(env.BLOB_MAX_READS) || 6000,
   // Clave secreta para convertirse en propietario desde /auth/owner?key=...
-  ownerKey: env.OWNER_KEY || '',
+  ownerKey: env.CRP_OWNER_KEY || env.OWNER_KEY || '',
   // Acceso provisional sin Discord (solo con un nombre). Por defecto, solo mientras Discord no esté configurado.
   guestLogin: env.GUEST_LOGIN ? env.GUEST_LOGIN === 'true' : !(env.DISCORD_CLIENT_ID && env.DISCORD_CLIENT_SECRET),
   devLogin: env.DEV_LOGIN === 'true' && env.NODE_ENV !== 'production' && !env.VERCEL,

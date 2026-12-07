@@ -68,14 +68,15 @@ Vercel no tiene disco persistente, así que la tablet guarda una copia comprimid
 
 - **Postgres** (recomendado): en el proyecto de Vercel, *Storage → Create Database → Neon (gratis) → Connect*. Crea `POSTGRES_URL`/`DATABASE_URL` y la tablet la usa sola (si antes usabas Blob, copia los datos automáticamente).
 - **Upstash Redis**: si hay `KV_REST_API_URL` y `KV_REST_API_TOKEN` (o `UPSTASH_REDIS_REST_*`), guarda los datos bajo las claves `castelldefels-rp:*`.
-- **Vercel Blob**: si no hay Postgres ni Redis pero sí `BLOB_READ_WRITE_TOKEN`, se usa Blob. Funciona sin configurar nada más, pero el plan gratuito tiene un límite mensual de operaciones.
+- **Vercel Blob**: si no hay Postgres ni Redis pero sí `BLOB_READ_WRITE_TOKEN`, se usa Blob. Funciona sin configurar nada más, pero el plan gratuito solo da 2.000 escrituras y 10.000 lecturas al mes para toda la cuenta (si se pasan, Vercel bloquea el almacén). Por eso con Blob la tablet va en **modo ahorro**: agrupa los cambios y los sube unos segundos después, y tiene un tope mensual (`BLOB_MAX_WRITES`, 1.200; `BLOB_MAX_READS`, 6.000). Al llegar al tope queda en solo lectura hasta el mes siguiente. El propietario ve el consumo en el Panel de Administración.
+- `CRP_STORAGE` (`postgres`, `redis`, `blob`...) obliga a usar uno en concreto.
 
 Variables en *Settings → Environment Variables*: `DISCORD_CLIENT_ID`, `DISCORD_CLIENT_SECRET`, `OWNER_DISCORD_IDS` y, si quieres, `OWNER_KEY` y `BASE_URL` (si no, se usa el dominio de producción de Vercel). La redirección de Discord es `https://TU-PROYECTO.vercel.app/auth/discord/callback`.
 
 ### Acceso provisional y propietario
 
 - Mientras Discord no esté configurado, la pantalla de inicio deja entrar **solo con un nombre** (cada acceso es una cuenta nueva). Se desactiva sola al poner las claves de Discord (o con `GUEST_LOGIN=false`).
-- Con `OWNER_KEY`, el enlace `/auth/owner?key=TU_CLAVE` convierte en propietario la cuenta con la que hayas entrado. Guárdalo en privado.
+- Con `OWNER_KEY` (o `CRP_OWNER_KEY`), el enlace `/auth/owner?key=TU_CLAVE` convierte en propietario la cuenta con la que hayas entrado. Guárdalo en privado.
 
 ### Probar en local sin Discord
 
