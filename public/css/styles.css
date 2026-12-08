@@ -1317,3 +1317,11 @@ b.blood, .hc-facts b.blood { color: #f87171; }
 .cp-row-ico { width: 34px; height: 34px; border-radius: 10px; display: grid; place-items: center; background: color-mix(in srgb, var(--k) 18%, transparent); color: var(--k); flex: none; }
 #cp-quick { margin-bottom: 14px; }
 .cp-layout > .card + .card { margin-top: 0; }
+
+/* Palabra «POLICÍA» en lugar del escudo del cuerpo (cabecera del canal y tarjeta del panel). */
+.corps-hero .ch-logo.police-word, .corps-teaser .ct-logo.police-word {
+  width: auto; padding: 0 20px; background: linear-gradient(145deg, color-mix(in srgb, var(--f, #2f6bff) 85%, white), var(--f, #2f6bff));
+  color: #fff; font-weight: 900; letter-spacing: .14em; font-size: 22px; border: 1px solid rgba(255, 255, 255, .25);
+  text-shadow: 0 1px 2px rgba(0, 0, 0, .35);
+}
+.corps-teaser .ct-logo.police-word { padding: 0 14px; font-size: 15px; letter-spacing: .12em; }

@@ -28,7 +28,7 @@ export async function dashboardView(el, _p, ctx) {
         <div class="card stat clickable" style="--c:#22c55e" data-go="policia/agentes"><div class="stat-ico">${icon('users')}</div><div class="stat-val">${team.units.filter((u) => u.duty === 'disponible').length}<span class="dim" style="font-size:16px"> / ${team.units.length}</span></div><div class="stat-lbl">Agentes disponibles · ${team.units.filter((u) => u.online).length} en línea</div></div>
       </div>
       ${corps ? html`<div class="card mt corps-teaser clickable" data-go="policia/canal" style="--f:${corps.corps.color}">
-        <div class="ct-logo">${icon(`logo:${corps.corps.logo}`)}</div>
+        <div class="ct-logo police-word">POLICÍA</div>
         <div class="grow">
           <div class="card-head" style="margin-bottom:6px"><h2>Canal Policía · ${corps.corps.name}</h2><span class="btn btn-sm btn-ghost">Entrar al canal ${icon('chevron', 'i-sm')}</span></div>
           <div class="ct-cols">

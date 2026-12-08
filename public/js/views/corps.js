@@ -40,7 +40,7 @@ export async function corpsView(el, _p, ctx) {
     el.innerHTML = html`
       ${policeBanner()}${policeTabs('policia/canal')}
       <div class="corps-hero" style="--f:${c.color}">
-        <div class="ch-logo">${icon(`logo:${c.logo}`)}</div>
+        <div class="ch-logo police-word">POLICÍA</div>
         <div class="ch-main">
           <span class="ch-kicker">${icon('lock', 'i-sm')} Canal interno · solo ${c.name}</span>
           <h1>${c.name}</h1>
