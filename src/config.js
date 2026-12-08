@@ -219,6 +219,16 @@ export const SECTIONS = {
     motos: sec('MOTO', 'Motoristes', '#22c55e', 'bike', 'Patrulles en moto.'),
   },
 };
+// Emblema oficial de cada sección (public/img/logos/sec/*.png, sacados de Wikimedia Commons).
+// Las que no tienen emblema propio publicado usan el logo de su cuerpo.
+const SECTION_LOGOS = {
+  policia_nacional: { sc: 'sec/cnp-sc', upr: 'sec/cnp-upr', uip: 'sec/cnp-uip', geo: 'sec/cnp-geo', pj: 'sec/cnp-pj', guias: 'sec/cnp-guias', aerea: 'sec/cnp-aerea', tedax: 'sec/cnp-tedax' },
+  guardia_civil: { seg: 'gc', atgc: 'sec/gc-atgc', usecic: 'sec/gc-usecic', grs: 'sec/gc-grs', gar: 'sec/gc-gar', uei: 'sec/gc-uei', pj: 'sec/gc-pj', seprona: 'sec/gc-seprona' },
+};
+const CORPS_LOGO = { policia_nacional: 'cnp', guardia_civil: 'gc', mossos: 'mossos', policia_local: 'gub' };
+for (const [corps, list] of Object.entries(SECTIONS)) {
+  for (const [key, def] of Object.entries(list)) def.logo = SECTION_LOGOS[corps]?.[key] || CORPS_LOGO[corps];
+}
 // Canales con los que empieza cada sección (el jefe puede crear más). readonly: solo escriben jefe y mandos.
 export const SECTION_DEFAULT_CHANNELS = [
   { name: 'avisos', topic: 'Órdenes y avisos del jefe de sección', readonly: 1 },

@@ -40,6 +40,11 @@ export function mentionsMe(body, callsign) {
 }
 const bodyHtml = (body) => raw(esc(body).replace(/@([\p{L}0-9-]+)/gu, '<span class="mention">@$1</span>'));
 
+/** Emblema oficial de la sección (o el logo del cuerpo si no tiene uno propio). */
+const badge = (s, cls = '') => (s.logo
+  ? html`<div class="sc-badge sc-logo ${s.logo.startsWith('sec/') ? '' : 'sc-logo-box'} ${s.logo === 'mossos' ? 'sc-logo-wide' : ''} ${cls}"><img src="/img/logos/${s.logo}.png" alt="${s.short}" draggable="false"></div>`
+  : html`<div class="sc-badge ${cls}">${icon(s.icon)}</div>`);
+
 export const STATE_PILL = { disponible: 'pill-ok', operativo: 'pill-warn', descanso: '', reservada: 'pill-info' };
 
 /* =========================================================
@@ -55,7 +60,7 @@ export function sectionsGridHtml(d) {
       const unread = s.inside && hasUnread(s.channels);
       return html`<div class="card section-card ${s.myRole ? 'is-mine' : ''}" style="--s:${s.color}" data-open-section="${s.inside ? s.key : ''}">
         <div class="sc-top">
-          <div class="sc-badge">${icon(s.icon)}</div>
+          ${badge(s)}
           <div class="grow">
             <div class="sc-short">${s.short}${unread ? html`<span class="unread-dot" title="Mensajes nuevos"></span>` : ''}</div>
             <b class="sc-name">${s.name}</b>
@@ -147,7 +152,7 @@ export async function sectionView(el, params, ctx) {
       ${policeTabs('policia/canal')}
       <div class="sec-head" style="--s:${s.color}">
         <button class="icon-btn" id="sec-back" title="Volver a las secciones">${icon('back')}</button>
-        <div class="sc-badge sc-badge-lg">${icon(s.icon)}</div>
+        ${badge(s, 'sc-badge-lg')}
         <div class="grow" style="min-width:0">
           <div class="sh-kicker">${icon('lock', 'i-sm')} Sección · ${state.config.factions[s.corps]?.short || ''}</div>
           <h1>${s.short} <span>${s.name}</span></h1>

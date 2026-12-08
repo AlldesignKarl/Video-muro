@@ -92,7 +92,7 @@ function serializeMessage(r, memberMap) {
 }
 
 const memberMap = (corps, key) => new Map(db.prepare('SELECT user_id, role, callsign FROM section_members WHERE corps = ? AND section = ?').all(corps, key).map((m) => [m.user_id, m]));
-const pub = (corps, key, def) => ({ key, corps, short: def.short, name: def.name, color: def.color, icon: def.icon, desc: def.desc });
+const pub = (corps, key, def) => ({ key, corps, short: def.short, name: def.name, color: def.color, icon: def.icon, logo: def.logo, desc: def.desc });
 const changed = (s, what, by, extra = {}) => toCorps(s.corps, 'section:update', { section: s.key, sectionName: s.def.short, what, by: rpName(by), byId: by.id, ...extra });
 
 /** Siguiente indicativo libre de la sección: UPR-01, UPR-02... */
