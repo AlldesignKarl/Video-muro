@@ -16,8 +16,10 @@ export function permsOf(user) {
   const police = faction.zone === 'police';
   const emergency = faction.zone === 'emergency';
   const tow = faction.zone === 'tow';
+  // Personal del Hospital de Viladecans: citas, pacientes e informes médicos.
+  const hospital = faction.zone === 'hospital';
   // Radio conjunta: todos los servicios (policía, bomberos, sanitarios y grúa) para pedirse ayuda.
   const joint = police || emergency || tow;
   const services = faction.service && SERVICES[faction.service] ? [faction.service] : [];
-  return { owner, mainOwner, admin, police, emergency, tow, joint, services };
+  return { owner, mainOwner, admin, police, emergency, tow, hospital, joint, services };
 }

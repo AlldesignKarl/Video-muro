@@ -79,7 +79,8 @@ export const rules = {
   weaponMinAge: 21,            // edad mínima del personaje para una licencia de armas
 };
 
-// zone: 'police' da acceso a la Zona Policial, 'emergency' a la Zona de Emergencias y 'tow' a la Zona Grúa.
+// zone: 'police' da acceso a la Zona Policial, 'emergency' a la Zona de Emergencias, 'tow' a la Zona Grúa
+// y 'hospital' al panel del Hospital de Viladecans (citas, pacientes e informes).
 // service: tipo de aviso 112 que recibe esa facción en la Zona de Emergencias.
 // El sueldo es por cada cobro (cada 24 h). Cuanto más alto el rango, más cobra.
 export const FACTIONS = {
@@ -141,6 +142,18 @@ export const FACTIONS = {
       { name: 'Médico/a', salary: 1650 },
       { name: 'Coordinador/a', salary: 2000 },
       { name: 'Jefe/a Médico', salary: 2400 },
+    ],
+  },
+  hospital: {
+    name: 'Hospital de Viladecans', short: 'HV', zone: 'hospital', color: '#10b981', icon: 'hospital',
+    ranks: [
+      { name: 'Celador/a', salary: 900 },
+      { name: 'Técnico/a en Cuidados (TCAE)', salary: 1050 },
+      { name: 'Enfermero/a', salary: 1350 },
+      { name: 'Médico/a residente (MIR)', salary: 1600 },
+      { name: 'Médico/a adjunto/a', salary: 2000 },
+      { name: 'Jefe/a de servicio', salary: 2500 },
+      { name: 'Director/a médico/a', salary: 3000 },
     ],
   },
   mecanico: {
@@ -289,6 +302,38 @@ export const PENAL_CODE = [
   { id: 'V6', group: 'Personas', title: 'Evasión de la custodia policial', fine: 4000, months: 15 },
 ];
 
+// Hospital de Viladecans: especialidades para pedir cita, tipos de informe y grupos sanguíneos.
+// Permisos del personal por rango (0 = Celador/a ... 6 = Director/a médico/a):
+//  - todos: ver citas y pacientes, confirmar o rechazar citas;
+//  - desde reportRank (Enfermero/a): escribir informes y dar por atendida una cita;
+//  - desde chiefRank (Jefe/a de servicio): borrar informes y anular tarjetas sanitarias.
+export const HOSPITAL = {
+  name: 'Hospital de Viladecans',
+  reportRank: 2,
+  chiefRank: 5,
+  maxOpenAppointments: 3,
+  specialties: [
+    { id: 'general', name: 'Medicina general', icon: 'stetho', color: '#10b981' },
+    { id: 'trauma', name: 'Traumatología', icon: 'bone', color: '#f59e0b' },
+    { id: 'cardio', name: 'Cardiología', icon: 'heart', color: '#ef4444' },
+    { id: 'cirugia', name: 'Cirugía', icon: 'scalpel', color: '#6366f1' },
+    { id: 'mental', name: 'Psicología y salud mental', icon: 'brain', color: '#a855f7' },
+    { id: 'derma', name: 'Dermatología', icon: 'user', color: '#ec4899' },
+    { id: 'oftalmo', name: 'Oftalmología', icon: 'eye', color: '#0ea5e9' },
+    { id: 'analisis', name: 'Análisis de sangre', icon: 'drop', color: '#dc2626' },
+    { id: 'certificado', name: 'Revisión y certificado médico', icon: 'receipt', color: '#14b8a6' },
+  ],
+  reportKinds: {
+    consulta: 'Consulta',
+    urgencia: 'Urgencias',
+    ingreso: 'Ingreso y alta',
+    cirugia: 'Operación',
+    certificado: 'Certificado médico',
+    receta: 'Receta',
+  },
+  bloodTypes: ['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', '0+', '0-'],
+};
+
 export function factionOf(user) {
   return FACTIONS[user?.faction] || FACTIONS.civil;
 }
@@ -304,5 +349,6 @@ export function publicConfig() {
   return {
     serverName: SERVER_NAME, rules, factions: FACTIONS, services: SERVICES, penalCode: PENAL_CODE,
     vehicleTypes: VEHICLE_TYPES, weapons: WEAPONS, licenseClasses: LICENSE_CLASSES, jointHelp: JOINT_HELP, staffRoles: STAFF_ROLES, sections: SECTIONS,
+    hospital: HOSPITAL,
   };
 }

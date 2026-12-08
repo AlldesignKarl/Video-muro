@@ -240,6 +240,8 @@ svg { flex-shrink: 0; }
 .drawer-head img { width: 52px; height: 52px; border-radius: 50%; object-fit: cover; box-shadow: 0 0 0 2px var(--line-2); }
 .drawer-head b { display: block; font-size: 15.5px; }
 .drawer-head span { font-size: 12.5px; color: var(--muted); }
+.drawer-head > div { min-width: 0; }
+#drawer-job .pill { white-space: normal; line-height: 1.3; }
 .drawer-id { margin-top: 8px; display: inline-flex; align-items: center; gap: 6px; font-size: 11.5px; color: var(--muted); background: rgba(255,255,255,.05); border: 1px solid var(--line); border-radius: 8px; padding: 4px 8px; cursor: pointer; font-family: inherit; }
 .drawer-id:hover { color: var(--text); }
 .drawer-nav { flex: 1; overflow-y: auto; padding: 12px 12px; }
@@ -1004,3 +1006,125 @@ table.table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
 .auto-dni-banner .grow { min-width: 220px; }
 .auto-dni-banner b { display: block; color: #dbe4ff; }
 .auto-dni-banner span { font-size: 13px; color: #a5b8ff; }
+
+/* =========================================================
+   Hospital de Viladecans
+   ========================================================= */
+.btn-hv { background: #10b981; border-color: #10b981; color: #fff; }
+.btn-hv:hover:not(:disabled) { background: #0ea271; border-color: #0ea271; }
+.hint.center { text-align: center; margin-top: 10px; }
+.hv-hero { display: flex; align-items: center; gap: 16px; padding: 18px 20px; margin-bottom: 14px; border-radius: var(--radius-lg); border: 1px solid rgba(16, 185, 129, .35);
+  background: radial-gradient(120% 140% at 0% 0%, rgba(16, 185, 129, .28), transparent 60%), linear-gradient(135deg, rgba(13, 148, 136, .16), rgba(15, 23, 42, .4)); }
+.hv-hero h1 { margin: 0; font-size: 24px; letter-spacing: -.02em; }
+.hv-hero p { margin: 3px 0 0; color: var(--muted); font-size: 13.5px; }
+.hv-ico { width: 56px; height: 56px; border-radius: 17px; display: grid; place-items: center; background: linear-gradient(135deg, #10b981, #0d9488); color: #fff; box-shadow: 0 10px 26px rgba(16, 185, 129, .4); flex: none; }
+.hv-ico .i { width: 30px; height: 30px; }
+.hv-duty { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; color: var(--muted); padding: 8px 12px; border-radius: 999px; background: rgba(0, 0, 0, .25); border: 1px solid var(--line); white-space: nowrap; }
+.hv-duty .duty-dot { width: 9px; height: 9px; border-radius: 50%; background: var(--c); box-shadow: 0 0 0 3px color-mix(in srgb, var(--c) 25%, transparent); }
+.form-info a { color: inherit; cursor: pointer; text-decoration: underline; }
+
+/* Tarjeta sanitaria */
+.hc-wrap { perspective: 1400px; width: 100%; max-width: 460px; margin: 0 auto; aspect-ratio: 1.585; cursor: pointer; user-select: none; }
+.hc-inner { position: relative; width: 100%; height: 100%; transition: transform .7s cubic-bezier(.3, .7, .2, 1); transform-style: preserve-3d; }
+.hc-wrap.flipped .hc-inner { transform: rotateY(180deg); }
+.hc { position: absolute; inset: 0; border-radius: 18px; overflow: hidden; backface-visibility: hidden; -webkit-backface-visibility: hidden; font-family: Arial, Helvetica, sans-serif;
+  box-shadow: 0 18px 40px rgba(0, 0, 0, .45), inset 0 0 0 1px rgba(255, 255, 255, .18); container-type: inline-size; }
+.hc-front { color: #fff; background: linear-gradient(135deg, #065f46 0%, #0f9f74 45%, #2dd4bf 100%); }
+.hc-waves { position: absolute; inset: 0; width: 100%; height: 100%; }
+.hc-top { position: relative; display: flex; align-items: center; gap: 3cqw; padding: 4.2cqw 5cqw 0; }
+.hc-logo { width: 10.5cqw; height: 10.5cqw; border-radius: 2.6cqw; display: grid; place-items: center; background: #fff; color: #0f9f74; flex: none; box-shadow: 0 4px 12px rgba(0, 0, 0, .2); }
+.hc-logo .i { width: 7cqw; height: 7cqw; stroke-width: 2.2; }
+.hc-title { display: grid; line-height: 1.15; }
+.hc-title b { font-size: 5cqw; letter-spacing: .08em; }
+.hc-title span { font-size: 2.7cqw; opacity: .85; letter-spacing: .03em; }
+.hc-chip { margin-left: auto; width: 11cqw; height: 8.4cqw; border-radius: 1.6cqw; background: linear-gradient(135deg, #fde68a, #d4a017 55%, #fef3c7); box-shadow: inset 0 0 0 1px rgba(120, 80, 0, .35);
+  background-image: linear-gradient(90deg, transparent 32%, rgba(120, 80, 0, .35) 33%, transparent 34%, transparent 65%, rgba(120, 80, 0, .35) 66%, transparent 67%), linear-gradient(0deg, transparent 48%, rgba(120, 80, 0, .35) 49%, transparent 51%), linear-gradient(135deg, #fde68a, #d4a017 55%, #fef3c7); }
+.hc-body { position: relative; display: flex; gap: 4cqw; padding: 4cqw 5cqw 0; align-items: flex-start; }
+.hc-photo { width: 19cqw; height: 24cqw; object-fit: cover; border-radius: 2.2cqw; border: .6cqw solid rgba(255, 255, 255, .85); background: rgba(255, 255, 255, .25); flex: none; }
+.hc-data { min-width: 0; display: grid; }
+.hc-data label, .hc-bf label { font-size: 2.3cqw; text-transform: uppercase; letter-spacing: .09em; opacity: .8; margin-top: 1.2cqw; }
+.hc-data b { font-size: 3.7cqw; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.hc-data .hc-name { font-size: 4.6cqw; text-transform: uppercase; }
+.hc-data .hc-num { font-family: "SFMono-Regular", Consolas, monospace; font-size: 4.6cqw; letter-spacing: .08em; text-shadow: 0 1px 0 rgba(0, 0, 0, .25); }
+.hc-row { display: flex; gap: 5cqw; }
+.hc-row > div { display: grid; }
+.hc-foot { position: absolute; left: 0; right: 0; bottom: 0; display: flex; align-items: center; gap: 2cqw; padding: 3cqw 5cqw; background: rgba(0, 0, 0, .18); font-size: 2.9cqw; font-weight: 700; }
+.hc-foot > span { display: inline-flex; align-items: center; gap: 1cqw; padding: .8cqw 2.2cqw; border-radius: 99px; background: rgba(255, 255, 255, .18); }
+.hc-foot .i { width: 3.2cqw; height: 3.2cqw; }
+.hc-foot .hc-blood { background: #fff; color: #b91c1c; font-size: 3.4cqw; }
+.hc-foot .hc-blood .i { fill: #dc2626; stroke: #dc2626; }
+.hc-foot .hc-donor .i { fill: #fecdd3; }
+.hc-foot .hc-alert { background: #fde047; color: #713f12; }
+.hc-foot .hc-since { margin-left: auto; background: none; padding: 0; opacity: .85; font-weight: 600; }
+.hc-shine { position: absolute; inset: 0; background: linear-gradient(115deg, transparent 30%, rgba(255, 255, 255, .22) 45%, transparent 60%); pointer-events: none; }
+.hc-back { transform: rotateY(180deg); background: linear-gradient(160deg, #f0fdf9, #d1fae5); color: #064e3b; }
+.hc-stripe { height: 13cqw; margin-top: 5cqw; background: linear-gradient(180deg, #1f2937, #0b1220); }
+.hc-bfields { display: grid; grid-template-columns: 1fr 1fr; gap: 1cqw 4cqw; padding: 2.5cqw 5cqw; }
+.hc-bf { display: grid; min-width: 0; }
+.hc-bf label { color: #047857; opacity: 1; font-weight: 700; margin-top: .6cqw; }
+.hc-bf div { font-size: 3.2cqw; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.hc-bf.warn div { color: #b91c1c; }
+.hc-bfoot { position: absolute; left: 0; right: 0; bottom: 0; padding: 0 5cqw 3.2cqw; display: grid; gap: 1.4cqw; font-size: 2.5cqw; font-weight: 700; color: #047857; }
+.hc-bfoot span { display: inline-flex; align-items: center; gap: 1cqw; }
+.hc-bfoot .i { width: 3cqw; height: 3cqw; }
+.hc-bars { display: flex; gap: .7cqw; height: 6cqw; align-items: stretch; }
+.hc-bars i { background: #064e3b; display: block; }
+.hc-wrap.is-void .hc { filter: grayscale(1); opacity: .7; }
+
+/* Formularios del hospital */
+.blood-pick { display: grid; grid-template-columns: repeat(8, 1fr); gap: 6px; }
+@media (max-width: 560px) { .blood-pick { grid-template-columns: repeat(4, 1fr); } }
+.blood-pick input, .sp-pick input { display: none; }
+.blood-pick span { display: block; text-align: center; padding: 10px 0; border-radius: 11px; border: 1px solid var(--line-2); background: rgba(5, 8, 14, .45); cursor: pointer; font-weight: 800; font-size: 15px; }
+.blood-pick input:checked + span { border-color: #ef4444; background: rgba(239, 68, 68, .18); color: #fecaca; box-shadow: 0 0 0 3px rgba(239, 68, 68, .15); }
+.donor-row input { accent-color: #ec4899; }
+.donor-row:has(input:checked) { border-color: rgba(236, 72, 153, .55); background: rgba(236, 72, 153, .08); color: #fbcfe8; }
+.sp-pick { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
+.sp-pick span { display: flex; align-items: center; gap: 9px; padding: 10px; border-radius: 12px; border: 1px solid var(--line-2); background: rgba(5, 8, 14, .45); cursor: pointer; font-weight: 600; font-size: 13px; line-height: 1.2; }
+.sp-pick span i { width: 30px; height: 30px; border-radius: 9px; display: grid; place-items: center; background: color-mix(in srgb, var(--c) 18%, transparent); color: var(--c); flex: none; }
+.sp-pick span i .i { width: 17px; height: 17px; }
+.sp-pick input:checked + span { border-color: var(--c); background: color-mix(in srgb, var(--c) 14%, transparent); color: #fff; box-shadow: 0 0 0 3px color-mix(in srgb, var(--c) 18%, transparent); }
+
+/* Datos médicos */
+.hc-facts { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.hc-facts > div { padding: 10px 12px; border-radius: 12px; background: rgba(255, 255, 255, .03); border: 1px solid var(--line); display: grid; gap: 2px; min-width: 0; }
+.hc-facts .wide { grid-column: 1 / -1; }
+.hc-facts label { font-size: 11px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); }
+.hc-facts b { font-size: 14.5px; }
+.hc-facts .warn { border-color: rgba(239, 68, 68, .45); background: rgba(239, 68, 68, .08); }
+.hc-facts .warn b { color: #fecaca; }
+b.blood, .hc-facts b.blood { color: #f87171; }
+
+/* Citas */
+.appt-row, .appt-card { display: flex; gap: 12px; align-items: flex-start; padding: 12px 14px; border-radius: 14px; background: rgba(255, 255, 255, .03); border: 1px solid var(--line); border-left: 3px solid var(--c); }
+.appt-row .row-main b { white-space: normal; }
+.appt-row .row-main > span { display: block; margin-top: 3px; }
+.appt-ico { width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; background: color-mix(in srgb, var(--c) 16%, transparent); color: var(--c); flex: none; }
+.appt-when { margin-top: 5px; font-weight: 700; font-size: 13.5px; color: #a7f3d0; display: flex; align-items: center; gap: 5px; flex-wrap: wrap; }
+.appt-note { display: flex !important; gap: 6px; align-items: center; color: #bfdbfe !important; }
+.st-cancelada, .st-rechazada, .st-atendida { opacity: .78; }
+.st-confirmada { background: rgba(16, 185, 129, .05); }
+.appt-main { flex: 1; min-width: 0; display: grid; gap: 7px; }
+.appt-top { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
+.appt-top b { font-size: 15px; }
+.appt-top .dim { margin-left: auto; font-size: 12px; }
+.appt-patient { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 11px; background: rgba(0, 0, 0, .2); cursor: pointer; flex-wrap: wrap; font-size: 13px; color: var(--muted); }
+.appt-patient:hover { background: rgba(0, 0, 0, .3); }
+.appt-patient img { width: 34px; height: 34px; border-radius: 9px; object-fit: cover; }
+.appt-patient > div { flex: 1; min-width: 140px; }
+.appt-patient > div b:first-child { display: block; color: var(--text); font-size: 14px; }
+.appt-reason { font-size: 14px; line-height: 1.45; white-space: pre-wrap; }
+.appt-meta { display: flex; gap: 6px 14px; flex-wrap: wrap; font-size: 12.5px; color: var(--muted); }
+.appt-meta span { display: inline-flex; align-items: center; gap: 5px; }
+.appt-meta b { color: var(--text); }
+.appt-actions { display: flex; gap: 6px; flex-wrap: wrap; }
+
+/* Historial */
+.med-timeline { display: grid; gap: 12px; position: relative; }
+.med-report { position: relative; padding: 12px 14px 12px 16px; border-radius: 14px; background: rgba(255, 255, 255, .03); border: 1px solid var(--line); }
+.med-report::before { content: ""; position: absolute; left: 0; top: 12px; bottom: 12px; width: 3px; border-radius: 3px; background: var(--c); }
+.mr-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 6px; font-size: 12.5px; }
+.mr-k { font-size: 11px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); margin-top: 6px; }
+.mr-v { font-size: 14px; line-height: 1.5; white-space: pre-wrap; }
+.mr-v .i { color: #a7f3d0; vertical-align: -2px; }
+.mr-by { margin-top: 8px; font-size: 12.5px; color: var(--muted); display: flex; align-items: center; gap: 6px; }

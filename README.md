@@ -14,6 +14,7 @@ Se entra con Discord y cada jugador tiene su DNI con su foto de perfil de Discor
 - **Licencias de armas**: cada licencia autoriza **un arma concreta** del catálogo (Glock 17, Beretta M9, Remington 870...) y solo esa, con su número de licencia y número de serie. Edad mínima del personaje 21 años; no se puede sacar estando en busca y captura.
 - **Emergencias 112**: avisos a Policía, Bomberos o Sanitarios con ubicación y descripción.
 - **Llamar a la grúa**: aviso al Taller y Grúa eligiendo uno de tus vehículos, el motivo y la ubicación.
+- **Hospital de Viladecans**: tarjeta sanitaria (grupo sanguíneo, alergias, contacto de emergencia, donante), pedir cita por especialidad y ver el historial de informes médicos.
 
 Las zonas de servicio **van solo por el puesto de trabajo**, también para el propietario y la administración: un agente de la CNP solo ve la Zona Policial (y la Radio conjunta), un sanitario la de Emergencias, un gruista la Zona Grúa; los desempleados, taxistas, etc. no ven ninguna. El panel de administración solo lo ven el propietario y quien él invite. A quien no tiene permiso **ni le sale en el menú**.
 
@@ -31,6 +32,8 @@ En cada zona, **cada miembro se pone a sí mismo Disponible, Ocupado o Fuera de 
 **Zona de Emergencias** (logos de Bombers y SEM): avisos del 112 de su servicio en tiempo real y su personal.
 
 **Zona Grúa** (Taller y Grúa): avisos de grúa de los ciudadanos y lista de gruistas.
+
+**Panel del hospital** (empleo «Hospital de Viladecans», 7 rangos de Celador/a a Director/a médico/a): dar fecha y consulta a las citas, atender pacientes con su informe, buscar pacientes por nombre, DNI o tarjeta, y personal de servicio. Desde Enfermero/a se escriben informes; desde Jefe/a de servicio se borran informes y se anulan tarjetas.
 
 **Radio conjunta** (todos los servicios: policía, bomberos, sanitarios y grúa): se piden ayuda entre ellos eligiendo el servicio y el tipo de ayuda (refuerzos, herido grave, incendio, retirar vehículo...), la ubicación y si es urgente. Le suena al servicio al que se pide; sus miembros pulsan «Voy en camino» y a quien la pidió le llega el aviso. La cierra quien la pidió o el servicio que la atiende.
 

@@ -323,7 +323,55 @@ CREATE TABLE IF NOT EXISTS store_usage (
   reads INTEGER NOT NULL DEFAULT 0
 );
 
+-- Hospital de Viladecans: tarjeta sanitaria (una por personaje), citas médicas e informes (historial).
+CREATE TABLE IF NOT EXISTS health_cards (
+  user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+  number TEXT NOT NULL UNIQUE,
+  blood_type TEXT NOT NULL,
+  allergies TEXT,
+  conditions TEXT,
+  medication TEXT,
+  contact_name TEXT,
+  contact_phone TEXT,
+  donor INTEGER NOT NULL DEFAULT 0,
+  status TEXT NOT NULL DEFAULT 'activa',
+  created_at INTEGER NOT NULL,
+  updated_at INTEGER NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS medical_appointments (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  specialty TEXT NOT NULL,
+  reason TEXT NOT NULL,
+  preferred TEXT,
+  status TEXT NOT NULL DEFAULT 'pendiente',
+  scheduled_at INTEGER,
+  room TEXT,
+  staff_id TEXT,
+  staff_label TEXT,
+  note TEXT,
+  created_at INTEGER NOT NULL,
+  updated_at INTEGER NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS medical_reports (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  appointment_id INTEGER,
+  kind TEXT NOT NULL,
+  specialty TEXT,
+  diagnosis TEXT NOT NULL,
+  treatment TEXT,
+  staff_id TEXT,
+  staff_label TEXT NOT NULL,
+  created_at INTEGER NOT NULL
+);
+
 CREATE INDEX IF NOT EXISTS idx_alerts_status ON alerts(status, service);
+CREATE INDEX IF NOT EXISTS idx_appointments_user ON medical_appointments(user_id);
+CREATE INDEX IF NOT EXISTS idx_appointments_status ON medical_appointments(status);
+CREATE INDEX IF NOT EXISTS idx_reports_user ON medical_reports(user_id);
 CREATE INDEX IF NOT EXISTS idx_vehicles_user ON vehicles(user_id);
 CREATE INDEX IF NOT EXISTS idx_weapons_user ON weapon_licenses(user_id);
 `;

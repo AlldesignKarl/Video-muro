@@ -13,6 +13,7 @@ import { joint } from './joint.js';
 import { corps } from './corps.js';
 import { sections } from './sections.js';
 import { characters } from './characters.js';
+import { hospital } from './hospital.js';
 
 export const api = express.Router();
 
@@ -44,6 +45,7 @@ api.use('/police', policeAssets);
 api.use('/alerts', alerts);
 api.use('/joint', joint);
 api.use('/characters', characters);
+api.use('/hospital', hospital);
 api.use('/corps/sections', sections);
 api.use('/corps', corps);
 api.use('/police', police);

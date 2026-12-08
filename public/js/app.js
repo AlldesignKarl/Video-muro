@@ -12,6 +12,7 @@ import * as J from './views/joint.js';
 import * as K from './views/corps.js';
 import * as S from './views/section.js';
 import * as PJ from './views/characters.js';
+import * as HV from './views/hospital.js';
 
 const root = document.getElementById('root');
 // Avisos en tiempo real: la tablet pregunta al servidor cada pocos segundos.
@@ -168,7 +169,7 @@ function connectEvents() {
     clearTimeout(poller.timer);
     // La petición espera en el servidor hasta que llega un aviso (máx. 20 s). Los servicios esperan
     // siempre; el resto, solo con la tablet a la vista (si no, mira cada minuto).
-    const waiting = !document.hidden || state.perms.joint || state.perms.admin;
+    const waiting = !document.hidden || state.perms.joint || state.perms.hospital || state.perms.admin;
     let delay = waiting ? 250 : 60000;
     try {
       const q = poller.last === null ? '' : `?after=${poller.last}${waiting ? '&wait=1' : ''}`;
@@ -195,6 +196,10 @@ function connectEvents() {
     });
   });
   on('duty:update');
+  // Hospital de Viladecans: al personal le avisa de cada cita nueva; al paciente, de su cita o informe.
+  on('hospital:new', (d) => notify({ title: 'Hospital · Nueva cita', message: `${d.patient} pide cita de ${d.specialty}`, color: '#10b981', iconName: 'calendar', sound: 'info', link: 'hv' }));
+  on('hospital:update');
+  on('hospital:you', (d) => notify({ title: 'Hospital de Viladecans', message: d.message, kind: d.kind || 'info', color: '#10b981', iconName: 'hospital', sound: 'info', link: 'hospital' }));
   // Radio conjunta: suena para el servicio al que se pide ayuda; a quien la pidió le avisa cuando alguien va.
   on('joint:new', (r) => {
     if (r.from?.id === state.me.id) return;
@@ -514,6 +519,7 @@ const ROUTES = [
   { path: 'armas', title: 'Licencias de armas', view: V.weaponsView },
   { path: '112', title: 'Emergencias 112', view: C.emergencyView },
   { path: 'grua', title: 'Llamar a la grúa', view: V.towView },
+  { path: 'hospital', title: 'Hospital de Viladecans', view: HV.hospitalView, zone: '#10b981' },
   { path: 'policia', title: 'Zona Policial', view: P.dashboardView, perm: 'police', zone: '#2f6bff' },
   { path: 'policia/canal', title: 'Zona Policial · Canal del cuerpo', view: K.corpsView, perm: 'police', zone: '#2f6bff' },
   { path: 'policia/seccion/:key', title: 'Zona Policial · Sección', view: S.sectionView, perm: 'police', zone: '#2f6bff' },
@@ -527,6 +533,10 @@ const ROUTES = [
   { path: 'emergencias/personal', title: 'Zona de Emergencias · Personal', view: E.staffView, perm: 'emergency', zone: '#ef4444' },
   { path: 'taller', title: 'Zona Grúa', view: E.towAlertsView, perm: 'tow', zone: '#a855f7' },
   { path: 'taller/personal', title: 'Zona Grúa · Gruistas', view: E.towStaffView, perm: 'tow', zone: '#a855f7' },
+  { path: 'hv', title: 'Hospital · Citas', view: HV.staffAppointmentsView, perm: 'hospital', zone: '#10b981' },
+  { path: 'hv/pacientes', title: 'Hospital · Pacientes', view: HV.staffPatientsView, perm: 'hospital', zone: '#10b981' },
+  { path: 'hv/paciente/:id', title: 'Hospital · Ficha del paciente', view: HV.staffPatientView, perm: 'hospital', zone: '#10b981' },
+  { path: 'hv/personal', title: 'Hospital · Personal', view: HV.staffUnitsView, perm: 'hospital', zone: '#10b981' },
   { path: 'conjunta', title: 'Radio conjunta', view: J.jointView, perm: 'joint', zone: '#14b8a6' },
   { path: 'personajes', title: 'Mis personajes', view: PJ.charactersView, zone: '#e879f9' },
   { path: 'admin', title: 'Panel de Administración', view: A.usersView, perm: 'admin', zone: '#f2b84b' },
@@ -625,9 +635,11 @@ function renderShell() {
           ${navItem('multas', 'Multas y antecedentes', 'receipt', '#f59e0b', { end: html`<span id="nav-unpaid"></span>` })}
           ${navItem('vehiculos', 'Mis vehículos', 'car', '#38bdf8')}
           ${navItem('armas', 'Licencias de armas', 'gun', '#0ea5e9')}
+          ${navItem('hospital', 'Hospital de Viladecans', 'hospital', '#10b981')}
           ${navItem('112', 'Emergencias 112', 'siren', '#ef4444')}
           ${navItem('grua', 'Llamar a la grúa', 'truck', '#a855f7')}
-          ${p.joint ? html`<div class="nav-sec">Mi servicio</div>` : ''}
+          ${p.joint || p.hospital ? html`<div class="nav-sec">Mi servicio</div>` : ''}
+          ${p.hospital ? navItem('hv', 'Panel del hospital', 'stetho', '#10b981') : ''}
           ${p.police ? navItem('policia', 'Zona Policial', me.job.zone === 'police' && state.config.factions[me.job.faction]?.logo ? `logo:${state.config.factions[me.job.faction].logo}` : 'logo:cnp', '#2f6bff') : ''}
           ${p.emergency ? navItem('emergencias', 'Zona de Emergencias', me.job.faction === 'sanitarios' ? 'logo:sem' : 'logo:bombers', '#ef4444') : ''}
           ${p.tow ? navItem('taller', 'Zona Grúa', 'logo:mapfre', '#a855f7') : ''}

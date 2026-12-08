@@ -4,7 +4,7 @@ import { html, icon, money, timeAgo, dateTime, toast } from '../ui.js';
 
 // Cada servicio lleva su logo (la grúa, el de Mapfre).
 export const SERVICE_ICON = { policia: 'logo:cnp', bomberos: 'logo:bombers', sanitarios: 'logo:sem', grua: 'logo:mapfre' };
-export const FACTION_ICON = { user: 'user', shield: 'shield', flame: 'flame', cross: 'cross', wrench: 'wrench', car: 'car', truck: 'truck' };
+export const FACTION_ICON = { user: 'user', shield: 'shield', flame: 'flame', cross: 'cross', wrench: 'wrench', car: 'car', truck: 'truck', hospital: 'hospital', briefcase: 'briefcase' };
 /** Icono (o logo oficial) de un empleo. */
 export function factionIcon(key) {
   const f = state.config.factions[key];

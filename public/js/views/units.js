@@ -8,6 +8,7 @@ const WORD = {
   police: ['agente', 'agentes'],
   emergency: ['miembro', 'miembros'],
   tow: ['gruista', 'gruistas'],
+  hospital: ['sanitario', 'sanitarios'],
 };
 
 export async function unitsBoard(el, ctx, { zone, header }) {

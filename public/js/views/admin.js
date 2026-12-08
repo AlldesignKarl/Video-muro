@@ -37,6 +37,7 @@ const FILTERS = {
   police: ['Policía', (u) => u.job.zone === 'police'],
   emergency: ['Emergencias', (u) => u.job.zone === 'emergency'],
   tow: ['Grúa', (u) => u.job.zone === 'tow'],
+  hospital: ['Hospital', (u) => u.job.zone === 'hospital'],
   civil: ['Civiles', (u) => !u.job.zone],
   admins: ['Moderadores', (u) => u.isAdmin || u.isOwner],
   chars: ['Con varios PJ', (u) => u.charSlots > 1 || u.charSlot > 1],

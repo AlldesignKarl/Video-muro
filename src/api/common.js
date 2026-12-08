@@ -69,6 +69,7 @@ export function salaryStatus(u) {
 export function officerLabel(u) {
   const f = factionOf(u);
   const r = rankOf(u);
-  const name = u.registered ? `${u.first_name[0]}. ${u.last_name1}` : u.display_name || u.username;
+  // Con el DNI automático aún sin completar no hay apellido: se usa el nombre entero.
+  const name = u.registered ? (u.last_name1 ? `${u.first_name[0]}. ${u.last_name1}` : u.first_name) : u.display_name || u.username;
   return f.zone ? `${r.name} ${name} · ${f.short}` : `${name} · Administración`;
 }

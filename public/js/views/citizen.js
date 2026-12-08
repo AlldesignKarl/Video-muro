@@ -171,7 +171,7 @@ export async function jobView(el, _p, ctx) {
   const draw = () => {
     const j = state.me.job;
     const f = state.config.factions[j.faction];
-    const zoneTxt = { police: 'Acceso a la Zona Policial', emergency: 'Acceso a la Zona de Emergencias', tow: 'Acceso a la Zona Grúa' }[j.zone] || 'Sin acceso a zonas de servicio';
+    const zoneTxt = { police: 'Acceso a la Zona Policial', emergency: 'Acceso a la Zona de Emergencias', tow: 'Acceso a la Zona Grúa', hospital: 'Acceso al panel del Hospital de Viladecans' }[j.zone] || 'Sin acceso a zonas de servicio';
     el.innerHTML = html`
       <div class="page-head"><div><h1>Mi empleo</h1><p>Tu puesto de trabajo y tu sueldo en ${state.config.serverName}</p></div></div>
       <div class="job-hero" style="--c:${j.color}">

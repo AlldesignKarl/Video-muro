@@ -3,14 +3,14 @@
 import express from 'express';
 import { FACTIONS } from '../config.js';
 import { db, q, rpName } from '../db.js';
-import { requireAuth, requireRegistered, needPerm, requireJoint } from '../auth.js';
+import { requireAuth, requireRegistered, needPerm } from '../auth.js';
 import { toZone, onlineIds } from '../events.js';
 import { bad, HttpError, avatarUrl } from '../util.js';
 import { jobOf } from './common.js';
 
 export const DUTY = { disponible: 'Disponible', ocupado: 'Ocupado', fuera: 'Fuera de servicio' };
 const ORDER = { disponible: 0, ocupado: 1, fuera: 2 };
-const ZONES = ['police', 'emergency', 'tow'];
+const ZONES = ['police', 'emergency', 'tow', 'hospital'];
 // Si alguien se va sin ponerse «fuera de servicio», pasado este tiempo sin la tablet abierta se le muestra fuera.
 const STALE_MS = 30 * 60 * 1000;
 
@@ -54,11 +54,11 @@ units.get('/units', requireAuth, needPerm((p, req) => !!p[String(req.query.zone)
 });
 
 /** POST /my/duty {status} -> cada uno solo puede cambiar su propio estado. */
-units.post('/my/duty', requireAuth, requireRegistered, requireJoint, (req, res) => {
+units.post('/my/duty', requireAuth, requireRegistered, needPerm((p) => p.joint || p.hospital, 'Solo el personal de servicio tiene estado de servicio.'), (req, res) => {
   const status = String(req.body?.status || '');
   if (!DUTY[status]) throw bad('Estado no válido.');
   const job = jobOf(req.user);
-  if (!job.zone) throw new HttpError(403, 'Solo el personal de servicio (policía, emergencias o grúa) tiene estado de servicio.');
+  if (!job.zone) throw new HttpError(403, 'Solo el personal de servicio (policía, emergencias, grúa u hospital) tiene estado de servicio.');
   const now = Date.now();
   db.prepare('UPDATE users SET duty_status = ?, duty_at = ? WHERE id = ?').run(status, now, req.user.id);
   const unit = unitOf(q.user(req.user.id), new Set([req.user.id]));
