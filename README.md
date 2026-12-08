@@ -16,6 +16,7 @@ Se entra con Discord y cada jugador tiene su DNI con su foto de perfil de Discor
 - **Llamar a la grúa**: aviso al Taller y Grúa eligiendo uno de tus vehículos, el motivo y la ubicación.
 - **Hospital de Viladecans**: tarjeta sanitaria (grupo sanguíneo, alergias, contacto de emergencia, donante), pedir cita por especialidad y ver el historial de informes médicos.
 - **Carnet por puntos**: tarjeta del permiso de conducir (como el DNI, con sello de puntos y reverso con categorías). 12 puntos. La policía quita puntos desde la ficha de la persona; al llegar a 0 se retira el carnet y se pone una multa de 1.000 €. Al pagarla (o si un agente-moderador la anula) se recuperan los 12 puntos.
+- **Controles de alcoholemia**: la policía hace la prueba con un etilómetro (tasa al azar, tasa del rol o negativa). Si da positivo se pone la multa y se quitan los puntos solos (≥ 0,25: 500 € y −4; ≥ 0,51: 1.000 € y −6; ≥ 0,61 o negarse: delito, con atajo para arrestar).
 
 Las zonas de servicio **van solo por el puesto de trabajo**, también para el propietario y la administración: un agente de la CNP solo ve la Zona Policial (y la Radio conjunta), un sanitario la de Emergencias, un gruista la Zona Grúa; los desempleados, taxistas, etc. no ven ninguna. El panel de administración solo lo ven el propietario y quien él invite. A quien no tiene permiso **ni le sale en el menú**.
 

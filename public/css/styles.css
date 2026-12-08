@@ -1156,3 +1156,58 @@ b.blood, .hc-facts b.blood { color: #f87171; }
 .pts-row.plus .pts-badge { background: rgba(34, 197, 94, .14); color: #86efac; }
 .card.clickable { cursor: pointer; }
 .form-error a { color: inherit; cursor: pointer; text-decoration: underline; }
+
+/* ---------- Control de alcoholemia ---------- */
+.breath-grid { display: grid; grid-template-columns: 270px minmax(0, 1fr); gap: 22px; align-items: start; }
+@media (max-width: 760px) { .breath-grid { grid-template-columns: 1fr; } }
+.breathalyzer { --c: #14b8a6; position: relative; padding-top: 34px; }
+.bz-tube { position: absolute; top: 0; left: 50%; width: 30px; height: 44px; transform: translateX(-50%); border-radius: 8px 8px 4px 4px;
+  background: linear-gradient(90deg, #cbd5e1, #f8fafc 45%, #94a3b8); box-shadow: inset 0 -6px 0 rgba(0, 0, 0, .12); }
+.bz-tube::before { content: ""; position: absolute; top: -6px; left: 4px; right: 4px; height: 10px; border-radius: 50%; background: #64748b; box-shadow: inset 0 2px 3px rgba(0, 0, 0, .5); }
+.bz-body { position: relative; border-radius: 26px 26px 34px 34px; padding: 18px 16px 18px; background: linear-gradient(160deg, #2b3445, #151b26 60%, #0e131b);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .12), inset 0 0 0 1px rgba(255, 255, 255, .05), 0 18px 40px rgba(0, 0, 0, .45); }
+.bz-brand { text-align: center; font-size: 10.5px; letter-spacing: .25em; color: #8d9ab0; font-weight: 700; margin-bottom: 10px; }
+.bz-brand b { color: #5eead4; }
+.bz-screen { position: relative; border-radius: 14px; padding: 12px 14px 10px; text-align: right; overflow: hidden;
+  background: radial-gradient(120% 120% at 20% 0%, #23413a, #0c1a17 70%); border: 1px solid rgba(94, 234, 212, .25);
+  box-shadow: inset 0 0 22px rgba(0, 0, 0, .7); font-family: ui-monospace, "SFMono-Regular", Menlo, monospace; transition: border-color .4s, background .4s; }
+.bz-screen::after { content: ""; position: absolute; inset: 0; background: repeating-linear-gradient(0deg, rgba(255, 255, 255, .03) 0 1px, transparent 1px 3px); pointer-events: none; }
+.bz-status { display: block; text-align: left; font-size: 11px; letter-spacing: .2em; color: #5eead4; font-weight: 700; }
+.bz-screen b { display: block; font-size: 50px; line-height: 1.05; color: #99f6e4; text-shadow: 0 0 14px rgba(94, 234, 212, .6); letter-spacing: .02em; font-variant-numeric: tabular-nums; }
+.bz-screen small { font-size: 10.5px; color: #5eead4; opacity: .8; }
+.breathalyzer.done .bz-screen { border-color: var(--c); background: radial-gradient(120% 120% at 20% 0%, color-mix(in srgb, var(--c) 30%, #0c1a17), #0c1213 70%); }
+.breathalyzer.done .bz-screen b, .breathalyzer.done .bz-status { color: color-mix(in srgb, var(--c) 55%, #fff); text-shadow: 0 0 16px color-mix(in srgb, var(--c) 70%, transparent); }
+.breathalyzer.blowing .bz-status { animation: bzBlink .5s steps(2) infinite; }
+.breathalyzer.blowing .bz-tube { animation: bzShake .18s linear infinite; }
+@keyframes bzBlink { 50% { opacity: .25; } }
+@keyframes bzShake { 0%, 100% { transform: translateX(-50%); } 50% { transform: translateX(calc(-50% + 1px)) translateY(1px); } }
+.bz-bar { height: 6px; border-radius: 99px; background: rgba(255, 255, 255, .07); margin: 12px 2px 0; overflow: hidden; }
+.bz-bar i { display: block; height: 100%; width: 0; border-radius: inherit; background: linear-gradient(90deg, #22c55e, #f59e0b, #ef4444); }
+.bz-leds { display: flex; justify-content: center; gap: 12px; margin: 12px 0 10px; }
+.bz-leds i { width: 10px; height: 10px; border-radius: 50%; background: #1f2937; box-shadow: inset 0 1px 2px rgba(0, 0, 0, .6); }
+.breathalyzer.blowing .bz-leds .a { background: #f59e0b; box-shadow: 0 0 10px #f59e0b; animation: bzBlink .5s steps(2) infinite; }
+.breathalyzer.done .bz-leds .g { background: #22c55e; box-shadow: 0 0 10px #22c55e; }
+.breathalyzer.done[style*="ef4444"] .bz-leds .g, .breathalyzer.done[style*="f97316"] .bz-leds .g, .breathalyzer.done[style*="f59e0b"] .bz-leds .g { background: #1f2937; box-shadow: none; }
+.breathalyzer.done[style*="ef4444"] .bz-leds .r, .breathalyzer.done[style*="f97316"] .bz-leds .r { background: #ef4444; box-shadow: 0 0 12px #ef4444; }
+.breathalyzer.done[style*="f59e0b"] .bz-leds .a { background: #f59e0b; box-shadow: 0 0 10px #f59e0b; }
+.bz-scale { display: grid; gap: 5px; }
+.bz-scale span { display: block; font-size: 11.5px; color: var(--muted); padding: 5px 9px; border-radius: 8px; background: rgba(255, 255, 255, .03); border-left: 3px solid var(--c); }
+.bz-scale b { color: var(--text); margin-right: 6px; font-variant-numeric: tabular-nums; }
+.seg span em { display: block; font-style: normal; font-size: 11px; color: var(--dim); font-weight: 500; }
+.seg span .i { width: 16px; height: 16px; vertical-align: -3px; margin-right: 4px; }
+.bz-note { font-size: 13px; color: var(--muted); padding: 10px 12px; border-radius: 10px; background: rgba(20, 184, 166, .07); border: 1px solid rgba(20, 184, 166, .2); }
+.bz-result { --c: #22c55e; padding: 14px 16px; border-radius: 14px; border: 1px solid color-mix(in srgb, var(--c) 45%, transparent);
+  background: color-mix(in srgb, var(--c) 11%, transparent); animation: bzIn .35s ease; }
+@keyframes bzIn { from { opacity: 0; transform: translateY(6px); } }
+.bzr-head { display: flex; align-items: center; gap: 8px; color: color-mix(in srgb, var(--c) 60%, #fff); font-size: 16px; }
+.bz-result ul { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 7px; font-size: 13.5px; }
+.bz-result li { display: flex; align-items: center; gap: 8px; }
+.bz-result li .i { width: 16px; height: 16px; flex: none; color: var(--muted); }
+.bz-result li.red { color: #fca5a5; }
+.bz-result li.red .i { color: #fca5a5; }
+.bz-result p { margin: 8px 0 0; font-size: 13.5px; color: var(--muted); }
+.breath-row .br-val { width: 64px; height: 46px; border-radius: 12px; display: grid; place-content: center; text-align: center; flex: none; line-height: 1;
+  background: color-mix(in srgb, var(--c) 15%, transparent); color: color-mix(in srgb, var(--c) 60%, #fff); }
+.breath-row .br-val b { font-size: 17px; font-variant-numeric: tabular-nums; }
+.breath-row .br-val span { font-size: 10px; opacity: .8; }
+.breath-row .br-pen { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }

@@ -374,6 +374,21 @@ CREATE TABLE IF NOT EXISTS medical_reports (
 );
 
 -- Carnet de conducir por puntos: cada quitada (o devolución) de puntos.
+CREATE TABLE IF NOT EXISTS breath_tests (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  user_id TEXT NOT NULL,
+  officer_id TEXT,
+  officer_label TEXT,
+  value REAL,
+  refused INTEGER NOT NULL DEFAULT 0,
+  result TEXT NOT NULL,
+  fine_id INTEGER,
+  fine INTEGER NOT NULL DEFAULT 0,
+  points INTEGER NOT NULL DEFAULT 0,
+  created_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_breath_user ON breath_tests(user_id, id);
+
 CREATE TABLE IF NOT EXISTS license_points (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,

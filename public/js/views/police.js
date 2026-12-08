@@ -1,6 +1,6 @@
 // Zona Policial: panel, avisos, búsqueda, fichas, busca y captura y vehículos buscados.
 import { state, api, post, del } from '../api.js';
-import { html, raw, icon, money, num, timeAgo, toast, emptyState, loading, modal, confirmDialog, debounce, plate, colorSwatch, age } from '../ui.js';
+import { html, raw, icon, money, num, timeAgo, toast, emptyState, loading, modal, confirmDialog, debounce, plate, colorSwatch, age, dateTime } from '../ui.js';
 import { dniCard, bindDniFlip } from '../dni.js';
 import { licenseCard } from '../licencia.js';
 import { policeBanner, policeTabs, alertCard, personCard, recordsTable, tabs, dutyPill, licenseMeter, pointsList } from './common.js';
@@ -216,6 +216,7 @@ export async function personView(el, { id }, ctx) {
           <button class="btn btn-danger" id="act-arrest">${icon('gavel')} Arrestar</button>
           <button class="btn" id="act-seize" style="color:#d8b4fe">${icon('package')} Incautar</button>
           <button class="btn" id="act-points" style="color:#93c5fd" ${data.license.suspended ? raw('disabled title="Ya no le quedan puntos"') : ''}>${icon('car')} Quitar puntos</button>
+          <button class="btn" id="act-breath" style="color:#5eead4">${icon('gauge')} Alcoholemia</button>
           ${p.wantedManual
             ? html`<button class="btn btn-ok" id="act-unwant">${icon('check')} Retirar orden de busca</button>`
             : html`<button class="btn btn-solid-danger" id="act-want">${icon('target')} Orden de busca y captura</button>`}
@@ -237,10 +238,11 @@ export async function personView(el, { id }, ctx) {
         { key: 'arrests', label: 'Arrestos', icon: 'gavel' },
         { key: 'seizures', label: 'Artículos incautados', icon: 'package' },
         { key: 'points', label: 'Carnet · puntos', icon: 'car' },
+        { key: 'breath', label: 'Alcoholemia', icon: 'gauge', count: data.breath.filter((x) => x.result !== 'negativo').length },
         { key: 'vehicles', label: 'Vehículos', icon: 'car', count: t.vehicles },
         { key: 'licenses', label: 'Licencias de armas', icon: 'gun', count: t.licenses },
       ], tab, 'tab')}</div>
-      ${tab === 'points' ? pointsList(data.points) : tab === 'vehicles' ? vehiclesList(data.vehicles) : tab === 'licenses' ? licensesList(data.licenses) : recordsTable(tab, data[tab], { admin: isAdmin })}`;
+      ${tab === 'breath' ? breathList(data.breath) : tab === 'points' ? pointsList(data.points) : tab === 'vehicles' ? vehiclesList(data.vehicles) : tab === 'licenses' ? licensesList(data.licenses) : recordsTable(tab, data[tab], { admin: isAdmin })}`;
 
     bindDniFlip(el);
     el.querySelectorAll('[data-tab]').forEach((b) => { b.onclick = () => { tab = b.dataset.tab; load(); }; });
@@ -255,6 +257,7 @@ export async function personView(el, { id }, ctx) {
       bindDniFlip(m.form);
     };
     el.querySelector('#act-fine').onclick = () => fineForm(p, load);
+    el.querySelector('#act-breath').onclick = () => breathForm(p, data.license, () => { tab = 'breath'; load(); }, (reason) => arrestForm(p, load, reason));
     el.querySelector('#act-arrest').onclick = () => arrestForm(p, load);
     el.querySelector('#act-seize').onclick = () => seizureForm(p, load);
     el.querySelector('#act-points').onclick = () => pointsForm(p, data.license, load);
@@ -416,7 +419,123 @@ function pointsForm(p, lic, done) {
   });
 }
 
-function arrestForm(p, done) {
+/* ---------- Control de alcoholemia ---------- */
+const mgl = (v) => `${Number(v).toFixed(2).replace('.', ',')}`;
+function breathTierOf(v) {
+  const B = state.config.breath;
+  return [...B.tiers].reverse().find((t) => v >= t.from) || B.tiers[0];
+}
+function breathList(rows) {
+  if (!rows?.length) return html`<div class="empty">${icon('gauge')}<b>Sin controles</b>No se le ha hecho ninguna prueba de alcoholemia.</div>`;
+  const B = state.config.breath;
+  return html`<div class="list">${rows.map((r) => {
+    const t = r.refused ? B.refused : B.tiers.find((x) => x.key === r.result) || B.tiers[0];
+    return html`<div class="row-item breath-row" style="--c:${t.color}">
+      <div class="br-val">${r.refused ? icon('ban') : html`<b>${mgl(r.value)}</b><span>mg/l</span>`}</div>
+      <div class="row-main"><b>${t.label}</b><span>${dateTime(r.createdAt)}${r.officerLabel ? ` · ${r.officerLabel}` : ''}</span></div>
+      <div class="br-pen">${r.fine ? html`<span class="pill pill-danger">${money(r.fine)}</span>` : html`<span class="pill pill-ok">${icon('check')} Sin sanción</span>`}${r.points ? html`<span class="pill">${icon('car')} −${r.points} pts</span>` : ''}</div>
+    </div>`;
+  })}</div>`;
+}
+
+function breathForm(p, lic, done, openArrest) {
+  const B = state.config.breath;
+  let finished = false;
+  const m = modal({
+    title: 'Control de alcoholemia', iconName: 'gauge', color: '#14b8a6', submitText: 'Realizar prueba', submitClass: 'btn-primary', wide: true,
+    body: html`<div class="breath-grid">
+      <div class="breathalyzer" id="bz">
+        <div class="bz-tube"></div>
+        <div class="bz-body">
+          <div class="bz-brand">ETILÓMETRO <b>CRP-7110</b></div>
+          <div class="bz-screen"><span class="bz-status" id="bz-status">LISTO</span><b id="bz-val">0,00</b><small>mg/l aire espirado</small></div>
+          <div class="bz-bar"><i id="bz-fill"></i></div>
+          <div class="bz-leds"><i class="g"></i><i class="a"></i><i class="r"></i></div>
+          <div class="bz-scale">${B.tiers.map((t) => html`<span style="--c:${t.color}"><b>${t.from === 0 ? '< 0,25' : `≥ ${mgl(t.from)}`}</b>${t.label}${t.fine ? html` · ${money(t.fine)} · −${t.points} pts` : ''}</span>`)}</div>
+        </div>
+      </div>
+      <div class="form">
+        ${targetLine(p)}
+        <div class="field"><span>Prueba</span>
+          <div class="seg" id="bz-mode">
+            <label><input type="radio" name="mode" value="random" checked><span>${icon('gauge')} Soplar <em>tasa al azar</em></span></label>
+            <label><input type="radio" name="mode" value="manual"><span>${icon('list')} Introducir tasa</span></label>
+            <label><input type="radio" name="mode" value="refused"><span>${icon('ban')} Se niega</span></label>
+          </div>
+        </div>
+        <div class="field" id="bz-manual" hidden><span>Tasa en aire espirado <em>(mg/l)</em></span><input class="input" name="value" inputmode="decimal" placeholder="0,30"></div>
+        <div class="bz-note" id="bz-note">El conductor sopla y el etilómetro da la tasa. Límite: <b>${mgl(B.limit)} mg/l</b>. Si da positivo, la multa y los puntos se aplican solos.</div>
+        <div class="bz-result" id="bz-result" hidden></div>
+        ${lic.suspended ? html`<div class="form-error">${icon('alert')} Ya tiene el carnet retirado: si da positivo solo se pone la multa.</div>` : ''}
+        ${officerLine()}
+      </div>
+    </div>`,
+    onOpen: (form) => {
+      const manual = form.querySelector('#bz-manual');
+      const note = form.querySelector('#bz-note');
+      form.querySelectorAll('[name=mode]').forEach((r) => { r.onchange = () => {
+        manual.hidden = form.mode.value !== 'manual';
+        note.innerHTML = String({
+          random: html`El conductor sopla y el etilómetro da la tasa. Límite: <b>${mgl(B.limit)} mg/l</b>. Si da positivo, la multa y los puntos se aplican solos.`,
+          manual: html`Pon la tasa que ha dado en el rol. Límite: <b>${mgl(B.limit)} mg/l</b>.`,
+          refused: html`Negarse a la prueba es <b>delito</b>: ${money(B.refused.fine)} y −${B.refused.points} puntos.`,
+        }[form.mode.value]);
+        if (form.mode.value === 'manual') form.value.focus();
+      }; });
+    },
+    onSubmit: async (b, form) => {
+      if (finished) { done(); return false; }
+      const btn = form.querySelector('[type=submit]');
+      const bz = form.querySelector('#bz'), val = form.querySelector('#bz-val'), st = form.querySelector('#bz-status'), fill = form.querySelector('#bz-fill');
+      const r = await post(`/police/person/${encodeURIComponent(p.id)}/breath`, { mode: b.mode, value: b.value });
+      form.querySelectorAll('[name=mode], [name=value]').forEach((x) => { x.disabled = true; });
+      btn.disabled = true;
+      const t = r.tier, target = r.test.value ?? 0;
+      bz.style.setProperty('--c', t.color);
+      if (r.test.refused) {
+        st.textContent = 'PRUEBA NO REALIZADA'; val.textContent = '- - -';
+        bz.classList.add('done');
+      } else {
+        bz.classList.add('blowing'); st.textContent = 'SOPLE...';
+        const dur = 2300, t0 = performance.now();
+        await new Promise((ok) => {
+          const step = (now) => {
+            const k = Math.min(1, (now - t0) / dur), e = 1 - Math.pow(1 - k, 3);
+            val.textContent = mgl(target * e + (k < 1 ? Math.random() * 0.02 : 0));
+            fill.style.width = `${k * 100}%`;
+            if (k < 1) requestAnimationFrame(step); else ok();
+          };
+          requestAnimationFrame(step);
+        });
+        bz.classList.remove('blowing'); bz.classList.add('done');
+        val.textContent = mgl(target);
+        st.textContent = t.fine ? 'POSITIVO' : 'NEGATIVO';
+      }
+      const res = form.querySelector('#bz-result');
+      res.style.setProperty('--c', t.color);
+      res.innerHTML = String(html`<div class="bzr-head">${icon(t.fine ? 'alert' : 'check')}<b>${t.label}</b></div>
+        ${t.fine ? html`<ul>
+          <li>${icon('receipt')} Multa de <b>${money(t.fine)}</b> puesta automáticamente</li>
+          ${r.removed ? html`<li>${icon('car')} −${r.removed} puntos del carnet · le quedan <b>${r.license.points}</b></li>` : ''}
+          ${r.license.suspended ? html`<li class="red">${icon('car')} Carnet retirado: no puede conducir hasta pagar ${money(state.config.rules.licenseRecoveryFine)}</li>` : ''}
+          ${t.crime ? html`<li class="red">${icon('gavel')} Es delito: puedes registrar el arresto <a href="#" id="bz-arrest">ahora</a></li>` : ''}
+        </ul>` : html`<p>Puede seguir circulando. Queda anotado en su ficha.</p>`}`);
+      res.hidden = false;
+      res.querySelector('#bz-arrest')?.addEventListener('click', (e) => {
+        e.preventDefault(); m.close(); done();
+        openArrest(`Delito contra la seguridad vial (${r.test.refused ? 'negativa a la prueba de alcoholemia' : `alcoholemia ${mgl(target)} mg/l`})`);
+      });
+      finished = true;
+      btn.disabled = false; btn.textContent = 'Hecho';
+      form.querySelector('.modal-foot [data-close]').hidden = true;
+      return true;
+    },
+  });
+  m.form.querySelector('.modal-foot [data-close]').addEventListener('click', () => { if (finished) done(); });
+  m.form.querySelector('.modal-head [data-close]').addEventListener('click', () => { if (finished) done(); });
+}
+
+function arrestForm(p, done, preset = '') {
   modal({
     title: 'Registrar arresto', iconName: 'gavel', color: '#ef4444', submitText: 'Registrar arresto', submitClass: 'btn-solid-danger',
     body: html`<div class="form">
@@ -430,6 +549,7 @@ function arrestForm(p, done) {
       ${officerLine()}
     </div>`,
     onOpen: (form) => {
+      if (preset) form.reason.value = preset;
       form.code.onchange = () => {
         const c = state.config.penalCode.find((x) => x.id === form.code.value);
         if (c) {

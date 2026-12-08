@@ -1,5 +1,5 @@
 import express from 'express';
-import { rules } from '../config.js';
+import { rules, BREATH } from '../config.js';
 import { db, q, wantedInfo, log, rpName } from '../db.js';
 import { requireAuth, requirePolice, requireAdmin } from '../auth.js';
 import { toPolice, sendTo } from '../events.js';
@@ -83,6 +83,7 @@ police.get('/person/:id', (req, res) => {
     person: personSummary(u, { dniCard: dniOf(u), wantedBy: u.wanted_by, wantedAt: u.wanted_at }),
     license: licenseOf(u),
     points: pointsHistory(u.id),
+    breath: breathHistory(u.id),
     fines: finesQ,
     arrests: arrestsQ,
     seizures: seizuresQ,
@@ -128,6 +129,61 @@ police.post('/person/:id/points', (req, res) => {
   if (out.fineId) notifyWantedChange(u.id, wasWanted, req.user);
   res.locals.saveNow = true;
   res.json(out);
+});
+
+/* ---------- Control de alcoholemia ---------- */
+const breathTier = (value) => [...BREATH.tiers].reverse().find((t) => value >= t.from) || BREATH.tiers[0];
+const mgl = (v) => `${v.toFixed(2).replace('.', ',')} mg/l`;
+/** Tasa «al soplar»: casi siempre baja, a veces positiva. */
+function randomBreath() {
+  const r = Math.random();
+  const [a, b] = r < 0.6 ? [0, 0.14] : r < 0.82 ? [0.15, 0.5] : r < 0.93 ? [0.51, 0.6] : [0.61, 1.1];
+  return Math.round((a + Math.random() * (b - a)) * 100) / 100;
+}
+const serializeBreath = (r) => ({
+  id: r.id, value: r.value, refused: !!r.refused, result: r.result, fine: r.fine, points: r.points,
+  fineId: r.fine_id, officerLabel: r.officer_label, createdAt: r.created_at,
+});
+function breathHistory(userId) {
+  return db.prepare('SELECT * FROM breath_tests WHERE user_id = ? ORDER BY id DESC LIMIT 50').all(userId).map(serializeBreath);
+}
+
+police.post('/person/:id/breath', (req, res) => {
+  const u = target(req);
+  if (u.id === req.user.id) throw bad('No puedes hacerte la prueba a ti mismo.');
+  const b = req.body || {};
+  const mode = ['random', 'manual', 'refused'].includes(b.mode) ? b.mode : 'random';
+  let value = null;
+  if (mode === 'manual') {
+    value = Number(String(b.value ?? '').replace(',', '.'));
+    if (!Number.isFinite(value) || value < 0 || value > BREATH.max) throw bad(`Pon una tasa entre 0 y ${String(BREATH.max).replace('.', ',')} mg/l.`);
+    value = Math.round(value * 100) / 100;
+  } else if (mode === 'random') value = randomBreath();
+  const tier = mode === 'refused' ? BREATH.refused : breathTier(value);
+  const label = officerLabel(req.user);
+  const wasWanted = wantedInfo(u).wanted;
+  const now = Date.now();
+  let fineId = null, removed = 0, license = licenseOf(u);
+  if (tier.fine > 0) {
+    const reason = mode === 'refused' ? 'Negativa a realizar la prueba de alcoholemia' : `Alcoholemia positiva: ${mgl(value)}`;
+    const r = db.prepare("INSERT INTO fines (user_id, officer_id, officer_label, amount, reason, description, created_at, kind) VALUES (?, ?, ?, ?, ?, ?, ?, 'alcohol')")
+      .run(u.id, req.user.id, label, tier.fine, reason, `${tier.label}. Control de alcoholemia realizado por ${label}.`, now);
+    fineId = Number(r.lastInsertRowid);
+    sendTo(u.id, 'me:update', { message: `Multa de ${fmt(tier.fine)}: ${reason}`, kind: 'danger' });
+    if (tier.points > 0 && !license.suspended) {
+      const out = removePoints(req.user, label, u, tier.points, mode === 'refused' ? 'Negativa a la prueba de alcoholemia' : `Alcoholemia ${mgl(value)}`);
+      removed = out.removed; license = out.license;
+    }
+  } else {
+    sendTo(u.id, 'me:update', { message: `Control de alcoholemia: negativo (${mgl(value)}).`, kind: 'success' });
+  }
+  const r = db.prepare('INSERT INTO breath_tests (user_id, officer_id, officer_label, value, refused, result, fine_id, fine, points, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
+    .run(u.id, req.user.id, label, value, mode === 'refused' ? 1 : 0, tier.key, fineId, tier.fine, removed, now);
+  log(req.user, 'alcoholemia', u, `${mode === 'refused' ? 'Se niega' : mgl(value)} · ${tier.label}${tier.fine ? ` · ${fmt(tier.fine)}` : ''}${removed ? ` · −${removed} pts` : ''}`);
+  toPolice('record:new', { personId: u.id });
+  if (fineId) notifyWantedChange(u.id, wasWanted, req.user);
+  res.locals.saveNow = true;
+  res.json({ test: serializeBreath(db.prepare('SELECT * FROM breath_tests WHERE id = ?').get(Number(r.lastInsertRowid))), tier, license, removed });
 });
 
 police.post('/person/:id/arrests', (req, res) => {

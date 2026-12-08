@@ -266,6 +266,20 @@ export const LICENSE_INFRACTIONS = [
   { title: 'Huida de un control policial', points: 6 },
 ];
 
+// Controles de alcoholemia (tasa en aire espirado, mg/l). Si da positivo se pone la multa
+// y se quitan los puntos del tramo al momento; los tramos con «crime» son delito (arresto).
+export const BREATH = {
+  limit: 0.25,
+  max: 1.5,
+  tiers: [
+    { key: 'negativo', from: 0, label: 'Negativo', color: '#22c55e', fine: 0, points: 0 },
+    { key: 'leve', from: 0.25, label: 'Positivo', color: '#f59e0b', fine: 500, points: 4 },
+    { key: 'grave', from: 0.51, label: 'Positivo grave', color: '#f97316', fine: 1000, points: 6 },
+    { key: 'delito', from: 0.61, label: 'Delito contra la seguridad vial', color: '#ef4444', fine: 1000, points: 6, crime: true },
+  ],
+  refused: { key: 'negativa', label: 'Negativa a realizar la prueba', color: '#ef4444', fine: 1000, points: 6, crime: true },
+};
+
 export const VEHICLE_TYPES = ['Turismo', 'Todoterreno / SUV', 'Deportivo', 'Furgoneta', 'Pick-up', 'Moto', 'Camión'];
 
 // Licencias de armas. Cada licencia autoriza UN arma concreta (y solo esa).
@@ -368,6 +382,6 @@ export function publicConfig() {
   return {
     serverName: SERVER_NAME, rules, factions: FACTIONS, services: SERVICES, penalCode: PENAL_CODE,
     vehicleTypes: VEHICLE_TYPES, weapons: WEAPONS, licenseClasses: LICENSE_CLASSES, jointHelp: JOINT_HELP, staffRoles: STAFF_ROLES, sections: SECTIONS,
-    hospital: HOSPITAL, licenseInfractions: LICENSE_INFRACTIONS,
+    hospital: HOSPITAL, licenseInfractions: LICENSE_INFRACTIONS, breath: BREATH,
   };
 }
