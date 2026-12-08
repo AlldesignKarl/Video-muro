@@ -6,6 +6,7 @@ import { db } from './db.js';
 import { SERVER_NAME } from './config.js';
 
 const KEY = 'discord_dni_webhook';
+const PJ_KEY = 'discord_pj_webhook';
 // Solo enlaces de webhook de Discord (discord.com, discordapp.com, ptb. y canary.).
 export const WEBHOOK_RE = /^https:\/\/(?:(?:ptb|canary)\.)?discord(?:app)?\.com\/api(?:\/v\d+)?\/webhooks\/(\d{15,22})\/([\w-]{20,100})\/?$/;
 const THUMBS_API = process.env.ROBLOX_THUMBS_API || 'https://thumbnails.roblox.com';
@@ -34,6 +35,14 @@ export function dniWebhook() {
 }
 export const saveDniWebhook = (url, by) => setSetting(KEY, url, by);
 
+/** Canal para los avisos de personajes (PJ). Si no se elige uno aparte, van al mismo canal que los DNI. */
+export function pjWebhook() {
+  const own = getSetting(PJ_KEY);
+  if (own) return { url: own, source: 'panel', own: true };
+  return { ...dniWebhook(), own: false };
+}
+export const savePjWebhook = (url, by) => setSetting(PJ_KEY, url, by);
+
 /** Para enseñarlo en el panel sin mostrar el token secreto del final. */
 export function maskWebhook(url) {
   const m = WEBHOOK_RE.exec(url || '');
@@ -55,21 +64,27 @@ const ageOf = (iso) => Math.floor((Date.now() - Date.parse(iso)) / (365.25 * 864
 const isDiscordId = (id) => /^\d{15,22}$/.test(String(id));
 
 /** Ficha del DNI recién expedido, como «embed» de Discord. */
-export async function dniEmbed(u) {
+export async function dniEmbed(u, { completed = false } = {}) {
   const fullName = [u.first_name, u.last_name1, u.last_name2].filter(Boolean).join(' ');
   const photo = await robloxHeadshot(u.roblox_id);
   const fields = [
     { name: 'Nombre', value: fullName, inline: true },
     { name: 'DNI', value: `\`${u.dni}\``, inline: true },
-    { name: 'Sexo', value: u.sex === 'F' ? 'Mujer' : 'Hombre', inline: true },
-    { name: 'Nacimiento', value: `${ddmmyyyy(u.birth_date)} (${ageOf(u.birth_date)} años)`, inline: true },
+    // DNI automático: sexo y nacimiento son de ejemplo hasta que el jugador complete sus datos.
+    { name: 'Sexo', value: u.auto_dni ? 'Por completar' : u.sex === 'F' ? 'Mujer' : 'Hombre', inline: true },
+    { name: 'Nacimiento', value: u.auto_dni ? 'Por completar' : `${ddmmyyyy(u.birth_date)} (${ageOf(u.birth_date)} años)`, inline: true },
     { name: 'Lugar de nacimiento', value: u.birth_place || '—', inline: true },
-    { name: 'Roblox', value: u.roblox_id ? `[${u.roblox}](https://www.roblox.com/users/${u.roblox_id}/profile)` : (u.roblox || '—'), inline: true },
+    { name: 'Roblox', value: u.roblox_id ? `[${u.roblox}](https://www.roblox.com/users/${u.roblox_id}/profile)` : (u.roblox || 'Sin poner todavía'), inline: true },
   ];
-  if (isDiscordId(u.id)) fields.push({ name: 'Discord', value: `<@${u.id}>`, inline: true });
+  const discordId = u.account_id || u.id;
+  if (isDiscordId(discordId)) fields.push({ name: 'Discord', value: `<@${discordId}>`, inline: true });
+  const slot = u.char_slot || 1;
+  if (slot > 1) fields.push({ name: 'Personaje', value: `PJ ${slot} de la cuenta`, inline: true });
   return {
-    title: '🪪 Nuevo DNI expedido',
-    description: `**${fullName}** ya tiene su DNI de ${SERVER_NAME}.`,
+    title: completed ? '🪪 DNI completado' : slot > 1 ? `🪪 Nuevo DNI expedido · PJ ${slot}` : '🪪 Nuevo DNI expedido',
+    description: completed ? `**${fullName}** ha completado los datos de su DNI de ${SERVER_NAME}.`
+      : u.auto_dni ? `**${fullName}** ha entrado en la tablet de ${SERVER_NAME} y ya tiene su DNI (podrá completar sus datos).`
+        : slot > 1 ? `**${fullName}** es un nuevo personaje (PJ ${slot}) y ya tiene su DNI de ${SERVER_NAME}.` : `**${fullName}** ya tiene su DNI de ${SERVER_NAME}.`,
     color: 0x2f6bff,
     fields,
     ...(photo ? { thumbnail: { url: photo } } : {}),
@@ -100,9 +115,40 @@ export async function sendWebhook(url, payload) {
 }
 
 /** Publica en Discord el DNI de un jugador (si hay webhook). No hace fallar nunca el DNI. */
-export async function announceDni(u) {
+export async function announceDni(u, opts) {
   const { url } = dniWebhook();
   if (!url) return;
-  const out = await sendWebhook(url, { embeds: [await dniEmbed(u)] });
+  const out = await sendWebhook(url, { embeds: [await dniEmbed(u, opts)] });
   if (!out.ok) console.error('Aviso de DNI en Discord no enviado:', out.error);
+}
+
+const plural = (n) => `${n} ${n === 1 ? 'personaje' : 'personajes'}`;
+const who = (u) => (isDiscordId(u.id) ? `<@${u.id}> (@${u.username})` : `@${u.username}`);
+
+/** Ficha del cambio de PJ de una cuenta (lo que decide un moderador). */
+export function pjSlotsEmbed(acc, before, slots, by) {
+  const more = slots > before;
+  const byAcc = by.account_id || by.id;
+  return {
+    title: more ? '🎟️ Personajes desbloqueados' : '🎟️ Personajes retirados',
+    description: more
+      ? `${who(acc)} ya puede tener **${plural(slots)}** en la tablet de ${SERVER_NAME}.`
+      : `${who(acc)} ahora puede tener **${plural(slots)}** en la tablet.`,
+    color: more ? 0x2fbf71 : 0xf2b84b,
+    fields: [
+      { name: 'Antes', value: plural(before), inline: true },
+      { name: 'Ahora', value: plural(slots), inline: true },
+      { name: 'Lo ha hecho', value: isDiscordId(byAcc) ? `<@${byAcc}>` : `@${by.username}`, inline: true },
+    ],
+    footer: { text: `${SERVER_NAME} · Tablet · Moderación` },
+    timestamp: new Date().toISOString(),
+  };
+}
+
+/** Avisa en Discord de que a una cuenta le han dado (o quitado) personajes. No lanza nunca. */
+export async function announcePjSlots(acc, before, slots, by) {
+  const { url } = pjWebhook();
+  if (!url) return;
+  const out = await sendWebhook(url, { embeds: [pjSlotsEmbed(acc, before, slots, by)] });
+  if (!out.ok) console.error('Aviso de PJ en Discord no enviado:', out.error);
 }

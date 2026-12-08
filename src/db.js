@@ -59,6 +59,15 @@ function migrate() {
   if (!cols.has('staff_role')) conn.exec('ALTER TABLE users ADD COLUMN staff_role TEXT');
   // admin_by: quién le dio acceso al panel (puede quitárselo él o el propietario).
   if (!cols.has('admin_by')) conn.exec('ALTER TABLE users ADD COLUMN admin_by TEXT');
+  // Personajes (PJ): account_id = cuenta a la que pertenece (NULL en el PJ 1, que es la cuenta),
+  // char_slot = número del PJ, char_slots = cuántos PJ puede tener la cuenta, active_char = el último que usó.
+  if (!cols.has('account_id')) conn.exec('ALTER TABLE users ADD COLUMN account_id TEXT');
+  if (!cols.has('char_slot')) conn.exec('ALTER TABLE users ADD COLUMN char_slot INTEGER NOT NULL DEFAULT 1');
+  if (!cols.has('char_slots')) conn.exec('ALTER TABLE users ADD COLUMN char_slots INTEGER NOT NULL DEFAULT 1');
+  if (!cols.has('active_char')) conn.exec('ALTER TABLE users ADD COLUMN active_char TEXT');
+  // auto_dni = 1: DNI creado solo al entrar con Discord; el jugador puede completar sus datos una vez.
+  if (!cols.has('auto_dni')) conn.exec('ALTER TABLE users ADD COLUMN auto_dni INTEGER NOT NULL DEFAULT 0');
+  conn.exec('CREATE INDEX IF NOT EXISTS users_account ON users(account_id)');
 }
 
 const SCHEMA = `
@@ -367,7 +376,7 @@ export function log(actor, action, target, details) {
 export function rpName(u) {
   if (!u) return '';
   if (!u.registered) return u.display_name || u.username;
-  return `${u.first_name} ${u.last_name1}${u.last_name2 ? ' ' + u.last_name2 : ''}`;
+  return [u.first_name, u.last_name1, u.last_name2].filter(Boolean).join(' ');
 }
 
 export function labelOf(u) {

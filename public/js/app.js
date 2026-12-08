@@ -11,6 +11,7 @@ import * as V from './views/assets.js';
 import * as J from './views/joint.js';
 import * as K from './views/corps.js';
 import * as S from './views/section.js';
+import * as PJ from './views/characters.js';
 
 const root = document.getElementById('root');
 // Avisos en tiempo real: la tablet pregunta al servidor cada pocos segundos.
@@ -383,14 +384,17 @@ function renderRegister() {
       <header class="appbar">
         <img src="/img/icon-192.png" alt="" style="width:34px;height:34px;border-radius:50%">
         <div class="appbar-title"><b>Expedición del DNI</b></div>
-        <div class="appbar-right"><button class="btn btn-sm btn-ghost" id="reg-logout">${icon('logout')} Salir</button></div>
+        <div class="appbar-right">${me.chars?.others ? html`<button class="btn btn-sm" id="reg-back">${icon('swap')} Volver a otro PJ</button>` : ''}<button class="btn btn-sm btn-ghost" id="reg-logout">${icon('logout')} Salir</button></div>
       </header>
       <main class="main view-enter">
         <div class="register">
           <div class="card">
             <div class="reg-steps"><div class="on"></div><div class="on"></div><div></div></div>
+            ${me.chars?.slot > 1 ? html`
+            <h1 style="margin:0 0 6px;font-size:24px">Nuevo personaje · PJ ${me.chars.slot} 🎭</h1>
+            <p class="muted" style="margin:0 0 20px;line-height:1.5">Este es un personaje nuevo de tu cuenta: tendrá su propio DNI, dinero, empleo y vehículos. Rellena sus datos: la foto del DNI será la del avatar de Roblox que pongas.</p>` : html`
             <h1 style="margin:0 0 6px;font-size:24px">Hola, ${me.displayName} 👋</h1>
-            <p class="muted" style="margin:0 0 20px;line-height:1.5">Para usar la tablet de <b>${state.config.serverName}</b> necesitas tu DNI. Rellena los datos de tu personaje: la foto del DNI será la de tu avatar de Roblox.</p>
+            <p class="muted" style="margin:0 0 20px;line-height:1.5">Para usar la tablet de <b>${state.config.serverName}</b> necesitas tu DNI. Rellena los datos de tu personaje: la foto del DNI será la de tu avatar de Roblox.</p>`}
             <form class="form" id="reg-form" autocomplete="off">
               <div class="field"><span>Nombre</span><input class="input" name="firstName" maxlength="24" required placeholder="Ej: Carlos"></div>
               <div class="form-row">
@@ -479,6 +483,17 @@ function renderRegister() {
     } finally { btn.disabled = false; }
   });
   document.getElementById('reg-logout').onclick = logout;
+  // PJ nuevo sin DNI todavía: puede volver al último de sus otros personajes.
+  const back = document.getElementById('reg-back');
+  if (back) back.onclick = async () => {
+    back.disabled = true;
+    try {
+      const d = await api('/characters');
+      const other = d.chars.filter((c) => !c.active && !c.locked && c.registered).sort((a, b) => (b.lastLogin || 0) - (a.lastLogin || 0))[0];
+      if (!other) throw new Error('No tienes otro personaje con DNI.');
+      await PJ.switchTo(other.id);
+    } catch (err) { back.disabled = false; toast(err.message, 'danger'); }
+  };
 }
 
 async function logout() {
@@ -513,6 +528,7 @@ const ROUTES = [
   { path: 'taller', title: 'Zona Grúa', view: E.towAlertsView, perm: 'tow', zone: '#a855f7' },
   { path: 'taller/personal', title: 'Zona Grúa · Gruistas', view: E.towStaffView, perm: 'tow', zone: '#a855f7' },
   { path: 'conjunta', title: 'Radio conjunta', view: J.jointView, perm: 'joint', zone: '#14b8a6' },
+  { path: 'personajes', title: 'Mis personajes', view: PJ.charactersView, zone: '#e879f9' },
   { path: 'admin', title: 'Panel de Administración', view: A.usersView, perm: 'admin', zone: '#f2b84b' },
   { path: 'admin/equipo', title: 'Administración · Moderadores', view: A.teamView, perm: 'admin', zone: '#f2b84b' },
   { path: 'admin/registro', title: 'Administración · Registro', view: A.logsView, perm: 'admin', zone: '#f2b84b' },
@@ -617,6 +633,7 @@ function renderShell() {
           ${p.tow ? navItem('taller', 'Zona Grúa', 'logo:mapfre', '#a855f7') : ''}
           ${p.joint ? navItem('conjunta', 'Radio conjunta', 'radio', '#14b8a6') : ''}
           ${p.admin ? html`<div class="nav-sec">Administración</div>${navItem('admin', 'Panel de Administración', 'crown', '#f2b84b', { end: p.owner ? html`<span class="pill pill-gold">${p.mainOwner ? 'Dueño' : 'Control total'}</span>` : '' })}` : ''}
+          ${me.chars?.slots > 1 || me.chars?.count > 1 ? html`<div class="nav-sec">Personajes</div>${navItem('personajes', 'Mis personajes', 'users', '#e879f9', { end: html`<span class="pill pill-pj">PJ ${me.chars.slot}/${me.chars.slots}</span>` })}` : ''}
         </nav>
         <div class="drawer-foot"><a class="nav-item" id="logout"><span class="nav-ico" style="--c:#ef4444">${icon('logout')}</span>Cerrar sesión</a></div>
       </aside>

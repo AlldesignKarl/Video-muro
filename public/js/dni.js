@@ -120,7 +120,7 @@ export function dniCard(d, photo, { flip = true, size = '', id = '' } = {}) {
         <div class="dni-photo">${photo ? html`<img src="${photo}" alt="" referrerpolicy="no-referrer">` : html`<div class="dni-photo-empty">FOTO</div>`}</div>
         <div class="dni-holo"></div>
         <div class="dni-fields">
-          <div class="dni-f"><label>APELLIDOS / SURNAMES</label><div>${ph(d.lastName1, 'PRIMER APELLIDO')}</div><div>${d.lastName2 || raw('&nbsp;')}</div></div>
+          <div class="dni-f"><label>APELLIDOS / SURNAMES</label><div>${ph(d.lastName1, d.dni ? 'POR COMPLETAR' : 'PRIMER APELLIDO')}</div><div>${d.lastName2 || raw('&nbsp;')}</div></div>
           <div class="dni-f"><label>NOMBRE / NAME</label><div>${ph(d.firstName, 'NOMBRE')}</div></div>
           <div class="dni-frow">
             <div class="dni-f"><label>SEXO / SEX</label><div>${ph(d.sex, '-')}</div></div>

@@ -15,15 +15,19 @@ const adminTabs = (active) => tabs([
   ...(state.perms.mainOwner ? [{ key: 'admin/discord', label: 'Discord', icon: 'discord' }] : []),
 ], active);
 
+// Con varios personajes (PJ), los permisos son de la cuenta: «yo» es mi cuenta, juegue con el PJ que juegue.
+const myAcc = () => state.me.accountId || state.me.id;
+const accOf = (u) => u.accountId || u.id;
+const isMe = (u) => accOf(u) === myAcc();
 const roleOf = (u) => (u.mainOwner ? ['Dueño', 'crown'] : u.isOwner ? ['Control total', 'crown'] : u.isAdmin ? ['Moderador', 'star'] : null);
 /** ¿Puedo quitarle el acceso al panel? El propietario a cualquiera; un moderador, a quien añadió él. */
-const canRemoveMod = (u) => u.isAdmin && !u.isOwner && !u.mainOwner && u.id !== state.me.id && (state.perms.owner || u.adminById === state.me.id);
+const canRemoveMod = (u) => u.isAdmin && !u.isOwner && !u.mainOwner && !isMe(u) && (state.perms.owner || u.adminById === myAcc());
 
 // Eliminar cuentas: solo el propietario; a otro propietario, solo el principal; nunca el fijado en la configuración.
-const canDelete = (u) => state.perms.owner && u.id !== state.me.id && !u.fixedOwner && (!(u.isOwner || u.mainOwner) || state.perms.mainOwner);
+const canDelete = (u) => state.perms.owner && !isMe(u) && !u.fixedOwner && (!(u.isOwner || u.mainOwner) || state.perms.mainOwner);
 
 // Echar o bloquear desde Moderadores: solo el propietario (y al de control total, solo el principal).
-const canExpel = (u) => state.perms.owner && u.id !== state.me.id && !u.mainOwner && (!u.isOwner || state.perms.mainOwner);
+const canExpel = (u) => state.perms.owner && !isMe(u) && !u.mainOwner && (!u.isOwner || state.perms.mainOwner);
 
 const MOD_TEXT = (name) => `${name} entrará en el Panel de Administración: podrá ver a todos los jugadores, cambiar empleos, meter a gente en la policía, echar de la tablet y añadir a otros moderadores.`;
 
@@ -35,6 +39,7 @@ const FILTERS = {
   tow: ['Grúa', (u) => u.job.zone === 'tow'],
   civil: ['Civiles', (u) => !u.job.zone],
   admins: ['Moderadores', (u) => u.isAdmin || u.isOwner],
+  chars: ['Con varios PJ', (u) => u.charSlots > 1 || u.charSlot > 1],
   wanted: ['Busca y captura', (u) => u.wanted],
   banned: ['Bloqueados', (u) => u.banned],
   noDni: ['Sin DNI', (u) => !u.registered],
@@ -79,6 +84,8 @@ export async function usersView(el, _p, ctx) {
         <td><div class="flex wrap" style="gap:5px">
           ${roleOf(u) ? html`<span class="pill pill-gold">${icon(roleOf(u)[1])} ${roleOf(u)[0]}</span>` : ''}
           ${u.staff ? html`<span class="pill pill-c" style="--c:${u.staff.color}">${icon('star')} ${u.staff.name}</span>` : ''}
+          ${u.charSlot > 1 ? html`<span class="pill pill-pj" title="Personaje de @${u.accountName}">${icon('users')} PJ ${u.charSlot}${u.charLocked ? ' · bloqueado' : ''}</span>`
+            : u.charSlots > 1 ? html`<span class="pill pill-pj">${icon('users')} ${u.charSlots} PJ</span>` : ''}
           ${u.banned ? html`<span class="pill pill-danger">${icon('ban')} Bloqueado</span>` : ''}
           ${u.wanted ? html`<span class="pill pill-danger">${icon('target')} Busca</span>` : ''}
         </div></td>
@@ -105,7 +112,8 @@ function manage(u, reload, ctx, all = []) {
   const F = state.config.factions;
   const isOwner = state.perms.owner;
   const mainOwner = state.perms.mainOwner;
-  const self = u.id === state.me.id;
+  const self = isMe(u);
+  const isChar = u.charSlot > 1;
   // El dueño principal no se toca; a los de control total solo los gestiona el dueño principal.
   const protectedUser = self || u.mainOwner || (u.isOwner && !mainOwner) || (u.isAdmin && !isOwner);
   // Cargo del servidor: a uno mismo siempre; al dueño principal y a quien tiene control total, solo el dueño principal.
@@ -121,6 +129,7 @@ function manage(u, reload, ctx, all = []) {
           <b style="font-size:18px">${u.name}</b>
           <div class="muted" style="font-size:13px">@${u.username} · ID ${u.id}${u.dni ? ` · DNI ${u.dni}` : ''}</div>
           <div class="flex wrap" style="gap:6px;margin-top:6px">
+            ${isChar ? html`<span class="pill pill-pj">${icon('users')} PJ ${u.charSlot} de @${u.accountName}${u.charLocked ? ' · bloqueado' : ''}</span>` : ''}
             <span class="pill pill-c" style="--c:${u.job.color}">${u.job.rankName} · ${u.job.factionName}</span>
             <span class="pill">${money(u.money)}</span>
             ${u.online ? html`<span class="pill pill-ok">En línea</span>` : ''}
@@ -140,7 +149,17 @@ function manage(u, reload, ctx, all = []) {
         </div>
       </div>
 
-      ${isOwner && canStaff ? html`<div class="card" style="padding:16px">
+      <div class="card" style="padding:16px">
+        <div class="card-head" style="margin-bottom:10px"><h2>${icon('users')} Personajes (PJ)</h2><span class="card-sub">Para quien compra más PJ en el servidor · cada uno con su propio DNI</span></div>
+        <p class="hint" style="margin:0 0 10px">La cuenta de <b>@${u.accountName || u.username}</b> puede tener <b>${u.charSlots || 1}</b> ${(u.charSlots || 1) === 1 ? 'personaje' : 'personajes'} y ya ha creado <b>${u.charCount || 1}</b>. Con 2 o más, le aparece «Mis personajes» abajo del todo en el menú para crear otro DNI y cambiar de PJ cuando quiera.</p>
+        <div class="flex wrap">
+          <div class="pj-slots" id="pj-slots">${[1, 2, 3, 4, 5].map((n) => html`<button type="button" class="btn ${n === (u.charSlots || 1) ? 'on' : ''}" data-slots="${n}">${n} PJ</button>`)}</div>
+          <button type="button" class="btn btn-primary" id="save-slots">${icon('check')} Guardar personajes</button>
+        </div>
+        ${(u.charCount || 1) > 1 ? html`<p class="hint" style="margin:10px 0 0">Si le quitas PJ, los que sobran no se borran: se quedan bloqueados hasta que se los vuelvas a dar.</p>` : ''}
+      </div>
+
+      ${isOwner && canStaff && !isChar ? html`<div class="card" style="padding:16px">
         <div class="card-head" style="margin-bottom:10px"><h2>${icon('star')} Cargo en el servidor</h2><span class="card-sub">Sueldo extra que cobra con cada nómina, aparte de su empleo</span></div>
         <div class="faction-pick staff-pick">
           <label><input type="radio" name="staff" value="" ${!u.staff ? 'checked' : ''}><span style="--c:#94a3b8">Sin cargo</span></label>
@@ -158,11 +177,11 @@ function manage(u, reload, ctx, all = []) {
         </div>
       </div>` : ''}
 
-      ${isOwner && !self && (!u.mainOwner || mainOwner) ? html`<div class="card" style="padding:16px">
+      ${isOwner && !self && !isChar && (u.charCount || 1) <= 1 && (!u.mainOwner || mainOwner) ? html`<div class="card" style="padding:16px">
         <div class="card-head" style="margin-bottom:10px"><h2>${icon('refresh')} Recuperar cuenta</h2><span class="card-sub">Si entró con otra cuenta de Discord: pasa todo lo de esta cuenta a la nueva</span></div>
         <p class="hint" style="margin:0 0 10px">Se pasan el DNI, el dinero, el empleo, los vehículos, las licencias, las multas y los permisos. Esta cuenta (${u.name}, @${u.username}) se borra después.</p>
         <div class="flex wrap">
-          <select class="input grow" name="mergeInto" style="min-width:220px"><option value="">Elige la cuenta nueva…</option>${all.filter((x) => x.id !== u.id).map((x) => html`<option value="${x.id}">${x.name} · @${x.username}${x.registered ? '' : ' · sin DNI'}</option>`)}</select>
+          <select class="input grow" name="mergeInto" style="min-width:220px"><option value="">Elige la cuenta nueva…</option>${all.filter((x) => x.id !== u.id && !(x.charSlot > 1)).map((x) => html`<option value="${x.id}">${x.name} · @${x.username}${x.registered ? '' : ' · sin DNI'}</option>`)}</select>
           <button type="button" class="btn btn-primary" id="merge">${icon('refresh')} Pasar a esa cuenta</button>
         </div>
       </div>` : ''}
@@ -189,8 +208,8 @@ function manage(u, reload, ctx, all = []) {
         </div>
         <p class="hint" style="margin:10px 0 0">«Echar» cierra su sesión al momento. «Bloquear» además le impide volver a entrar hasta que lo desbloquees.</p>
         ${canDelete(u) ? html`<div class="danger-zone">
-          <div class="grow"><b>${icon('trash', 'i-sm')} Eliminar cuenta</b><span>Para cuentas repetidas o antiguas. Se borra para siempre: DNI, dinero, vehículos, licencias y antecedentes. Si es tu cuenta vieja y quieres conservar sus cosas, usa «Recuperar cuenta».</span></div>
-          <button type="button" class="btn btn-solid-danger" id="delete-user">${icon('trash')} Eliminar cuenta</button>
+          <div class="grow"><b>${icon('trash', 'i-sm')} ${isChar ? `Eliminar este PJ` : 'Eliminar cuenta'}</b><span>${isChar ? `Se borra para siempre solo este personaje (PJ ${u.charSlot}): su DNI, dinero, vehículos y licencias. La cuenta y sus otros PJ siguen.` : `Para cuentas repetidas o antiguas. Se borra para siempre: DNI, dinero, vehículos, licencias y antecedentes${(u.charCount || 1) > 1 ? `, y también sus otros ${u.charCount - 1} PJ` : ''}. Si es tu cuenta vieja y quieres conservar sus cosas, usa «Recuperar cuenta».`}</span></div>
+          <button type="button" class="btn btn-solid-danger" id="delete-user">${icon('trash')} ${isChar ? 'Eliminar PJ' : 'Eliminar cuenta'}</button>
         </div>` : ''}
       </div>`,
     onOpen: (form, close) => {
@@ -198,6 +217,26 @@ function manage(u, reload, ctx, all = []) {
       form.querySelectorAll('input[name=faction]').forEach((r) => {
         r.onchange = () => { form.rank.innerHTML = rankOptions(r.value, 0).map(String).join(''); };
       });
+      let slots = u.charSlots || 1;
+      form.querySelectorAll('[data-slots]').forEach((b) => {
+        b.onclick = () => {
+          slots = Number(b.dataset.slots);
+          form.querySelectorAll('[data-slots]').forEach((x) => x.classList.toggle('on', x === b));
+        };
+      });
+      form.querySelector('#save-slots').onclick = async () => {
+        const before = u.charSlots || 1;
+        if (slots === before) return toast(`Ya tiene ${slots} ${slots === 1 ? 'personaje' : 'personajes'}.`, 'info');
+        if (slots < before && slots < (u.charCount || 1) && !await confirmDialog({
+          title: 'Quitar personajes',
+          message: `La cuenta tiene ${u.charCount} PJ creados. Con ${slots} ${slots === 1 ? 'PJ' : 'PJ'}, los que sobran se quedan bloqueados (no se borran) hasta que se los vuelvas a dar.`,
+          confirmText: 'Quitar PJ', danger: true, iconName: 'users',
+        })) return;
+        try {
+          await post(`/admin/users/${encodeURIComponent(u.id)}/slots`, { slots });
+          await after(`@${u.accountName || u.username} ahora puede tener ${slots} ${slots === 1 ? 'personaje' : 'personajes'}`);
+        } catch (e) { toast(e.message, 'danger'); }
+      };
       form.querySelector('#see-file')?.addEventListener('click', () => { close(); ctx.go(`policia/persona/${u.id}`); });
       form.querySelector('#save-staff')?.addEventListener('click', async () => {
         try {
@@ -257,8 +296,8 @@ function manage(u, reload, ctx, all = []) {
         try { await post(`/admin/users/${encodeURIComponent(u.id)}/ban`, { banned: v }); await after(v ? `${u.name} bloqueado` : `${u.name} desbloqueado`); } catch (ex) { toast(ex.message, 'danger'); }
       });
       form.querySelector('#delete-user')?.addEventListener('click', async () => {
-        if (!await confirmDialog({ title: 'Eliminar cuenta', message: `Se borrará la cuenta de ${u.name} (@${u.username})${u.dni ? ` con el DNI ${u.dni}` : ''}, su dinero, vehículos, licencias y antecedentes. No se puede deshacer.`, confirmText: 'Eliminar para siempre', danger: true, iconName: 'trash' })) return;
-        try { await post(`/admin/users/${encodeURIComponent(u.id)}/delete`); await after(`Cuenta de ${u.name} eliminada`); } catch (e) { toast(e.message, 'danger'); }
+        if (!await confirmDialog({ title: isChar ? 'Eliminar PJ' : 'Eliminar cuenta', message: isChar ? `Se borrará el personaje ${u.name} (PJ ${u.charSlot} de @${u.accountName})${u.dni ? ` con el DNI ${u.dni}` : ''}, su dinero, vehículos y licencias. No se puede deshacer.` : `Se borrará la cuenta de ${u.name} (@${u.username})${u.dni ? ` con el DNI ${u.dni}` : ''}${(u.charCount || 1) > 1 ? ` y sus otros ${u.charCount - 1} PJ` : ''}, su dinero, vehículos, licencias y antecedentes. No se puede deshacer.`, confirmText: 'Eliminar para siempre', danger: true, iconName: 'trash' })) return;
+        try { await post(`/admin/users/${encodeURIComponent(u.id)}/delete`); await after(isChar ? `PJ ${u.charSlot} de @${u.accountName} eliminado` : `Cuenta de ${u.name} eliminada`); } catch (e) { toast(e.message, 'danger'); }
       });
       form.querySelector('#reset')?.addEventListener('click', async () => {
         if (!await confirmDialog({ title: 'Anular DNI', message: `${u.name} tendrá que volver a sacarse el DNI. Su historial policial, dinero y empleo se mantienen.`, confirmText: 'Anular DNI', danger: true, iconName: 'id' })) return;
@@ -273,7 +312,7 @@ function manage(u, reload, ctx, all = []) {
    Registro de actividad
    ========================================================= */
 const ACTIONS = {
-  login: ['Inicio de sesión', '#64748b'], dni_expedido: ['DNI expedido', '#7c9bff'], dni_anulado: ['DNI anulado', '#ef4444'],
+  login: ['Inicio de sesión', '#64748b'], dni_expedido: ['DNI expedido', '#7c9bff'], dni_completado: ['DNI completado', '#7c9bff'], dni_anulado: ['DNI anulado', '#ef4444'],
   multa: ['Multa', '#f59e0b'], multa_pagada: ['Multa pagada', '#22c55e'], multa_anulada: ['Multa anulada', '#94a3b8'], multa_borrado: ['Multa borrada', '#94a3b8'],
   arresto: ['Arresto', '#ef4444'], arresto_borrado: ['Arresto borrado', '#94a3b8'], incautacion: ['Incautación', '#a855f7'], incautacion_borrado: ['Incautación borrada', '#94a3b8'],
   busca_y_captura: ['Busca y captura', '#ef4444'], fin_busca_y_captura: ['Fin busca y captura', '#22c55e'], orden_busca_captura: ['Orden de busca', '#ef4444'], retirar_busca_captura: ['Orden retirada', '#22c55e'],
@@ -282,6 +321,7 @@ const ACTIONS = {
   bizum: ['Bizum', '#22c55e'], cambio_empleo: ['Cambio de empleo', '#a855f7'], ajuste_dinero: ['Ajuste de dinero', '#f2b84b'],
   expulsado: ['Expulsado', '#ef4444'], bloqueado: ['Bloqueado', '#ef4444'], desbloqueado: ['Desbloqueado', '#22c55e'],
   acceso_admin: ['Nuevo moderador', '#f2b84b'], quitar_admin: ['Moderador retirado', '#f2b84b'], cuenta_recuperada: ['Cuenta recuperada', '#22c55e'], cuenta_borrada: ['Cuenta eliminada', '#ef4444'],
+  pj_slots: ['Personajes (PJ)', '#e879f9'], pj_creado: ['PJ creado', '#e879f9'], pj_cambio: ['Cambio de PJ', '#c084fc'], pj_borrado: ['PJ eliminado', '#ef4444'],
   discord_conectado: ['Discord conectado', '#5865f2'], discord_desconectado: ['Discord desconectado', '#94a3b8'],
   cargo_staff: ['Cargo del servidor', '#38bdf8'], acceso_propietario: ['Control total', '#f2b84b'], quitar_propietario: ['Control total retirado', '#f2b84b'], propietario: ['Propietario', '#f2b84b'],
   vehiculo_matriculado: ['Matriculación', '#38bdf8'], vehiculo_baja: ['Baja de vehículo', '#94a3b8'],
@@ -296,11 +336,11 @@ export async function teamView(el, _p, ctx) {
   let users = await api('/admin/users');
   let q = '';
   const draw = () => {
-    const team = users.filter((u) => u.isAdmin || u.isOwner || u.mainOwner)
+    const team = users.filter((u) => !(u.charSlot > 1) && (u.isAdmin || u.isOwner || u.mainOwner))
       .sort((a, b) => (b.mainOwner - a.mainOwner) || (b.isOwner - a.isOwner) || a.name.localeCompare(b.name));
     const term = q.trim().toLowerCase();
     const found = term.length < 2 ? [] : users
-      .filter((u) => !u.isAdmin && !u.isOwner && !u.mainOwner && !u.banned)
+      .filter((u) => !(u.charSlot > 1) && !u.isAdmin && !u.isOwner && !u.mainOwner && !u.banned)
       .filter((u) => [u.name, u.username, u.displayName, u.dni, u.roblox, u.id].join(' ').toLowerCase().includes(term))
       .slice(0, 8);
     el.innerHTML = html`
@@ -323,7 +363,7 @@ export async function teamView(el, _p, ctx) {
           <div class="card-head"><h2>${icon('key')} Equipo del panel</h2><span class="card-sub">${team.length} con acceso</span></div>
           <div class="list">${team.map((u) => html`<div class="person-row">
             <img class="avatar" src="${u.avatar}" alt="" referrerpolicy="no-referrer">
-            <div class="grow"><b>${u.name}${u.id === state.me.id ? ' (tú)' : ''}</b><span>@${u.username}${u.adminBy && !u.isOwner ? ` · lo añadió ${u.adminBy}` : ''}</span></div>
+            <div class="grow"><b>${u.name}${isMe(u) ? ' (tú)' : ''}</b><span>@${u.username}${u.adminBy && !u.isOwner ? ` · lo añadió ${u.adminBy}` : ''}</span></div>
             <span class="pill pill-gold">${icon(roleOf(u)[1])} ${roleOf(u)[0]}</span>
             ${canRemoveMod(u) || canExpel(u) ? html`<div class="team-actions">
               ${canRemoveMod(u) ? html`<button class="btn btn-sm" data-remove="${u.id}" title="Deja de ver el panel, pero sigue jugando">${icon('x', 'i-sm')} Quitar</button>` : ''}
@@ -419,26 +459,64 @@ export async function logsView(el, _p, ctx) {
 export async function discordView(el, _p, ctx) {
   el.innerHTML = loading();
   let st = await api('/admin/discord');
+  const editing = { dni: false, pj: false };
+  // Estado de cada tipo de aviso: 'dni' (DNI nuevos) y 'pj' (personajes dados por la moderación).
+  const info = (kind) => (kind === 'dni'
+    ? { connected: st.connected, webhook: st.webhook, env: st.source === 'env', own: true }
+    : { connected: st.pj.connected, webhook: st.pj.webhook, env: false, own: st.pj.own });
+  const formHtml = (kind, canCancel) => html`
+    <form class="form" data-form="${kind}">
+      <label class="field"><span>Enlace del webhook del canal</span>
+        <input class="input" name="webhook" type="password" autocomplete="off" spellcheck="false" placeholder="https://discord.com/api/webhooks/..." required></label>
+      <div class="btn-row" style="margin:0">
+        <button type="submit" class="btn btn-primary">${icon('discord')} Conectar</button>
+        ${canCancel ? html`<button type="button" class="btn btn-ghost" data-cancel="${kind}">Cancelar</button>` : ''}
+      </div>
+    </form>`;
+  const dniCard = () => {
+    const i = info('dni');
+    return html`<div class="card" style="--c:#5865f2">
+      <div class="card-head"><h2>${icon('discord')} Avisos de DNI en Discord</h2>
+        <span class="pill ${i.connected ? 'pill-ok' : ''}">${i.connected ? 'Conectado' : 'Sin conectar'}</span></div>
+      <p class="muted" style="margin-top:0">Cada vez que alguien se saque el DNI en la tablet (también el de un PJ nuevo), saldrá su ficha en el canal de Discord que elijas: nombre, número de DNI, fecha de nacimiento, su Roblox con foto y su usuario de Discord.</p>
+      ${i.connected && !editing.dni ? html`
+        <div class="form-info">${icon('check')} Publicando en el webhook <code style="word-break:break-all">${i.webhook}</code>${i.env ? ' (puesto en Vercel)' : ''}</div>
+        <div class="btn-row mt">
+          <button class="btn btn-primary" data-test="dni">${icon('send')} Enviar prueba</button>
+          ${!i.env ? html`<button class="btn" data-change="dni">${icon('refresh')} Cambiar canal</button><button class="btn btn-danger" data-off="dni">${icon('x')} Desconectar</button>` : ''}
+        </div>` : formHtml('dni', i.connected)}
+    </div>`;
+  };
+  const pjCard = () => {
+    const i = info('pj');
+    return html`<div class="card" style="--c:#e879f9">
+      <div class="card-head"><h2>${icon('users')} Avisos de personajes (PJ)</h2>
+        <span class="pill ${i.own ? 'pill-ok' : i.connected ? 'pill-pj' : ''}">${i.own ? 'Canal propio' : i.connected ? 'Mismo canal que los DNI' : 'Sin conectar'}</span></div>
+      <p class="muted" style="margin-top:0">Cuando la moderación le da (o le quita) personajes a alguien en Administración → Jugadores, saldrá en Discord quién, cuántos PJ tiene ahora y qué moderador lo hizo. Si no eliges un canal aparte, sale en el mismo que los DNI.</p>
+      ${i.own && !editing.pj ? html`
+        <div class="form-info">${icon('check')} Publicando en el webhook <code style="word-break:break-all">${i.webhook}</code></div>
+        <div class="btn-row mt">
+          <button class="btn btn-primary" data-test="pj">${icon('send')} Enviar prueba</button>
+          <button class="btn" data-change="pj">${icon('refresh')} Cambiar canal</button>
+          <button class="btn btn-danger" data-off="pj">${icon('x')} Usar el canal de los DNI</button>
+        </div>`
+        : editing.pj || !i.connected ? formHtml('pj', i.connected) : html`
+        <div class="btn-row">
+          <button class="btn btn-primary" data-test="pj">${icon('send')} Enviar prueba</button>
+          <button class="btn" data-change="pj">${icon('plus')} Usar otro canal para los PJ</button>
+        </div>`}
+    </div>`;
+  };
   const draw = () => {
     el.innerHTML = html`
       ${banner()}
       ${adminTabs('admin/discord')}
       <div class="grid grid-2">
-        <div class="card" style="--c:#5865f2">
-          <div class="card-head"><h2>${icon('discord')} Avisos de DNI en Discord</h2>
-            <span class="pill ${st.connected ? 'pill-ok' : ''}">${st.connected ? 'Conectado' : 'Sin conectar'}</span></div>
-          <p class="muted" style="margin-top:0">Cada vez que alguien se saque el DNI en la tablet, saldrá su ficha en el canal de Discord que elijas: nombre, número de DNI, fecha de nacimiento, su Roblox con foto y su usuario de Discord.</p>
-          ${st.connected ? html`
-            <div class="form-info">${icon('check')} Publicando en el webhook <code style="word-break:break-all">${st.webhook}</code>${st.source === 'env' ? ' (puesto en Vercel)' : ''}</div>
-            <div class="btn-row mt">
-              <button class="btn btn-primary" id="dc-test">${icon('send')} Enviar prueba</button>
-              ${st.source !== 'env' ? html`<button class="btn" id="dc-change">${icon('refresh')} Cambiar canal</button><button class="btn btn-danger" id="dc-off">${icon('x')} Desconectar</button>` : ''}
-            </div>` : formHtml()}
-        </div>
+        <div class="grid">${dniCard()}${pjCard()}</div>
         <div class="card">
           <div class="card-head"><h2>${icon('info')} Cómo sacar el enlace del webhook</h2></div>
           <ol class="steps">
-            <li>En Discord, pasa el ratón por el canal donde quieres los DNI (por ejemplo <b>#dni</b>) y pulsa la ruedita <b>Editar canal</b>.</li>
+            <li>En Discord, pasa el ratón por el canal donde quieres los avisos (por ejemplo <b>#dni</b> o <b>#personajes</b>) y pulsa la ruedita <b>Editar canal</b>.</li>
             <li>Entra en <b>Integraciones</b> → <b>Webhooks</b> → <b>Nuevo webhook</b>.</li>
             <li>Ponle de nombre y foto los de tu bot (así parece que lo publica él) y pulsa <b>Copiar URL del webhook</b>.</li>
             <li>Pégalo aquí y pulsa <b>Conectar</b>. Saldrá un mensaje de prueba en el canal.</li>
@@ -448,34 +526,36 @@ export async function discordView(el, _p, ctx) {
       </div>`;
     bind();
   };
-  const formHtml = () => html`
-    <form class="form" id="dc-form">
-      <label class="field"><span>Enlace del webhook del canal</span>
-        <input class="input" name="webhook" type="password" autocomplete="off" spellcheck="false" placeholder="https://discord.com/api/webhooks/..." required></label>
-      <div class="btn-row" style="margin:0">
-        <button type="submit" class="btn btn-primary">${icon('discord')} Conectar</button>
-        ${st.connected ? html`<button type="button" class="btn btn-ghost" id="dc-cancel">Cancelar</button>` : ''}
-      </div>
-    </form>`;
   const bind = () => {
-    const form = el.querySelector('#dc-form');
-    if (form) form.onsubmit = async (e) => {
-      e.preventDefault();
-      const b = form.querySelector('[type=submit]'); b.disabled = true;
-      try { st = await post('/admin/discord', { webhook: form.webhook.value }); toast('Discord conectado: mira el canal, ha salido un mensaje.', 'success'); draw(); } catch (ex) { toast(ex.message, 'danger'); b.disabled = false; }
-    };
-    el.querySelector('#dc-cancel')?.addEventListener('click', draw);
-    el.querySelector('#dc-change')?.addEventListener('click', () => {
-      const card = el.querySelector('.card'); card.querySelector('.form-info').remove(); card.querySelector('.btn-row').outerHTML = formHtml(); bind();
+    el.querySelectorAll('[data-form]').forEach((form) => {
+      const kind = form.dataset.form;
+      form.onsubmit = async (e) => {
+        e.preventDefault();
+        const b = form.querySelector('[type=submit]'); b.disabled = true;
+        try {
+          st = await post('/admin/discord', { webhook: form.webhook.value, kind });
+          editing[kind] = false;
+          toast('Discord conectado: mira el canal, ha salido un mensaje.', 'success'); draw();
+        } catch (ex) { toast(ex.message, 'danger'); b.disabled = false; }
+      };
     });
-    el.querySelector('#dc-test')?.addEventListener('click', async (e) => {
-      e.currentTarget.disabled = true;
-      try { await post('/admin/discord/test'); toast('Prueba enviada: mira el canal de Discord.', 'success'); } catch (ex) { toast(ex.message, 'danger'); }
-      draw();
+    el.querySelectorAll('[data-cancel]').forEach((b) => { b.onclick = () => { editing[b.dataset.cancel] = false; draw(); }; });
+    el.querySelectorAll('[data-change]').forEach((b) => { b.onclick = () => { editing[b.dataset.change] = true; draw(); }; });
+    el.querySelectorAll('[data-test]').forEach((b) => {
+      b.onclick = async () => {
+        b.disabled = true;
+        try { await post('/admin/discord/test', { kind: b.dataset.test }); toast('Prueba enviada: mira el canal de Discord.', 'success'); } catch (ex) { toast(ex.message, 'danger'); }
+        b.disabled = false;
+      };
     });
-    el.querySelector('#dc-off')?.addEventListener('click', async () => {
-      if (!await confirmDialog({ title: 'Desconectar Discord', message: 'Los DNI nuevos dejarán de publicarse en Discord.', confirmText: 'Desconectar', danger: true, iconName: 'discord' })) return;
-      try { st = await del('/admin/discord'); toast('Discord desconectado.', 'success'); draw(); } catch (ex) { toast(ex.message, 'danger'); }
+    el.querySelectorAll('[data-off]').forEach((b) => {
+      b.onclick = async () => {
+        const kind = b.dataset.off;
+        if (!await confirmDialog(kind === 'dni'
+          ? { title: 'Desconectar Discord', message: 'Los DNI nuevos dejarán de publicarse en Discord.', confirmText: 'Desconectar', danger: true, iconName: 'discord' }
+          : { title: 'Quitar canal de PJ', message: 'Los avisos de personajes volverán a salir en el canal de los DNI (si está conectado).', confirmText: 'Quitar canal', iconName: 'users' })) return;
+        try { st = await del(`/admin/discord?kind=${kind}`); toast(kind === 'dni' ? 'Discord desconectado.' : 'Los avisos de PJ van ahora al canal de los DNI.', 'success'); draw(); } catch (ex) { toast(ex.message, 'danger'); }
+      };
     });
   };
   draw();

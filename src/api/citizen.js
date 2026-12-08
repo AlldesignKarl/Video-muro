@@ -10,6 +10,7 @@ import {
 } from '../util.js';
 import { findRobloxUser, robloxAvatarPath, ROBLOX_NAME_RE } from '../roblox.js';
 import { permsOf } from '../perms.js';
+import { charInfo, accountIdOf } from '../characters.js';
 import { dniOf, jobOf, salaryStatus, staffOf } from './common.js';
 import { notifyWantedChange } from './wanted.js';
 import { serializeAlert } from './alerts.js';
@@ -38,6 +39,9 @@ function meOf(u, perms) {
       unpaid: w.unpaid,
       salary: salaryStatus(u),
       duty: u.duty_status || 'fuera',
+      accountId: accountIdOf(u),
+      chars: charInfo(u),
+      dniAuto: !!u.auto_dni,
     },
     perms,
   };
@@ -73,6 +77,7 @@ citizen.get('/me', asyncRoute(async (req, res) => {
       }
     } catch (err) { console.error('No se pudo comprobar el DNI en los datos nuevos:', err.message); }
   }
+  if (!req.user.registered) await autoDni(req, res);
   const u = await linkRobloxLater(req.user);
   res.json({ authenticated: true, ...base, ...meOf(u, req.perms) });
 }));
@@ -97,10 +102,8 @@ citizen.get('/roblox/lookup', requireAuth, asyncRoute(async (req, res) => {
 }));
 
 /* ---------- Expedición del DNI ---------- */
-citizen.post('/register', requireAuth, asyncRoute(async (req, res) => {
-  const u = req.user;
-  if (u.registered) throw bad('Ya tienes DNI.');
-  const b = req.body || {};
+// Datos del formulario del DNI (los mismos al sacarlo y al completarlo). Comprueba el usuario de Roblox.
+async function readDniForm(b = {}) {
   const firstName = personName(b.firstName, 'Nombre');
   const lastName1 = personName(b.lastName1, 'Primer apellido');
   const lastName2 = b.lastName2 ? personName(b.lastName2, 'Segundo apellido') : '';
@@ -127,27 +130,85 @@ citizen.post('/register', requireAuth, asyncRoute(async (req, res) => {
     if (err instanceof HttpError) throw err;
     console.error('No se pudo comprobar el usuario de Roblox:', err.message);
   }
-  if (q.user(u.id).registered) throw bad('Ya tienes DNI.');
-  // El DNI se guarda al momento (no en el guardado agrupado del modo ahorro): si otra copia del
-  // servidor guardó a la vez, la petición falla con «reintentar» y la tablet lo repite sola.
-  res.locals.saveNow = true;
+  return { firstName, lastName1, lastName2, sex, birth, birthPlace, address, roblox, robloxId };
+}
 
+/** Guarda el DNI nuevo (número, soporte, IBAN...) con estos datos. */
+function issueDni(u, f, { auto = false } = {}) {
   const now = Date.now();
   const expires = new Date(now);
   expires.setFullYear(expires.getFullYear() + 10);
   const firstTime = !u.iban;
-
   db.prepare(`UPDATE users SET registered = 1, first_name = ?, last_name1 = ?, last_name2 = ?, sex = ?, birth_date = ?,
     birth_place = ?, address = ?, roblox = ?, roblox_id = ?, dni = ?, soporte = ?, can = ?, equipo = ?, issued_at = ?, expires_at = ?,
-    iban = COALESCE(iban, ?), money = money + ? WHERE id = ?`)
-    .run(firstName, lastName1, lastName2, sex, birth, birthPlace, address, roblox, robloxId, generateDni(), generateSoporte(),
-      generateCan(), generateEquipo(), now, expires.getTime(), generateIban(), firstTime ? rules.startingMoney : 0, u.id);
+    iban = COALESCE(iban, ?), money = money + ?, auto_dni = ? WHERE id = ?`)
+    .run(f.firstName, f.lastName1, f.lastName2, f.sex, f.birth, f.birthPlace, f.address, f.roblox, f.robloxId, generateDni(), generateSoporte(),
+      generateCan(), generateEquipo(), now, expires.getTime(), generateIban(), firstTime ? rules.startingMoney : 0, auto ? 1 : 0, u.id);
   if (firstTime) addTransaction(u.id, rules.startingMoney, 'ingreso', 'Ayuda de bienvenida a Castelldefels');
-  const fresh = q.user(u.id);
+  return q.user(u.id);
+}
+
+// Nombre para el DNI automático a partir del nombre de Discord: «carlos garcia_99» → Carlos / Garcia.
+const capital = (w) => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase();
+function namesFromDiscord(u) {
+  const words = (src) => String(src || '').normalize('NFC').replace(/[^\p{L}\s'-]+/gu, ' ').split(/\s+/).map((w) => w.replace(/^['-]+|['-]+$/g, '')).filter((w) => w.length > 1);
+  let w = words(u.display_name);
+  if (!w.length) w = words(u.username);
+  if (!w.length) w = ['Ciudadano'];
+  return { firstName: capital(w[0]).slice(0, 24), lastName1: w.slice(1, 3).map(capital).join(' ').slice(0, 24) };
+}
+
+/**
+ * DNI automático: quien entra con Discord ya tiene su DNI sin rellenar nada (con su nombre de Discord,
+ * 18 años y nacido en Castelldefels). Luego puede completar sus datos una vez desde su DNI.
+ * Solo para el PJ 1 de cuentas de Discord; los PJ nuevos se crean con el formulario.
+ */
+async function autoDni(req, res) {
+  const u = req.user;
+  if (u.registered || u.account_id || u.guest) return u;
+  res.locals.saveNow = true;
+  const birth = new Date();
+  birth.setFullYear(birth.getFullYear() - 18);
+  birth.setDate(birth.getDate() - 1);
+  const fresh = issueDni(u, {
+    ...namesFromDiscord(u), lastName2: '', sex: 'M', birth: birth.toISOString().slice(0, 10),
+    birthPlace: 'Castelldefels', address: 'C. Major 1', roblox: null, robloxId: null,
+  }, { auto: true });
+  log(fresh, 'dni_expedido', fresh, `${fresh.dni} · automático al entrar con Discord`);
+  await announceDni(fresh);
+  req.user = fresh;
+  req.perms = permsOf(fresh);
+  return fresh;
+}
+
+citizen.post('/register', requireAuth, asyncRoute(async (req, res) => {
+  const u = req.user;
+  if (u.registered) throw bad('Ya tienes DNI.');
+  const f = await readDniForm(req.body);
+  if (q.user(u.id).registered) throw bad('Ya tienes DNI.');
+  // El DNI se guarda al momento (no en el guardado agrupado del modo ahorro): si otra copia del
+  // servidor guardó a la vez, la petición falla con «reintentar» y la tablet lo repite sola.
+  res.locals.saveNow = true;
+  const fresh = issueDni(u, f);
   log(fresh, 'dni_expedido', fresh, fresh.dni);
   // Ficha en el canal de Discord del servidor (si el propietario lo ha conectado). Se espera
   // (como mucho unos segundos) porque en Vercel lo que queda pendiente tras responder se corta.
   await announceDni(fresh);
+  res.json(meOf(fresh, req.perms));
+}));
+
+/** Completar el DNI automático con los datos de verdad del personaje (una sola vez). Mantiene el número. */
+citizen.post('/dni/complete', requireAuth, requireRegistered, asyncRoute(async (req, res) => {
+  if (!req.user.auto_dni) throw bad('Tu DNI ya está completo. Si hay un error, pide a la moderación que lo anule.');
+  const f = await readDniForm(req.body);
+  if (!q.user(req.user.id).auto_dni) throw bad('Tu DNI ya está completo.');
+  res.locals.saveNow = true;
+  db.prepare(`UPDATE users SET first_name = ?, last_name1 = ?, last_name2 = ?, sex = ?, birth_date = ?, birth_place = ?, address = ?,
+    roblox = ?, roblox_id = ?, auto_dni = 0 WHERE id = ?`)
+    .run(f.firstName, f.lastName1, f.lastName2, f.sex, f.birth, f.birthPlace, f.address, f.roblox, f.robloxId, req.user.id);
+  const fresh = q.user(req.user.id);
+  log(fresh, 'dni_completado', fresh, fresh.dni);
+  await announceDni(fresh, { completed: true });
   res.json(meOf(fresh, req.perms));
 }));
 
@@ -187,6 +248,8 @@ citizen.post('/bank/transfer', requireAuth, requireRegistered, (req, res) => {
   const target = q.userByDni(String(b.dni || '').toUpperCase().trim());
   if (!target) throw bad('No existe ningún ciudadano con ese DNI.');
   if (target.id === req.user.id) throw bad('No puedes enviarte dinero a ti mismo.');
+  // Cada PJ tiene su propio dinero: no se puede pasar dinero de un personaje a otro de la misma cuenta.
+  if (accountIdOf(target) === accountIdOf(req.user)) throw bad('Es otro de tus personajes: no se puede pasar dinero entre tus PJ.');
   tx(() => {
     const u = q.user(req.user.id);
     if (u.money < amount) throw bad('Saldo insuficiente.');

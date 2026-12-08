@@ -198,7 +198,7 @@ export async function personView(el, { id }, ctx) {
             <div class="kv">
               <div><span>DNI</span><b class="mono">${p.dni}</b></div>
               <div><span>Edad</span><b>${age(d.birthDate)} años</b></div>
-              <div><span>Roblox</span><b>${p.roblox}</b></div>
+              <div><span>Roblox</span><b>${p.roblox || "—"}</b></div>
               <div><span>Discord</span><b>@${p.username}</b></div>
               <div><span>Domicilio</span><b>${d.address}</b></div>
               <div><span>Multas sin pagar</span><b style="color:${t.unpaid ? '#fca5a5' : 'inherit'}">${money(t.unpaid)}</b></div>
@@ -432,7 +432,7 @@ export async function wantedView(el, _p, ctx) {
           <div style="min-width:0">
             <div class="wc-tag">SE BUSCA</div>
             <b>${p.name}</b>
-            <div class="muted mono" style="font-size:12.5px">${p.dni} · ${p.roblox}</div>
+            <div class="muted mono" style="font-size:12.5px">${p.dni}${p.roblox ? ` · ${p.roblox}` : ""}</div>
             <div style="margin-top:8px;display:grid;gap:4px;font-size:12.5px">
               ${p.wantedManual ? html`<span>${icon('alert', 'i-sm')} ${p.wantedReason}</span><span class="dim">${p.wantedBy || ''} · ${p.wantedAt ? timeAgo(p.wantedAt) : ''}</span>` : ''}
               ${p.wantedByFines ? html`<span style="color:#fca5a5">${icon('receipt', 'i-sm')} Multas sin pagar: ${money(p.unpaid)}</span>` : ''}

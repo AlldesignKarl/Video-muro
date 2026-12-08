@@ -12,6 +12,7 @@ import { units } from './units.js';
 import { joint } from './joint.js';
 import { corps } from './corps.js';
 import { sections } from './sections.js';
+import { characters } from './characters.js';
 
 export const api = express.Router();
 
@@ -19,7 +20,8 @@ api.use((_req, res, next) => { res.set('Cache-Control', 'no-store'); next(); });
 
 // Sin DNI no se entra en la tablet: hasta sacárselo solo puede ver quién es y hacer el registro.
 // Vale para todos, también moderadores o policías a los que se les dio el puesto antes del DNI.
-const OPEN_WITHOUT_DNI = new Set(['/me', '/register', '/roblox/lookup']);
+// Con varios PJ, el que aún no tiene DNI puede volver a otro de sus personajes.
+const OPEN_WITHOUT_DNI = new Set(['/me', '/register', '/roblox/lookup', '/characters', '/characters/switch']);
 api.use(async (req, res, next) => {
   if (!req.user || req.user.registered || OPEN_WITHOUT_DNI.has(req.path)) return next();
   // Puede que se acabe de sacar el DNI en otra copia del servidor: se recarga antes de negarlo.
@@ -41,6 +43,7 @@ api.use('/', units);
 api.use('/police', policeAssets);
 api.use('/alerts', alerts);
 api.use('/joint', joint);
+api.use('/characters', characters);
 api.use('/corps/sections', sections);
 api.use('/corps', corps);
 api.use('/police', police);

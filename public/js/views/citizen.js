@@ -1,6 +1,6 @@
 // Vistas del ciudadano: DNI, banco, empleo, multas y 112.
 import { state, api, post } from '../api.js';
-import { html, raw, icon, money, dateTime, date, timeAgo, toast, emptyState, duration, age, loading, confirmDialog } from '../ui.js';
+import { html, raw, icon, money, dateTime, date, timeAgo, toast, emptyState, duration, age, loading, confirmDialog, modal } from '../ui.js';
 import { dniCard, bindDniFlip } from '../dni.js';
 import { SERVICE_ICON, factionIcon, alertCard, recordsTable, tabs } from './common.js';
 
@@ -20,6 +20,11 @@ export async function dniView(el, _p, ctx) {
           <button class="btn btn-danger" data-go="112">${icon('siren')} Llamar al 112</button>
         </div>
       </div>
+      ${me.dniAuto ? html`<div class="auto-dni-banner">
+        <div class="adb-ico">${icon('id')}</div>
+        <div class="grow"><b>Tu DNI se ha creado automáticamente</b><span>Lleva tu nombre de Discord y datos de ejemplo. Completa tus apellidos, fecha de nacimiento, sexo y usuario de Roblox (solo se puede hacer una vez).</span></div>
+        <button class="btn btn-primary" id="complete-dni">${icon('check')} Completar mis datos</button>
+      </div>` : ''}
       ${me.wanted ? html`<div class="wanted-banner pulse-red">${icon('target')}<div><b>ESTÁS EN BUSCA Y CAPTURA</b><span>${me.wantedReason || `Tienes ${money(me.unpaid)} en multas sin pagar. Paga tus multas para salir de busca y captura.`}</span></div><button class="btn btn-sm btn-solid-danger" style="margin-left:auto" data-go="multas">Ver multas</button></div>` : ''}
       <div class="home-grid">
         <div>
@@ -38,7 +43,7 @@ export async function dniView(el, _p, ctx) {
             <div class="kv" style="margin-top:0">
               <div><span>DNI</span><b class="mono">${d.dni}</b></div>
               <div><span>Edad</span><b>${age(d.birthDate)} años</b></div>
-              <div><span>Roblox</span><b>${me.roblox}</b></div>
+              <div><span>Roblox</span><b>${me.roblox || "Sin poner"}</b></div>
               <div><span>Discord</span><b>@${me.username}</b></div>
               <div><span>Expedición</span><b>${date(d.issuedAt)}</b></div>
               <div><span>Validez</span><b>${date(d.expiresAt)}</b></div>
@@ -48,6 +53,7 @@ export async function dniView(el, _p, ctx) {
       </div>`;
     bindDniFlip(el);
     el.querySelector('#flip').onclick = () => el.querySelector('#my-dni').classList.toggle('flipped');
+    el.querySelector('#complete-dni')?.addEventListener('click', () => completeDni(draw));
   };
   draw();
   ctx.onEvent = (type) => { if (type === 'me') draw(); };
@@ -306,3 +312,42 @@ export async function emergencyView(el, _p, ctx) {
   ctx.onEvent = async (type) => { if (type === 'me') { mine = await api('/my/alerts'); if (!el.querySelector('#alert-form textarea')?.value) draw(); } };
 }
 
+
+/** Completar el DNI automático con los datos de verdad del personaje (una vez). */
+function completeDni(redraw) {
+  const me = state.me, d = me.dni;
+  const maxBirth = new Date(Date.now() - 16 * 365.25 * 864e5).toISOString().slice(0, 10);
+  modal({
+    title: 'Completar mis datos del DNI', iconName: 'id', color: '#7c9bff', wide: true, submitText: 'Guardar mi DNI',
+    body: html`
+      <p class="hint" style="margin:0 0 14px">Tu número de DNI (<b class="mono">${d.dni}</b>), tu dinero y todo lo demás se quedan igual. Revisa bien los datos: <b>solo se pueden cambiar una vez</b>.</p>
+      <div class="form">
+        <div class="form-row">
+          <div class="field"><span>Nombre</span><input class="input" name="firstName" maxlength="24" required value="${d.firstName}"></div>
+          <div class="field"><span>Primer apellido</span><input class="input" name="lastName1" maxlength="24" required value="${d.lastName1}" placeholder="Ej: García"></div>
+        </div>
+        <div class="form-row">
+          <div class="field"><span>Segundo apellido <em>(opcional)</em></span><input class="input" name="lastName2" maxlength="24" value="${d.lastName2}" placeholder="Ej: López"></div>
+          <div class="field"><span>Sexo</span>
+            <div class="seg"><label><input type="radio" name="sex" value="M" ${d.sex !== 'F' ? 'checked' : ''}><span>Hombre (M)</span></label><label><input type="radio" name="sex" value="F" ${d.sex === 'F' ? 'checked' : ''}><span>Mujer (F)</span></label></div>
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="field"><span>Fecha de nacimiento</span><input class="input" type="date" name="birthDate" required min="1926-01-01" max="${maxBirth}" value="${d.birthDate}"></div>
+          <div class="field"><span>Lugar de nacimiento</span><input class="input" name="birthPlace" maxlength="30" value="${d.birthPlace}"></div>
+        </div>
+        <div class="form-row">
+          <div class="field"><span>Domicilio <em>(opcional)</em></span><input class="input" name="address" maxlength="40" value="${d.address}"></div>
+          <div class="field"><span>Usuario de Roblox</span><input class="input" name="roblox" maxlength="20" required placeholder="Tu usuario en ERLC" autocapitalize="off" spellcheck="false" value="${me.roblox || ''}"><small class="hint">Se usará tu avatar de Roblox como foto.</small></div>
+        </div>
+      </div>`,
+    onSubmit: async (data) => {
+      if (!data.lastName1?.trim()) throw new Error('Pon tu primer apellido.');
+      if (!data.roblox?.trim()) throw new Error('Pon tu usuario de Roblox.');
+      const r = await post('/dni/complete', data);
+      state.me = r.user;
+      toast('¡DNI completado!', 'success');
+      redraw();
+    },
+  });
+}

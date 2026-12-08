@@ -3,6 +3,7 @@ import { settings } from './config.js';
 import { db, q, log } from './db.js';
 import { randomHex, sha256, asyncRoute, safeEqual } from './util.js';
 import { permsOf } from './perms.js';
+import { loginCharOf, accountIdOf, isLocked } from './characters.js';
 
 const SESSION_DAYS = 30;
 const DISCORD = 'https://discord.com/api/v10';
@@ -22,7 +23,9 @@ export function parseCookies(req) {
 
 const cookieOpts = (maxAgeMs) => ({ httpOnly: true, sameSite: 'lax', secure, path: '/', maxAge: maxAgeMs });
 
-function createSession(res, userId) {
+function createSession(res, accountId) {
+  // Se entra con el último personaje (PJ) que usó la cuenta.
+  const userId = loginCharOf(accountId);
   const token = randomHex(32);
   const now = Date.now();
   db.prepare('DELETE FROM sessions WHERE expires_at < ?').run(now);
@@ -31,9 +34,31 @@ function createSession(res, userId) {
   res.cookie('sid', token, cookieOpts(SESSION_DAYS * 864e5));
 }
 
+/** Cierra la tablet a la cuenta entera (todos sus personajes). */
 export function destroySessions(userId) {
-  db.prepare('DELETE FROM sessions WHERE user_id = ?').run(userId);
+  const u = q.user(userId);
+  const acc = u ? accountIdOf(u) : userId;
+  db.prepare('DELETE FROM sessions WHERE user_id IN (SELECT id FROM users WHERE id = ? OR account_id = ?)').run(acc, acc);
 }
+
+/** Cambia el personaje con el que juega esta sesión (y lo recuerda para la próxima vez). */
+export function switchSession(req, charId) {
+  const token = parseCookies(req).sid;
+  if (!token) return false;
+  db.prepare('UPDATE sessions SET user_id = ? WHERE token_hash = ?').run(charId, sha256(token));
+  const c = q.user(charId);
+  db.prepare('UPDATE users SET active_char = ?, last_login = ? WHERE id = ?').run(charId, Date.now(), accountIdOf(c));
+  if (c.account_id) db.prepare('UPDATE users SET last_login = ? WHERE id = ?').run(Date.now(), charId);
+  return true;
+}
+
+/** ¿Puede jugar este personaje? (ni él ni su cuenta bloqueados, y no le han quitado ese PJ) */
+const usable = (u) => {
+  if (!u || u.banned) return false;
+  if (!u.account_id) return true;
+  const acc = q.user(u.account_id);
+  return !!acc && !acc.banned && !isLocked(u);
+};
 
 /** Si no hay ningún propietario configurado, la primera cuenta que entra pasa a serlo. */
 function maybeFirstOwner(userId) {
@@ -50,6 +75,8 @@ function upsertDiscordUser({ id, username, display_name, avatar }) {
   if (existing) {
     db.prepare('UPDATE users SET username = ?, display_name = ?, avatar = ?, last_login = ? WHERE id = ?')
       .run(username, display_name, avatar, now, id);
+    // Los demás personajes de la cuenta llevan el mismo usuario y foto de Discord.
+    db.prepare('UPDATE users SET username = ?, display_name = ?, avatar = ? WHERE account_id = ?').run(username, display_name, avatar, id);
   } else {
     db.prepare('INSERT INTO users (id, username, display_name, avatar, created_at, last_login) VALUES (?, ?, ?, ?, ?, ?)')
       .run(id, username, display_name, avatar, now, now);
@@ -65,7 +92,7 @@ export function sessionUser(req) {
   const s = db.prepare('SELECT * FROM sessions WHERE token_hash = ?').get(sha256(token));
   if (!s || s.expires_at <= Date.now()) return null;
   const user = q.user(s.user_id);
-  return user && !user.banned ? user : null;
+  return usable(user) ? user : null;
 }
 
 /** Middleware: carga req.user desde la cookie de sesión. */
@@ -79,8 +106,16 @@ export async function loadUser(req, res, next) {
       try { await res.locals.resync(); s = find(); } catch (err) { console.error('No se pudo recargar la base de datos:', err.message); }
     }
     if (s && s.expires_at > Date.now()) {
-      const user = q.user(s.user_id);
-      if (user && !user.banned) {
+      let user = q.user(s.user_id);
+      // Si le han quitado ese PJ, vuelve a su PJ 1 en vez de echarle.
+      if (user?.account_id && !usable(user)) {
+        const acc = q.user(user.account_id);
+        if (usable(acc)) {
+          db.prepare('UPDATE sessions SET user_id = ? WHERE token_hash = ?').run(acc.id, s.token_hash);
+          user = acc;
+        }
+      }
+      if (usable(user)) {
         req.user = user;
         req.perms = permsOf(user);
       }
@@ -104,7 +139,7 @@ export function needPerm(test, message) {
       try {
         if (await res.locals.recheck()) {
           const user = q.user(req.user.id);
-          if (!user || user.banned) return res.status(401).json({ error: 'Sesión caducada. Vuelve a iniciar sesión.' });
+          if (!usable(user)) return res.status(401).json({ error: 'Sesión caducada. Vuelve a iniciar sesión.' });
           req.user = user;
           req.perms = permsOf(user);
           if (test(req.perms, req)) return next();
@@ -213,7 +248,7 @@ authRouter.get('/auth/owner', (req, res) => {
     res.cookie('owner_key', String(req.query.key), cookieOpts(30 * 60 * 1000));
     return res.redirect('/?error=owner_login');
   }
-  db.prepare('UPDATE users SET is_owner = 1, is_admin = 1, owner_by = NULL WHERE id = ?').run(req.user.id);
+  db.prepare('UPDATE users SET is_owner = 1, is_admin = 1, owner_by = NULL WHERE id = ?').run(accountIdOf(req.user));
   log(req.user, 'propietario', req.user, 'Acceso de propietario con la clave secreta');
   res.clearCookie('owner_key', { path: '/' });
   res.redirect('/#/admin');
@@ -223,7 +258,7 @@ authRouter.get('/auth/owner', (req, res) => {
 export function claimPendingOwner(req, res, user) {
   const key = parseCookies(req).owner_key;
   if (!key || !settings.ownerKey || !safeEqual(key, settings.ownerKey)) return;
-  db.prepare('UPDATE users SET is_owner = 1, is_admin = 1, owner_by = NULL WHERE id = ?').run(user.id);
+  db.prepare('UPDATE users SET is_owner = 1, is_admin = 1, owner_by = NULL WHERE id = ?').run(accountIdOf(user));
   log(user, 'propietario', user, 'Acceso de propietario con la clave secreta');
   res.clearCookie('owner_key', { path: '/' });
 }

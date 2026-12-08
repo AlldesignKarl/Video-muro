@@ -3,11 +3,12 @@ import { FACTIONS, STAFF_ROLES, settings } from '../config.js';
 import { db, q, addTransaction, log, rpName, tx } from '../db.js';
 import { requireAuth, requireAdmin, requireOwner, destroySessions } from '../auth.js';
 import { sendTo, disconnect, onlineIds } from '../events.js';
-import { str, int, bad, HttpError } from '../util.js';
+import { str, int, bad, HttpError, asyncRoute } from '../util.js';
 import { personSummary, jobOf } from './common.js';
 import { permsOf } from '../perms.js';
 import { storeUsage } from '../store.js';
-import { dniWebhook, saveDniWebhook, maskWebhook, sendWebhook, dniEmbed, WEBHOOK_RE } from '../discord.js';
+import { dniWebhook, saveDniWebhook, pjWebhook, savePjWebhook, maskWebhook, sendWebhook, dniEmbed, pjSlotsEmbed, WEBHOOK_RE, announcePjSlots } from '../discord.js';
+import { accountOf, accountIdOf, charsOf, slotsOf, isLocked, sendToAccount, accountCharIds, MAX_SLOTS } from '../characters.js';
 
 export const admin = express.Router();
 admin.use(requireAuth, requireAdmin, (req, res, next) => {
@@ -19,11 +20,13 @@ admin.use(requireAuth, requireAdmin, (req, res, next) => {
 
 const fmt = (n) => new Intl.NumberFormat('es-ES').format(n) + ' €';
 
-function target(req, { protect = false } = {}) {
-  const u = q.user(String(req.params.id));
+// account: true → se actúa sobre la cuenta (permisos, bloqueos, PJ...) aunque se elija uno de sus personajes.
+function target(req, { protect = false, account = false } = {}) {
+  let u = q.user(String(req.params.id));
   if (!u) throw new HttpError(404, 'Jugador no encontrado.');
+  if (account) u = accountOf(u);
   if (protect) {
-    if (u.id === req.user.id) throw bad('No puedes hacerte esto a ti mismo.');
+    if (accountIdOf(u) === accountIdOf(req.user)) throw bad('No puedes hacerte esto a ti mismo.');
     const tp = permsOf(u);
     if (tp.mainOwner) throw new HttpError(403, 'No se puede actuar sobre el propietario principal.');
     if (tp.owner && !req.perms.mainOwner) throw new HttpError(403, 'Solo el propietario principal puede actuar sobre otros propietarios.');
@@ -36,19 +39,30 @@ admin.get('/users', (req, res) => {
   const online = onlineIds();
   const rows = db.prepare('SELECT * FROM users ORDER BY registered DESC, last_login DESC').all();
   const names = new Map(rows.map((u) => [u.id, rpName(u)]));
+  const byId = new Map(rows.map((u) => [u.id, u]));
+  const charCount = new Map();
+  for (const u of rows) if (u.account_id) charCount.set(u.account_id, (charCount.get(u.account_id) || 0) + 1);
   res.json(rows.map((u) => {
+    // Permisos, bloqueo y número de PJ son de la cuenta (el PJ 1); lo demás, de cada personaje.
+    const acc = (u.account_id && byId.get(u.account_id)) || u;
     const p = permsOf(u);
     return personSummary(u, {
       money: u.money,
-      isAdmin: !!u.is_admin,
-      adminById: u.is_admin ? u.admin_by || null : null,
-      adminBy: u.is_admin && u.admin_by ? names.get(u.admin_by) || null : null,
+      isAdmin: !!acc.is_admin,
+      adminById: acc.is_admin ? acc.admin_by || null : null,
+      adminBy: acc.is_admin && acc.admin_by ? names.get(acc.admin_by) || null : null,
       isOwner: p.owner,
       mainOwner: p.mainOwner,
       // Propietario fijado en la configuración del servidor (OWNER_DISCORD_IDS): no se puede borrar.
       fixedOwner: settings.ownerIds.includes(u.id),
-      banned: !!u.banned,
+      banned: !!acc.banned,
       online: online.has(u.id),
+      accountId: acc.id,
+      accountName: acc.username,
+      charSlot: u.char_slot || 1,
+      charSlots: Math.max(1, Math.min(MAX_SLOTS, acc.char_slots || 1)),
+      charCount: 1 + (charCount.get(acc.id) || 0),
+      charLocked: (u.char_slot || 1) > Math.max(1, Math.min(MAX_SLOTS, acc.char_slots || 1)),
       lastLogin: u.last_login,
       createdAt: u.created_at,
     });
@@ -89,22 +103,25 @@ admin.post('/users/:id/money', (req, res) => {
 });
 
 admin.post('/users/:id/kick', (req, res) => {
-  const u = target(req, { protect: true });
+  const u = target(req, { protect: true, account: true });
+  const ids = accountCharIds(u);
   destroySessions(u.id);
-  disconnect(u.id);
+  for (const id of ids) disconnect(id);
   log(req.user, 'expulsado', u, null);
   res.json({ ok: true });
 });
 
 admin.post('/users/:id/ban', (req, res) => {
-  const u = target(req, { protect: true });
+  const u = target(req, { protect: true, account: true });
   const banned = !!req.body?.banned;
-  db.prepare('UPDATE users SET banned = ? WHERE id = ?').run(banned ? 1 : 0, u.id);
+  const ids = accountCharIds(u);
+  // Se bloquea la cuenta entera: todos sus personajes.
+  db.prepare('UPDATE users SET banned = ? WHERE id = ? OR account_id = ?').run(banned ? 1 : 0, u.id, u.id);
   // Bloquear es echarle del todo: también pierde el acceso al panel y el control total, si los tenía.
   if (banned) db.prepare('UPDATE users SET is_admin = 0, admin_by = NULL, is_owner = 0, owner_by = NULL WHERE id = ?').run(u.id);
   if (banned) {
     destroySessions(u.id);
-    disconnect(u.id);
+    for (const id of ids) disconnect(id);
   }
   log(req.user, banned ? 'bloqueado' : 'desbloqueado', u, null);
   res.json({ ok: true, banned });
@@ -113,18 +130,19 @@ admin.post('/users/:id/ban', (req, res) => {
 // Moderadores: cualquiera del panel puede añadir a otros. Quitar el acceso: el propietario a cualquiera,
 // y un moderador solo a quien haya añadido él.
 admin.post('/users/:id/admin', (req, res) => {
-  const u = target(req);
-  if (u.id === req.user.id) throw bad('No puedes cambiar tu propio acceso.');
+  const u = target(req, { account: true });
+  const me = accountIdOf(req.user);
+  if (u.id === me) throw bad('No puedes cambiar tu propio acceso.');
   if (permsOf(u).owner) throw new HttpError(403, 'Tiene el control total: siempre entra en el panel.');
   const isAdmin = !!req.body?.isAdmin;
   if (isAdmin && u.banned) throw bad('Está bloqueado: desbloquéalo antes de darle acceso.');
-  if (!isAdmin && !req.perms.owner && u.admin_by !== req.user.id) {
+  if (!isAdmin && !req.perms.owner && u.admin_by !== me) {
     throw new HttpError(403, 'Solo puedes quitar el acceso a quien hayas añadido tú. A los demás se lo quita el propietario.');
   }
   if (!!u.is_admin === isAdmin) return res.json({ ok: true, isAdmin });
-  db.prepare('UPDATE users SET is_admin = ?, admin_by = ? WHERE id = ?').run(isAdmin ? 1 : 0, isAdmin ? req.user.id : null, u.id);
+  db.prepare('UPDATE users SET is_admin = ?, admin_by = ? WHERE id = ?').run(isAdmin ? 1 : 0, isAdmin ? me : null, u.id);
   log(req.user, isAdmin ? 'acceso_admin' : 'quitar_admin', u, null);
-  sendTo(u.id, 'me:update', {
+  sendToAccount(u, 'me:update', {
     message: isAdmin ? 'Te han dado acceso al Panel de Administración.' : 'Ya no tienes acceso al Panel de Administración.',
     kind: 'info', refresh: true,
   });
@@ -133,16 +151,16 @@ admin.post('/users/:id/admin', (req, res) => {
 
 // Control total (acceso de propietario). Lo da cualquier propietario; solo el principal lo quita.
 admin.post('/users/:id/owner', requireOwner, (req, res) => {
-  const u = target(req, { protect: true });
+  const u = target(req, { protect: true, account: true });
   const isOwner = !!req.body?.isOwner;
   if (isOwner) {
-    db.prepare('UPDATE users SET is_owner = 1, is_admin = 1, owner_by = ? WHERE id = ?').run(req.user.id, u.id);
+    db.prepare('UPDATE users SET is_owner = 1, is_admin = 1, owner_by = ? WHERE id = ?').run(accountIdOf(req.user), u.id);
   } else {
     if (!req.perms.mainOwner) throw new HttpError(403, 'Solo el propietario principal puede quitar el control total.');
     db.prepare('UPDATE users SET is_owner = 0, owner_by = NULL WHERE id = ?').run(u.id);
   }
   log(req.user, isOwner ? 'acceso_propietario' : 'quitar_propietario', u, null);
-  sendTo(u.id, 'me:update', {
+  sendToAccount(u, 'me:update', {
     message: isOwner ? 'Te han dado el control total de la tablet (acceso de propietario).' : 'Ya no tienes el control total de la tablet.',
     kind: 'info', refresh: true,
   });
@@ -151,17 +169,18 @@ admin.post('/users/:id/owner', requireOwner, (req, res) => {
 
 // Cargo del servidor (Staff, Cofundador, Fundador): sueldo extra en cada nómina. Lo asigna un propietario.
 admin.post('/users/:id/staff', requireOwner, (req, res) => {
-  const u = target(req);
+  // El cargo (y su sueldo extra) es de la cuenta: se cobra en el PJ 1.
+  const u = target(req, { account: true });
   const role = String(req.body?.role || '');
   if (role && !STAFF_ROLES[role]) throw bad('Cargo no válido.');
-  const self = u.id === req.user.id;
+  const self = u.id === accountIdOf(req.user);
   const tp = permsOf(u);
   if (!self && tp.mainOwner && !req.perms.mainOwner) throw new HttpError(403, 'Solo el propietario principal decide su propio cargo.');
   if (!self && tp.owner && !req.perms.mainOwner) throw new HttpError(403, 'Solo el propietario principal puede cambiar el cargo de quien tiene el control total.');
   db.prepare('UPDATE users SET staff_role = ? WHERE id = ?').run(role || null, u.id);
   const r = STAFF_ROLES[role];
   log(req.user, 'cargo_staff', u, r ? `${r.name} · ${r.salary} €` : 'Sin cargo');
-  if (!self) sendTo(u.id, 'me:update', { message: r ? `Ahora eres ${r.name} del servidor: cobrarás ${new Intl.NumberFormat('es-ES').format(r.salary)} € extra con cada nómina.` : 'Ya no tienes cargo en el servidor.', kind: 'info', refresh: true });
+  if (!self) sendToAccount(u, 'me:update', { message: r ? `Ahora eres ${r.name} del servidor: cobrarás ${new Intl.NumberFormat('es-ES').format(r.salary)} € extra con cada nómina.` : 'Ya no tienes cargo en el servidor.', kind: 'info', refresh: true });
   res.json({ ok: true, staff: r ? { key: role, ...r } : null });
 });
 
@@ -183,6 +202,8 @@ admin.post('/users/:id/merge', requireOwner, (req, res) => {
   const to = q.user(String(req.body?.into || ''));
   if (!from || !to) throw new HttpError(404, 'Jugador no encontrado.');
   if (from.id === to.id) throw bad('Elige otra cuenta distinta.');
+  if (from.account_id || to.account_id) throw bad('Eso es un personaje (PJ 2, 3...), no una cuenta. Recuperar cuenta solo funciona entre cuentas.');
+  if (charsOf(from.id).length > 1) throw bad('La cuenta antigua tiene más personajes: no se puede recuperar así.');
   const fp = permsOf(from);
   const tp = permsOf(to);
   if ((fp.mainOwner || tp.mainOwner) && !req.perms.mainOwner) throw new HttpError(403, 'Solo el propietario principal puede recuperar la cuenta del propietario.');
@@ -215,20 +236,55 @@ admin.post('/users/:id/merge', requireOwner, (req, res) => {
 admin.post('/users/:id/delete', requireOwner, (req, res) => {
   const u = q.user(String(req.params.id));
   if (!u) throw new HttpError(404, 'Jugador no encontrado.');
-  if (u.id === req.user.id) throw bad('No puedes borrar tu propia cuenta.');
+  if (u.id === req.user.id || u.id === accountIdOf(req.user)) throw bad('No puedes borrar tu propia cuenta.');
   if (settings.ownerIds.includes(u.id)) throw new HttpError(403, 'Es el propietario fijado en la configuración del servidor: no se puede borrar.');
   const tp = permsOf(u);
   if ((tp.owner || tp.mainOwner) && !req.perms.mainOwner) throw new HttpError(403, 'Solo el propietario principal puede borrar a otro propietario.');
-  log(req.user, 'cuenta_borrada', u, u.dni ? `DNI ${u.dni}` : null);
+  // Borrar una cuenta borra también sus personajes; borrar un PJ solo borra ese PJ.
+  const gone = u.account_id ? [u.id] : accountCharIds(u);
+  log(req.user, u.account_id ? 'pj_borrado' : 'cuenta_borrada', u, [u.dni ? `DNI ${u.dni}` : null, u.account_id ? `PJ ${u.char_slot}` : null].filter(Boolean).join(' · ') || null);
   tx(() => {
-    db.prepare('UPDATE users SET admin_by = NULL WHERE admin_by = ?').run(u.id);
-    db.prepare('UPDATE users SET owner_by = NULL WHERE owner_by = ?').run(u.id);
-    db.prepare('DELETE FROM sessions WHERE user_id = ?').run(u.id);
-    db.prepare('DELETE FROM users WHERE id = ?').run(u.id);
+    for (const id of gone) {
+      db.prepare('UPDATE users SET admin_by = NULL WHERE admin_by = ?').run(id);
+      db.prepare('UPDATE users SET owner_by = NULL WHERE owner_by = ?').run(id);
+      db.prepare('DELETE FROM sessions WHERE user_id = ?').run(id);
+      db.prepare('DELETE FROM users WHERE id = ?').run(id);
+    }
+    if (u.account_id) db.prepare('UPDATE users SET active_char = NULL WHERE id = ? AND active_char = ?').run(u.account_id, u.id);
   });
-  disconnect(u.id);
+  for (const id of gone) disconnect(id);
   res.json({ ok: true });
 });
+
+// Personajes (PJ): cuántos puede tener la cuenta (1 a 5), por ejemplo para quien lo compra en el servidor.
+// Si se le quitan, los PJ que sobran no se borran: se quedan bloqueados hasta que se le vuelvan a dar.
+admin.post('/users/:id/slots', asyncRoute(async (req, res) => {
+  const u = target(req, { account: true });
+  const slots = Number(req.body?.slots);
+  if (!Number.isInteger(slots) || slots < 1 || slots > MAX_SLOTS) throw bad(`Elige entre 1 y ${MAX_SLOTS} personajes.`);
+  if (u.banned && slots > 1) throw bad('Está bloqueado: desbloquéalo antes de darle más PJ.');
+  const before = slotsOf(u);
+  if (before === slots) return res.json({ ok: true, slots });
+  db.prepare('UPDATE users SET char_slots = ? WHERE id = ?').run(slots, u.id);
+  const acc = q.user(u.id);
+  // Quien estaba jugando con un PJ que ahora queda bloqueado vuelve a su PJ 1.
+  const locked = charsOf(acc.id).filter((c) => isLocked(c)).map((c) => c.id);
+  for (const id of locked) {
+    db.prepare('UPDATE sessions SET user_id = ? WHERE user_id = ?').run(acc.id, id);
+    disconnect(id);
+  }
+  if (locked.includes(acc.active_char)) db.prepare('UPDATE users SET active_char = NULL WHERE id = ?').run(acc.id);
+  log(req.user, 'pj_slots', acc, `${before} → ${slots} PJ`);
+  sendToAccount(acc, 'me:update', {
+    message: slots > before
+      ? `¡Ya puedes tener ${slots} personajes! Créalos en «Mis personajes», abajo del todo en el menú.`
+      : `Tu cuenta ahora tiene ${slots} ${slots === 1 ? 'personaje' : 'personajes'}.`,
+    kind: slots > before ? 'success' : 'info', refresh: true,
+  });
+  // Aviso en Discord (si está conectado). No hace fallar el cambio.
+  await announcePjSlots(acc, before, slots, req.user);
+  res.json({ ok: true, slots });
+}));
 
 admin.post('/users/:id/reset-dni', (req, res) => {
   const u = target(req, { protect: true });
@@ -239,43 +295,62 @@ admin.post('/users/:id/reset-dni', (req, res) => {
   res.json({ ok: true });
 });
 
-/* ---------- Discord: avisos de DNI en un canal (solo el propietario principal) ---------- */
+/* ---------- Discord: avisos en canales (solo el propietario principal) ----------
+   kind 'dni' → DNI nuevos. kind 'pj' → personajes dados o quitados por moderación (si no tiene canal
+   propio, salen en el de los DNI). */
 const onlyMainOwner = (req) => { if (!req.perms.mainOwner) throw new HttpError(403, 'Solo el propietario del servidor puede conectar Discord.'); };
-const discordState = () => { const w = dniWebhook(); return { connected: !!w.url, source: w.source, webhook: maskWebhook(w.url) }; };
+const discordState = () => {
+  const w = dniWebhook();
+  const p = pjWebhook();
+  return {
+    connected: !!w.url, source: w.source, webhook: maskWebhook(w.url),
+    pj: { own: p.own, connected: !!p.url, webhook: p.own ? maskWebhook(p.url) : null },
+  };
+};
+const kindOf = (req) => (String(req.body?.kind || req.query.kind || 'dni') === 'pj' ? 'pj' : 'dni');
+const HELLO = {
+  dni: '✅ Tablet de **Castelldefels RP** conectada: aquí saldrán los DNI nuevos.',
+  pj: '✅ Tablet de **Castelldefels RP** conectada: aquí saldrán los personajes (PJ) que dé la moderación.',
+};
 
 admin.get('/discord', (req, res) => { onlyMainOwner(req); res.json(discordState()); });
 
 admin.post('/discord', async (req, res, next) => {
   try {
     onlyMainOwner(req);
+    const kind = kindOf(req);
     const url = String(req.body?.webhook || '').trim();
     if (!WEBHOOK_RE.test(url)) throw bad('Eso no es un enlace de webhook de Discord. Tiene que empezar por https://discord.com/api/webhooks/');
-    if (dniWebhook().source === 'env') throw bad('El webhook está puesto en Vercel (DISCORD_DNI_WEBHOOK): cámbialo allí.');
+    if (kind === 'dni' && dniWebhook().source === 'env') throw bad('El webhook está puesto en Vercel (DISCORD_DNI_WEBHOOK): cámbialo allí.');
     // Se prueba antes de guardarlo, para no dejar puesto un enlace que no funciona.
-    const out = await sendWebhook(url, { content: '✅ Tablet de **Castelldefels RP** conectada: aquí saldrán los DNI nuevos.' });
+    const out = await sendWebhook(url, { content: HELLO[kind] });
     if (!out.ok) throw bad(`No se pudo publicar en ese canal: ${out.error}.`);
-    saveDniWebhook(url, req.user.id);
-    log(req.user, 'discord_conectado', null, 'Avisos de DNI');
+    (kind === 'pj' ? savePjWebhook : saveDniWebhook)(url, req.user.id);
+    log(req.user, 'discord_conectado', null, kind === 'pj' ? 'Avisos de PJ' : 'Avisos de DNI');
     res.json(discordState());
   } catch (err) { next(err); }
 });
 
 admin.delete('/discord', (req, res) => {
   onlyMainOwner(req);
-  if (dniWebhook().source === 'env') throw bad('El webhook está puesto en Vercel (DISCORD_DNI_WEBHOOK): quítalo allí.');
-  saveDniWebhook(null, req.user.id);
-  log(req.user, 'discord_desconectado', null, 'Avisos de DNI');
+  const kind = kindOf(req);
+  if (kind === 'dni' && dniWebhook().source === 'env') throw bad('El webhook está puesto en Vercel (DISCORD_DNI_WEBHOOK): quítalo allí.');
+  (kind === 'pj' ? savePjWebhook : saveDniWebhook)(null, req.user.id);
+  log(req.user, 'discord_desconectado', null, kind === 'pj' ? 'Avisos de PJ' : 'Avisos de DNI');
   res.json(discordState());
 });
 
-/** Publica de prueba la ficha del DNI del propio propietario. */
+/** Mensaje de prueba: la ficha del DNI del propio propietario, o un aviso de PJ de ejemplo. */
 admin.post('/discord/test', async (req, res, next) => {
   try {
     onlyMainOwner(req);
-    const { url } = dniWebhook();
+    const kind = kindOf(req);
+    const { url } = kind === 'pj' ? pjWebhook() : dniWebhook();
     if (!url) throw bad('Primero conecta un canal.');
     const me = q.user(req.user.id);
-    const embed = me.registered ? await dniEmbed(me) : { title: '🪪 Prueba', description: 'Así saldrán los DNI nuevos.', color: 0x2f6bff };
+    const acc = accountOf(me);
+    const embed = kind === 'pj' ? pjSlotsEmbed(acc, slotsOf(acc), Math.min(MAX_SLOTS, slotsOf(acc) + 1), me)
+      : me.registered ? await dniEmbed(me) : { title: '🪪 Prueba', description: 'Así saldrán los DNI nuevos.', color: 0x2f6bff };
     const out = await sendWebhook(url, { content: '🧪 Mensaje de prueba desde el panel:', embeds: [embed] });
     if (!out.ok) throw bad(`No se pudo publicar: ${out.error}.`);
     res.json({ ok: true });

@@ -1,12 +1,15 @@
 import { settings, factionOf, SERVICES } from './config.js';
+import { q } from './db.js';
 
 /** Permisos de un usuario según su facción y si es admin/propietario. */
 export function permsOf(user) {
-  const owner = settings.ownerIds.includes(user.id) || !!user.is_owner;
+  // Propietario, moderador y cargo son de la cuenta: valen igual con cualquiera de sus personajes (PJ).
+  const acc = user.account_id ? q.user(user.account_id) || user : user;
+  const owner = settings.ownerIds.includes(acc.id) || !!acc.is_owner;
   // Propietario principal: el configurado o el que no recibió el control de otro. Los demás propietarios
   // (control total dado desde el panel) pueden hacer de todo salvo actuar sobre el principal.
-  const mainOwner = settings.ownerIds.includes(user.id) || (!!user.is_owner && !user.owner_by);
-  const admin = owner || !!user.is_admin;
+  const mainOwner = settings.ownerIds.includes(acc.id) || (!!acc.is_owner && !acc.owner_by);
+  const admin = owner || !!acc.is_admin;
   const faction = factionOf(user);
   // Las zonas de servicio van SOLO por el puesto de trabajo, también para el propietario y la
   // administración: un agente de la CNP solo ve la Zona Policial, un sanitario la de Emergencias...

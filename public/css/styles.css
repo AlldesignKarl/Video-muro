@@ -968,3 +968,39 @@ table.table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
 /* Pasos numerados (Discord en el panel) */
 .steps { margin: 0 0 14px; padding-left: 22px; display: grid; gap: 8px; color: var(--muted); font-size: 14px; line-height: 1.5; }
 .steps b { color: var(--text); }
+
+/* ---------- Mis personajes (PJ) ---------- */
+.pill-pj { background: rgba(232, 121, 249, .16); color: #f0abfc; }
+.pj-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 14px; }
+.pj-card { position: relative; display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center;
+  padding: 18px 16px 16px; border-radius: 18px; background: var(--surface);
+  border: 1px solid var(--line); }
+.pj-card .btn-block { margin-top: auto; }
+.pj-active { border-color: rgba(34, 197, 94, .55); box-shadow: 0 0 0 1px rgba(34, 197, 94, .25), 0 10px 30px -12px rgba(34, 197, 94, .35); }
+.pj-locked { opacity: .55; }
+.pj-empty { border-style: dashed; border-color: rgba(232, 121, 249, .4); background: rgba(232, 121, 249, .05); }
+.pj-num { align-self: stretch; display: flex; align-items: center; justify-content: center; gap: 6px; flex-wrap: wrap;
+  font-size: 12px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: #f0abfc; }
+.pj-avatar { width: 84px; height: 84px; border-radius: 50%; object-fit: cover; background: rgba(255, 255, 255, .06);
+  border: 3px solid rgba(255, 255, 255, .1); }
+.pj-active .pj-avatar { border-color: rgba(34, 197, 94, .7); }
+.pj-plus { width: 84px; height: 84px; border-radius: 50%; display: grid; place-items: center; color: #f0abfc;
+  background: rgba(232, 121, 249, .12); border: 2px dashed rgba(232, 121, 249, .45); }
+.pj-plus .i { width: 34px; height: 34px; }
+.pj-name { font-size: 17px; }
+.pj-dni { font-family: ui-monospace, monospace; font-size: 13px; color: #a5b8ff; }
+.pj-stats { align-self: stretch; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 4px 0; }
+.pj-stats div { padding: 8px; border-radius: 12px; background: rgba(255, 255, 255, .04); display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.pj-stats span { font-size: 11px; color: var(--muted, #94a3b8); }
+.pj-stats b { font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pj-slots { display: flex; gap: 8px; flex-wrap: wrap; }
+.pj-slots button { min-width: 52px; }
+.pj-slots button.on { background: #c026d3; border-color: #c026d3; color: #fff; }
+
+/* ---------- DNI automático: aviso para completar los datos ---------- */
+.auto-dni-banner { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; padding: 14px 18px; margin-bottom: 16px; border-radius: 16px;
+  background: linear-gradient(90deg, rgba(79, 124, 255, .25), rgba(79, 124, 255, .07)); border: 1px solid rgba(124, 155, 255, .5); }
+.auto-dni-banner .adb-ico { width: 44px; height: 44px; border-radius: 12px; display: grid; place-items: center; background: rgba(124, 155, 255, .2); color: #a5b8ff; flex: none; }
+.auto-dni-banner .grow { min-width: 220px; }
+.auto-dni-banner b { display: block; color: #dbe4ff; }
+.auto-dni-banner span { font-size: 13px; color: #a5b8ff; }
