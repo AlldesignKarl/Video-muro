@@ -32,7 +32,7 @@ export function mrz(d) {
   return [l1, l2, l3];
 }
 
-const dmy = (d) => {
+export const dmy = (d) => {
   const x = new Date(d);
   if (Number.isNaN(x.getTime())) return '';
   return `${String(x.getDate()).padStart(2, '0')} ${String(x.getMonth() + 1).padStart(2, '0')} ${x.getFullYear()}`;
@@ -40,7 +40,7 @@ const dmy = (d) => {
 
 /* Fondo de seguridad (guilloché) generado */
 let guilId = 0;
-function guilloche(back = false) {
+export function guilloche(back = false) {
   const id = `g${++guilId}`;
   const W = 856, H = 540;
   let paths = '';
@@ -69,7 +69,7 @@ function guilloche(back = false) {
   </svg>`);
 }
 
-function euFlag() {
+export function euFlag() {
   let stars = '';
   for (let i = 0; i < 12; i++) {
     const a = (i / 12) * Math.PI * 2;
@@ -85,13 +85,13 @@ function euFlag() {
   return raw(`<svg viewBox="0 0 86 61">${stars}</svg>`);
 }
 
-const chip = raw(`<svg viewBox="0 0 130 100"><defs><linearGradient id="chipg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f7e2a0"/><stop offset=".5" stop-color="#d7b257"/><stop offset="1" stop-color="#b88f32"/></linearGradient></defs>
+export const chip = raw(`<svg viewBox="0 0 130 100"><defs><linearGradient id="chipg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f7e2a0"/><stop offset=".5" stop-color="#d7b257"/><stop offset="1" stop-color="#b88f32"/></linearGradient></defs>
   <rect width="130" height="100" fill="url(#chipg)"/><g fill="none" stroke="#8a6a1f" stroke-width="2.2" opacity=".75">
   <path d="M0 33h40M0 67h40M90 33h40M90 67h40M40 0v100M90 0v100M40 50h50M65 0v22M65 78v22"/><rect x="48" y="22" width="34" height="56" rx="8"/></g></svg>`);
 
 const crest = raw(`<svg viewBox="0 0 120 140"><path d="M60 4 112 22v44c0 34-24 56-52 70C32 122 8 100 8 66V22z" fill="none" stroke="#1b2440" stroke-width="5"/><path d="M30 92V58h8v-8h8v8h8V44h12v14h8v-8h8v8h8v34z" fill="#1b2440"/></svg>`);
 
-function signature(d) {
+export function signature(d) {
   const first = d.firstName ? d.firstName[0] + '.' : '';
   return `${first} ${d.lastName1 || ''}`.trim();
 }

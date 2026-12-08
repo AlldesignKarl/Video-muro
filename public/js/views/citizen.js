@@ -2,21 +2,24 @@
 import { state, api, post } from '../api.js';
 import { html, raw, icon, money, dateTime, date, timeAgo, toast, emptyState, duration, age, loading, confirmDialog, modal } from '../ui.js';
 import { dniCard, bindDniFlip } from '../dni.js';
+import { licenseCard } from '../licencia.js';
 import { SERVICE_ICON, factionIcon, alertCard, recordsTable, tabs, licenseMeter, pointsList } from './common.js';
 
 /* =========================================================
    DNI (pantalla de inicio)
    ========================================================= */
+let homeCard = 'dni';
 export async function dniView(el, _p, ctx) {
   const draw = () => {
     const me = state.me, d = me.dni, j = me.job;
+    const lic = me.license || { points: 12, max: 12, suspended: false };
     const hour = new Date().getHours();
     const greet = hour < 7 ? 'Buenas noches' : hour < 14 ? 'Buenos días' : hour < 21 ? 'Buenas tardes' : 'Buenas noches';
     el.innerHTML = html`
       <div class="welcome">
         <div><h1>${greet}, ${d.firstName}</h1><p>Bienvenido/a a la tablet de ${state.config.serverName}</p></div>
         <div class="btn-row">
-          <button class="btn" id="flip">${icon('flip')} Girar DNI</button>
+          <button class="btn" id="flip">${icon('flip')} Girar ${homeCard === 'carnet' ? 'carnet' : 'DNI'}</button>
           <button class="btn btn-danger" data-go="112">${icon('siren')} Llamar al 112</button>
         </div>
       </div>
@@ -28,8 +31,12 @@ export async function dniView(el, _p, ctx) {
       ${me.wanted ? html`<div class="wanted-banner pulse-red">${icon('target')}<div><b>ESTÁS EN BUSCA Y CAPTURA</b><span>${me.wantedReason || `Tienes ${money(me.unpaid)} en multas sin pagar. Paga tus multas para salir de busca y captura.`}</span></div><button class="btn btn-sm btn-solid-danger" style="margin-left:auto" data-go="multas">Ver multas</button></div>` : ''}
       <div class="home-grid">
         <div>
-          ${dniCard(d, me.avatar, { id: 'my-dni' })}
-          <div class="dni-hint">Pulsa la tarjeta para ver el reverso</div>
+          <div class="card-switch" role="tablist">
+            <button class="${homeCard === 'dni' ? 'on' : ''}" data-card="dni">${icon('id')} DNI</button>
+            <button class="${homeCard === 'carnet' ? 'on' : ''}" data-card="carnet" style="--c:${lic.suspended ? '#dc2626' : lic.points <= 4 ? '#d97706' : '#16a34a'}">${icon('car')} Carnet de conducir <span class="pts">${lic.suspended ? 'Retirado' : `${lic.points} pts`}</span></button>
+          </div>
+          ${homeCard === 'carnet' ? licenseCard(d, me.avatar, lic, { id: 'my-dni' }) : dniCard(d, me.avatar, { id: 'my-dni' })}
+          <div class="dni-hint">${homeCard === 'carnet' ? html`Pulsa la tarjeta para ver categorías y puntos${lic.suspended ? html` · <a href="#/multas">pagar la multa y recuperarlo</a>` : ''}` : 'Pulsa la tarjeta para ver el reverso'}</div>
         </div>
         <div class="grid">
           <div class="quick">
@@ -52,6 +59,7 @@ export async function dniView(el, _p, ctx) {
         </div>
       </div>`;
     bindDniFlip(el);
+    el.querySelectorAll('[data-card]').forEach((b) => { b.onclick = () => { homeCard = b.dataset.card; draw(); }; });
     el.querySelector('#flip').onclick = () => el.querySelector('#my-dni').classList.toggle('flipped');
     el.querySelector('#complete-dni')?.addEventListener('click', () => completeDni(draw));
   };

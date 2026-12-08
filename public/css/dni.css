@@ -110,3 +110,75 @@
 .dni-wrap.sm { max-width: 320px; }
 .dni-actions { display: flex; justify-content: center; gap: 10px; margin-top: 16px; }
 .dni-hint { text-align: center; color: var(--dim); font-size: 12px; margin-top: 10px; }
+
+/* =========================================================
+   Permiso de conducir
+   ========================================================= */
+.lic-front { background: linear-gradient(112deg, #f5cdd9 0%, #fbe3e3 32%, #f6e8ee 58%, #e9def0 82%, #dcd8f0 100%); }
+.lic-back { transform: rotateY(180deg); background: linear-gradient(112deg, #e4dcf0 0%, #f5e6ee 45%, #fbe3e3 75%, #f3cbd8 100%); }
+.lic-head { position: absolute; left: 3.4cqw; top: 3cqw; right: 3.4cqw; display: flex; align-items: center; gap: 2.4cqw; z-index: 2; }
+.lic-title { line-height: 1; }
+.lic-title b { display: block; font-size: 4.6cqw; letter-spacing: .3cqw; font-weight: 800; color: #7a1f3d; }
+.lic-title span { display: block; font-size: 2.2cqw; letter-spacing: .5cqw; font-weight: 800; margin-top: .9cqw; color: #3b2440; }
+.lic-title small { display: block; font-size: 1.45cqw; letter-spacing: .14cqw; margin-top: .5cqw; color: #6b4a63; font-weight: 700; }
+.lic-photo { top: 13.6cqw; }
+.lic-fields { position: absolute; left: 32cqw; top: 13.4cqw; right: 22cqw; z-index: 2; display: grid; gap: 1.05cqw; }
+.lic-f { display: flex; align-items: baseline; gap: 1.2cqw; min-width: 0; }
+.lic-f i { font-style: normal; font-size: 1.9cqw; font-weight: 800; color: #9b3a5c; width: 3.4cqw; flex: none; }
+.lic-f span { font-size: 2.75cqw; font-weight: 700; color: #111; text-transform: uppercase; letter-spacing: .06cqw; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lic-row { display: flex; gap: 4cqw; }
+.lic-num { letter-spacing: .3cqw !important; font-size: 3.1cqw !important; }
+.lic-cats { letter-spacing: .4cqw !important; }
+.lic-cats b { color: #7a1f3d; }
+.lic-sign { position: absolute; left: 3.6cqw; top: 47.4cqw; width: 26cqw; height: 6cqw; z-index: 3; display: flex; align-items: center; gap: 1cqw;
+  font-family: "Segoe Script", "Brush Script MT", "Lucida Handwriting", "Snell Roundhand", "URW Chancery L", cursive; font-size: 3.6cqw; color: #1f2a6b; white-space: nowrap; }
+.lic-sign i { font-family: Arial, sans-serif; font-style: normal; font-size: 1.9cqw; font-weight: 800; color: #9b3a5c; }
+
+/* Sello holográfico con los puntos */
+.lic-seal { --sc: #16a34a; position: absolute; right: 4cqw; top: 17cqw; width: 16cqw; height: 16cqw; border-radius: 50%; z-index: 3;
+  display: grid; place-content: center; text-align: center; line-height: 1;
+  background: radial-gradient(circle at 35% 30%, rgba(255, 255, 255, .9), rgba(255, 255, 255, .35) 60%),
+              conic-gradient(from 20deg, #ffb3e6, #b3e0ff, #c8ffd9, #fff0b3, #ffb3e6);
+  box-shadow: inset 0 0 0 .45cqw var(--sc), 0 .4cqw 1.2cqw rgba(0, 0, 0, .18); transition: filter .6s; }
+.lic-seal b { font-size: 7cqw; font-weight: 900; color: var(--sc); letter-spacing: -.2cqw; }
+.lic-seal span { font-size: 1.6cqw; font-weight: 800; letter-spacing: .25cqw; color: #3b2440; margin-top: .3cqw; }
+.lic-seal.low { --sc: #d97706; }
+.lic-seal.void { --sc: #dc2626; }
+.lic-wrap:hover .lic-seal { filter: hue-rotate(40deg) saturate(1.2); }
+.lic-stamp { position: absolute; left: 30cqw; top: 22cqw; z-index: 5; transform: rotate(-14deg); padding: 1.2cqw 3cqw; border: .7cqw solid rgba(220, 38, 38, .85); border-radius: 1.6cqw;
+  color: rgba(220, 38, 38, .88); font-size: 7.4cqw; font-weight: 900; letter-spacing: .6cqw; line-height: 1; text-align: center; mix-blend-mode: multiply;
+  -webkit-mask: repeating-linear-gradient(28deg, #000 0 3px, rgba(0, 0, 0, .78) 3px 5px); mask: repeating-linear-gradient(28deg, #000 0 3px, rgba(0, 0, 0, .78) 3px 5px); }
+.lic-stamp small { display: block; font-size: 2.4cqw; letter-spacing: .5cqw; margin-top: .6cqw; }
+.lic-wrap.is-void .lic-photo img { filter: grayscale(1) contrast(1.08) brightness(1.1) opacity(.75); }
+
+/* Reverso: categorías y saldo de puntos */
+.lic-chip { position: absolute; right: 5cqw; top: 5cqw; width: 11cqw; height: 8.4cqw; z-index: 2; border-radius: 1.4cqw; overflow: hidden; box-shadow: 0 .15cqw .3cqw rgba(0, 0, 0, .25); }
+.lic-chip svg { width: 100%; height: 100%; display: block; }
+.lic-table { position: absolute; left: 4cqw; top: 4cqw; right: 19cqw; z-index: 2; display: grid; gap: .35cqw; }
+.lt-h, .lt-r { display: grid; grid-template-columns: 6cqw 1fr 12cqw 12cqw 7cqw; align-items: center; gap: 1cqw; }
+.lt-h span { font-size: 1.7cqw; font-weight: 800; color: #9b3a5c; }
+.lt-r { padding: .35cqw 1cqw; border-radius: .7cqw; background: rgba(255, 255, 255, .35); }
+.lt-r b { font-size: 2.6cqw; font-weight: 900; color: #b9a3b1; }
+.lt-r em { font-style: normal; font-size: 1.6cqw; font-weight: 700; color: #b9a3b1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lt-r em svg { height: 2.6cqw; display: block; }
+.lt-r span { font-size: 1.9cqw; font-weight: 700; color: #111; letter-spacing: .05cqw; }
+.lt-r span:last-child { color: #dc2626; font-weight: 800; }
+.lt-r.on { background: rgba(255, 255, 255, .7); box-shadow: inset 0 0 0 .15cqw rgba(122, 31, 61, .25); }
+.lt-r.on b, .lt-r.on em { color: #7a1f3d; }
+.lic-pts { --pc: #16a34a; position: absolute; left: 0; right: 0; bottom: 0; height: 12.5cqw; z-index: 2; background: rgba(255, 255, 255, .6);
+  display: flex; align-items: center; gap: 3cqw; padding: 0 4cqw; border-top: .25cqw solid var(--pc); }
+.lic-pts.low { --pc: #d97706; }
+.lic-pts.void { --pc: #dc2626; }
+.lp-lbl { line-height: 1.15; flex: none; }
+.lp-lbl b { display: block; font-size: 2.3cqw; letter-spacing: .3cqw; color: #3b2440; }
+.lp-lbl span { display: block; font-size: 1.9cqw; font-weight: 700; color: var(--pc); }
+.lp-dots { flex: 1; display: grid; grid-template-columns: repeat(12, 1fr); gap: .9cqw; }
+.lp-dots i { aspect-ratio: 1; border-radius: 50%; background: rgba(59, 36, 64, .12); box-shadow: inset 0 0 0 .2cqw rgba(59, 36, 64, .18); }
+.lp-dots i.on { background: radial-gradient(circle at 35% 30%, #fff8, transparent 55%), var(--pc); box-shadow: 0 .2cqw .5cqw rgba(0, 0, 0, .2); }
+
+/* Selector DNI / Carnet en el inicio */
+.card-switch { display: flex; justify-content: center; gap: 6px; margin: 0 auto 14px; padding: 4px; width: max-content; max-width: 100%; border-radius: 12px; background: rgba(255, 255, 255, .04); border: 1px solid var(--line); }
+.card-switch button { display: flex; align-items: center; gap: 7px; padding: 7px 14px; border-radius: 9px; border: 0; background: none; color: var(--muted); font: inherit; font-size: 13.5px; font-weight: 600; cursor: pointer; }
+.card-switch button.on { background: rgba(124, 155, 255, .16); color: var(--text); box-shadow: inset 0 0 0 1px rgba(124, 155, 255, .35); }
+.card-switch button .pts { font-size: 11.5px; padding: 1px 7px; border-radius: 99px; background: var(--c, #16a34a); color: #fff; }
+.id-cards { display: grid; gap: 12px; }

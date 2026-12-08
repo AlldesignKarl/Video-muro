@@ -2,6 +2,7 @@
 import { state, api, post, del } from '../api.js';
 import { html, raw, icon, money, num, timeAgo, toast, emptyState, loading, modal, confirmDialog, debounce, plate, colorSwatch, age } from '../ui.js';
 import { dniCard, bindDniFlip } from '../dni.js';
+import { licenseCard } from '../licencia.js';
 import { policeBanner, policeTabs, alertCard, personCard, recordsTable, tabs, dutyPill, licenseMeter, pointsList } from './common.js';
 import { unitsBoard } from './units.js';
 
@@ -205,7 +206,10 @@ export async function personView(el, { id }, ctx) {
               <div><span>Multas sin pagar</span><b style="color:${t.unpaid ? '#fca5a5' : 'inherit'}">${money(t.unpaid)}</b></div>
             </div>
           </div>
-          <div style="width:min(260px,100%)">${dniCard(d, p.avatar, { size: 'sm' })}<div class="dni-hint">Pulsa para girar · <a href="#" id="dni-big">ampliar</a></div></div>
+          <div class="id-cards" style="width:min(260px,100%)">
+            <div>${dniCard(d, p.avatar, { size: 'sm' })}<div class="dni-hint">DNI · pulsa para girar · <a href="#" id="dni-big">ampliar</a></div></div>
+            <div>${licenseCard(d, p.avatar, data.license, { size: 'sm' })}<div class="dni-hint">Permiso de conducir · <a href="#" id="lic-big">ampliar</a></div></div>
+          </div>
         </div>
         <div class="btn-row mt" style="border-top:1px solid var(--line);padding-top:16px">
           <button class="btn btn-warn" id="act-fine">${icon('receipt')} Poner multa</button>
@@ -243,6 +247,11 @@ export async function personView(el, { id }, ctx) {
     el.querySelector('#dni-big').onclick = (e) => {
       e.preventDefault();
       const m = modal({ title: `DNI · ${p.name}`, iconName: 'id', body: html`${dniCard(d, p.avatar)}<div class="dni-hint">Pulsa la tarjeta para girarla</div>`, wide: true, cancelText: 'Cerrar' });
+      bindDniFlip(m.form);
+    };
+    el.querySelector('#lic-big').onclick = (e) => {
+      e.preventDefault();
+      const m = modal({ title: `Permiso de conducir · ${p.name}`, iconName: 'car', body: html`${licenseCard(d, p.avatar, data.license)}<div class="dni-hint">Pulsa la tarjeta para ver categorías y puntos</div>`, wide: true, cancelText: 'Cerrar' });
       bindDniFlip(m.form);
     };
     el.querySelector('#act-fine').onclick = () => fineForm(p, load);
