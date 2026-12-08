@@ -964,3 +964,7 @@ table.table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
   .msg .avatar { width: 34px; height: 34px; }
   .msg-time-side { width: 34px; }
 }
+
+/* Pasos numerados (Discord en el panel) */
+.steps { margin: 0 0 14px; padding-left: 22px; display: grid; gap: 8px; color: var(--muted); font-size: 14px; line-height: 1.5; }
+.steps b { color: var(--text); }

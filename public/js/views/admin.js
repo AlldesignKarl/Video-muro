@@ -1,5 +1,5 @@
 // Panel de Administración (solo propietario y administradores invitados).
-import { state, api, post } from '../api.js';
+import { state, api, post, del } from '../api.js';
 import { html, icon, money, dateTime, timeAgo, toast, emptyState, loading, modal, confirmDialog, debounce } from '../ui.js';
 import { zoneBanner, tabs, factionIcon } from './common.js';
 
@@ -12,6 +12,7 @@ const adminTabs = (active) => tabs([
   { key: 'admin', label: 'Jugadores', icon: 'users' },
   { key: 'admin/equipo', label: 'Moderadores', icon: 'key' },
   { key: 'admin/registro', label: 'Registro de actividad', icon: 'list' },
+  ...(state.perms.mainOwner ? [{ key: 'admin/discord', label: 'Discord', icon: 'discord' }] : []),
 ], active);
 
 const roleOf = (u) => (u.mainOwner ? ['Dueño', 'crown'] : u.isOwner ? ['Control total', 'crown'] : u.isAdmin ? ['Moderador', 'star'] : null);
@@ -281,6 +282,7 @@ const ACTIONS = {
   bizum: ['Bizum', '#22c55e'], cambio_empleo: ['Cambio de empleo', '#a855f7'], ajuste_dinero: ['Ajuste de dinero', '#f2b84b'],
   expulsado: ['Expulsado', '#ef4444'], bloqueado: ['Bloqueado', '#ef4444'], desbloqueado: ['Desbloqueado', '#22c55e'],
   acceso_admin: ['Nuevo moderador', '#f2b84b'], quitar_admin: ['Moderador retirado', '#f2b84b'], cuenta_recuperada: ['Cuenta recuperada', '#22c55e'], cuenta_borrada: ['Cuenta eliminada', '#ef4444'],
+  discord_conectado: ['Discord conectado', '#5865f2'], discord_desconectado: ['Discord desconectado', '#94a3b8'],
   cargo_staff: ['Cargo del servidor', '#38bdf8'], acceso_propietario: ['Control total', '#f2b84b'], quitar_propietario: ['Control total retirado', '#f2b84b'], propietario: ['Propietario', '#f2b84b'],
   vehiculo_matriculado: ['Matriculación', '#38bdf8'], vehiculo_baja: ['Baja de vehículo', '#94a3b8'],
   licencia_armas: ['Licencia de armas', '#0ea5e9'], licencia_retirada: ['Licencia retirada', '#ef4444'],
@@ -408,5 +410,74 @@ export async function logsView(el, _p, ctx) {
   const load = async () => { logs = await api('/admin/logs?limit=300'); draw(); };
   el.innerHTML = loading();
   await load();
+  ctx.onEvent = () => {};
+}
+
+/* =========================================================
+   Discord: los DNI nuevos se publican en un canal del servidor (solo el propietario)
+   ========================================================= */
+export async function discordView(el, _p, ctx) {
+  el.innerHTML = loading();
+  let st = await api('/admin/discord');
+  const draw = () => {
+    el.innerHTML = html`
+      ${banner()}
+      ${adminTabs('admin/discord')}
+      <div class="grid grid-2">
+        <div class="card" style="--c:#5865f2">
+          <div class="card-head"><h2>${icon('discord')} Avisos de DNI en Discord</h2>
+            <span class="pill ${st.connected ? 'pill-ok' : ''}">${st.connected ? 'Conectado' : 'Sin conectar'}</span></div>
+          <p class="muted" style="margin-top:0">Cada vez que alguien se saque el DNI en la tablet, saldrá su ficha en el canal de Discord que elijas: nombre, número de DNI, fecha de nacimiento, su Roblox con foto y su usuario de Discord.</p>
+          ${st.connected ? html`
+            <div class="form-info">${icon('check')} Publicando en el webhook <code style="word-break:break-all">${st.webhook}</code>${st.source === 'env' ? ' (puesto en Vercel)' : ''}</div>
+            <div class="btn-row mt">
+              <button class="btn btn-primary" id="dc-test">${icon('send')} Enviar prueba</button>
+              ${st.source !== 'env' ? html`<button class="btn" id="dc-change">${icon('refresh')} Cambiar canal</button><button class="btn btn-danger" id="dc-off">${icon('x')} Desconectar</button>` : ''}
+            </div>` : formHtml()}
+        </div>
+        <div class="card">
+          <div class="card-head"><h2>${icon('info')} Cómo sacar el enlace del webhook</h2></div>
+          <ol class="steps">
+            <li>En Discord, pasa el ratón por el canal donde quieres los DNI (por ejemplo <b>#dni</b>) y pulsa la ruedita <b>Editar canal</b>.</li>
+            <li>Entra en <b>Integraciones</b> → <b>Webhooks</b> → <b>Nuevo webhook</b>.</li>
+            <li>Ponle de nombre y foto los de tu bot (así parece que lo publica él) y pulsa <b>Copiar URL del webhook</b>.</li>
+            <li>Pégalo aquí y pulsa <b>Conectar</b>. Saldrá un mensaje de prueba en el canal.</li>
+          </ol>
+          <p class="hint" style="margin:0">El enlace es como una contraseña del canal: no lo compartas. Aquí solo lo ves tú, y se muestra tapado.</p>
+        </div>
+      </div>`;
+    bind();
+  };
+  const formHtml = () => html`
+    <form class="form" id="dc-form">
+      <label class="field"><span>Enlace del webhook del canal</span>
+        <input class="input" name="webhook" type="password" autocomplete="off" spellcheck="false" placeholder="https://discord.com/api/webhooks/..." required></label>
+      <div class="btn-row" style="margin:0">
+        <button type="submit" class="btn btn-primary">${icon('discord')} Conectar</button>
+        ${st.connected ? html`<button type="button" class="btn btn-ghost" id="dc-cancel">Cancelar</button>` : ''}
+      </div>
+    </form>`;
+  const bind = () => {
+    const form = el.querySelector('#dc-form');
+    if (form) form.onsubmit = async (e) => {
+      e.preventDefault();
+      const b = form.querySelector('[type=submit]'); b.disabled = true;
+      try { st = await post('/admin/discord', { webhook: form.webhook.value }); toast('Discord conectado: mira el canal, ha salido un mensaje.', 'success'); draw(); } catch (ex) { toast(ex.message, 'danger'); b.disabled = false; }
+    };
+    el.querySelector('#dc-cancel')?.addEventListener('click', draw);
+    el.querySelector('#dc-change')?.addEventListener('click', () => {
+      const card = el.querySelector('.card'); card.querySelector('.form-info').remove(); card.querySelector('.btn-row').outerHTML = formHtml(); bind();
+    });
+    el.querySelector('#dc-test')?.addEventListener('click', async (e) => {
+      e.currentTarget.disabled = true;
+      try { await post('/admin/discord/test'); toast('Prueba enviada: mira el canal de Discord.', 'success'); } catch (ex) { toast(ex.message, 'danger'); }
+      draw();
+    });
+    el.querySelector('#dc-off')?.addEventListener('click', async () => {
+      if (!await confirmDialog({ title: 'Desconectar Discord', message: 'Los DNI nuevos dejarán de publicarse en Discord.', confirmText: 'Desconectar', danger: true, iconName: 'discord' })) return;
+      try { st = await del('/admin/discord'); toast('Discord desconectado.', 'success'); draw(); } catch (ex) { toast(ex.message, 'danger'); }
+    });
+  };
+  draw();
   ctx.onEvent = () => {};
 }

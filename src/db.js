@@ -235,6 +235,12 @@ CREATE TABLE IF NOT EXISTS section_state (
   updated_at INTEGER,
   PRIMARY KEY (corps, section)
 );
+CREATE TABLE IF NOT EXISTS app_settings (
+  key TEXT PRIMARY KEY,
+  value TEXT,
+  updated_at INTEGER,
+  updated_by TEXT
+);
 CREATE TABLE IF NOT EXISTS events (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   type TEXT NOT NULL,

@@ -7,6 +7,7 @@ import { str, int, bad, HttpError } from '../util.js';
 import { personSummary, jobOf } from './common.js';
 import { permsOf } from '../perms.js';
 import { storeUsage } from '../store.js';
+import { dniWebhook, saveDniWebhook, maskWebhook, sendWebhook, dniEmbed, WEBHOOK_RE } from '../discord.js';
 
 export const admin = express.Router();
 admin.use(requireAuth, requireAdmin, (req, res, next) => {
@@ -236,6 +237,49 @@ admin.post('/users/:id/reset-dni', (req, res) => {
   log(req.user, 'dni_anulado', u, u.dni);
   sendTo(u.id, 'me:update', { message: 'Tu DNI ha sido anulado. Tienes que volver a sacártelo.', kind: 'warning', refresh: true });
   res.json({ ok: true });
+});
+
+/* ---------- Discord: avisos de DNI en un canal (solo el propietario principal) ---------- */
+const onlyMainOwner = (req) => { if (!req.perms.mainOwner) throw new HttpError(403, 'Solo el propietario del servidor puede conectar Discord.'); };
+const discordState = () => { const w = dniWebhook(); return { connected: !!w.url, source: w.source, webhook: maskWebhook(w.url) }; };
+
+admin.get('/discord', (req, res) => { onlyMainOwner(req); res.json(discordState()); });
+
+admin.post('/discord', async (req, res, next) => {
+  try {
+    onlyMainOwner(req);
+    const url = String(req.body?.webhook || '').trim();
+    if (!WEBHOOK_RE.test(url)) throw bad('Eso no es un enlace de webhook de Discord. Tiene que empezar por https://discord.com/api/webhooks/');
+    if (dniWebhook().source === 'env') throw bad('El webhook está puesto en Vercel (DISCORD_DNI_WEBHOOK): cámbialo allí.');
+    // Se prueba antes de guardarlo, para no dejar puesto un enlace que no funciona.
+    const out = await sendWebhook(url, { content: '✅ Tablet de **Castelldefels RP** conectada: aquí saldrán los DNI nuevos.' });
+    if (!out.ok) throw bad(`No se pudo publicar en ese canal: ${out.error}.`);
+    saveDniWebhook(url, req.user.id);
+    log(req.user, 'discord_conectado', null, 'Avisos de DNI');
+    res.json(discordState());
+  } catch (err) { next(err); }
+});
+
+admin.delete('/discord', (req, res) => {
+  onlyMainOwner(req);
+  if (dniWebhook().source === 'env') throw bad('El webhook está puesto en Vercel (DISCORD_DNI_WEBHOOK): quítalo allí.');
+  saveDniWebhook(null, req.user.id);
+  log(req.user, 'discord_desconectado', null, 'Avisos de DNI');
+  res.json(discordState());
+});
+
+/** Publica de prueba la ficha del DNI del propio propietario. */
+admin.post('/discord/test', async (req, res, next) => {
+  try {
+    onlyMainOwner(req);
+    const { url } = dniWebhook();
+    if (!url) throw bad('Primero conecta un canal.');
+    const me = q.user(req.user.id);
+    const embed = me.registered ? await dniEmbed(me) : { title: '🪪 Prueba', description: 'Así saldrán los DNI nuevos.', color: 0x2f6bff };
+    const out = await sendWebhook(url, { content: '🧪 Mensaje de prueba desde el panel:', embeds: [embed] });
+    if (!out.ok) throw bad(`No se pudo publicar: ${out.error}.`);
+    res.json({ ok: true });
+  } catch (err) { next(err); }
 });
 
 admin.get('/logs', (req, res) => {

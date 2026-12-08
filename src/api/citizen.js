@@ -1,4 +1,5 @@
 import express from 'express';
+import { announceDni } from '../discord.js';
 import { rules, SERVICES, SERVER_NAME, publicConfig } from '../config.js';
 import { db, q, tx, wantedInfo, addTransaction, log, rpName } from '../db.js';
 import { requireAuth, requireRegistered, authInfo } from '../auth.js';
@@ -144,6 +145,9 @@ citizen.post('/register', requireAuth, asyncRoute(async (req, res) => {
   if (firstTime) addTransaction(u.id, rules.startingMoney, 'ingreso', 'Ayuda de bienvenida a Castelldefels');
   const fresh = q.user(u.id);
   log(fresh, 'dni_expedido', fresh, fresh.dni);
+  // Ficha en el canal de Discord del servidor (si el propietario lo ha conectado). Se espera
+  // (como mucho unos segundos) porque en Vercel lo que queda pendiente tras responder se corta.
+  await announceDni(fresh);
   res.json(meOf(fresh, req.perms));
 }));
 
