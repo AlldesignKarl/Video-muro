@@ -225,7 +225,7 @@ function connectEvents() {
   on('corps:update', (d) => {
     if (!d.what || d.byId === state.me.id) return;
     const f = state.config.factions[state.me.job.faction] || {};
-    notify({ title: `Canal ${f.short || 'del cuerpo'}`, message: `${d.what} · ${d.by}`, color: f.color || '#2f6bff', iconName: f.logo ? `logo:${f.logo}` : 'shield', sound: 'info', link: 'policia/canal' });
+    notify({ title: 'Canal Policía', message: `${d.what} · ${d.by}`, color: f.color || '#2f6bff', iconName: f.logo ? `logo:${f.logo}` : 'shield', sound: 'info', link: 'policia/canal' });
   });
   // Secciones (UPR, UIP, GEO...): avisos del jefe, menciones, solicitudes y cambios en tu sección.
   on('section:msg', (d) => {

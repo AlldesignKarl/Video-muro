@@ -30,7 +30,7 @@ export async function dashboardView(el, _p, ctx) {
       ${corps ? html`<div class="card mt corps-teaser clickable" data-go="policia/canal" style="--f:${corps.corps.color}">
         <div class="ct-logo">${icon(`logo:${corps.corps.logo}`)}</div>
         <div class="grow">
-          <div class="card-head" style="margin-bottom:6px"><h2>Canal ${corps.corps.short} · ${corps.corps.name}</h2><span class="btn btn-sm btn-ghost">Entrar al canal ${icon('chevron', 'i-sm')}</span></div>
+          <div class="card-head" style="margin-bottom:6px"><h2>Canal Policía · ${corps.corps.name}</h2><span class="btn btn-sm btn-ghost">Entrar al canal ${icon('chevron', 'i-sm')}</span></div>
           <div class="ct-cols">
             <div><span class="ct-lbl">${pinned?.pinned ? 'Aviso fijado' : 'Último mensaje'}</span>${pinned ? html`<p><b>${pinned.author.name}:</b> ${pinned.body.length > 140 ? pinned.body.slice(0, 140) + '…' : pinned.body}</p>` : html`<p class="dim">Aún no hay mensajes.</p>`}</div>
             <div><span class="ct-lbl">Próximos planes</span>${nextPlans.length ? nextPlans.map((p) => html`<p>${p.status === 'en_curso' ? html`<span class="pill pill-warn">En curso</span> ` : ''}<b>${p.title}</b> <span class="dim">· ${p.going.length} ${p.going.length === 1 ? 'apuntado' : 'apuntados'}</span></p>`) : html`<p class="dim">Ningún plan abierto.</p>`}</div>
