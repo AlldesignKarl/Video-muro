@@ -10,6 +10,7 @@ import * as A from './views/admin.js';
 import * as V from './views/assets.js';
 import * as J from './views/joint.js';
 import * as K from './views/corps.js';
+import * as S from './views/section.js';
 
 const root = document.getElementById('root');
 // Avisos en tiempo real: la tablet pregunta al servidor cada pocos segundos.
@@ -54,7 +55,7 @@ document.addEventListener('pointerdown', () => {
   if (actx?.state === 'suspended') actx.resume();
 });
 function beep(kind) {
-  if (!state.sound || !actx) return;
+  if (!state.sound || !actx || kind === 'none') return;
   const seqs = {
     police: [[960, .13], [720, .13], [960, .13], [720, .13], [960, .13], [720, .18]],
     alert: [[740, .14], [988, .26]],
@@ -215,6 +216,24 @@ function connectEvents() {
     const f = state.config.factions[state.me.job.faction] || {};
     notify({ title: `Canal ${f.short || 'del cuerpo'}`, message: `${d.what} · ${d.by}`, color: f.color || '#2f6bff', iconName: f.logo ? `logo:${f.logo}` : 'shield', sound: 'info', link: 'policia/canal' });
   });
+  // Secciones (UPR, UIP, GEO...): avisos del jefe, menciones, solicitudes y cambios en tu sección.
+  on('section:msg', (d) => {
+    const m = d.message;
+    if (!m || m.author.id === state.me.id) return;
+    if (location.hash === `#/policia/seccion/${d.section}`) return; // ya lo está viendo
+    const link = `policia/seccion/${d.section}`;
+    if (d.readonly) notify({ title: `${d.sectionName} · #${d.channel}`, message: `${m.author.name}: ${m.body}`, color: '#f59e0b', iconName: 'megaphone', sound: 'info', link });
+    else if (S.mentionsMe(m.body, null)) notify({ title: `${d.sectionName} · te mencionan en #${d.channel}`, message: `${m.author.name}: ${m.body}`, color: '#7c9bff', iconName: 'chat', sound: 'info', link });
+  });
+  on('section:you', (d) => {
+    const link = d.removed || d.rejected ? 'policia/canal' : `policia/seccion/${d.section}`;
+    const message = d.joined ? `Ya formas parte de ${d.sectionName}${d.callsign ? `. Tu indicativo: ${d.callsign}` : ''}.`
+      : d.promoted ? `Ahora eres jefe de ${d.sectionName}.` : d.role === 'miembro' ? `Ya no eres jefe de ${d.sectionName}.`
+        : d.removed ? `${d.by} te ha sacado de ${d.sectionName}.` : d.rejected ? `No te han aceptado en ${d.sectionName} por ahora.` : '';
+    if (message) notify({ title: `Sección ${d.short}`, message, kind: d.removed || d.rejected ? 'warning' : 'success', iconName: 'layers', sound: 'info', link });
+  });
+  on('section:request', (d) => notify({ title: `Sección ${d.sectionName}`, message: `${d.by} pide entrar${d.note ? `: «${d.note}»` : ''}`, color: '#f59e0b', iconName: 'users', sound: 'info', link: `policia/seccion/${d.section}` }));
+  on('section:update');
   on('vehicle:new', (v) => notify({
     title: 'Vehículo buscado', message: `${[v.plate, v.model, v.color].filter(Boolean).join(' · ')} — ${v.reason}`,
     color: '#2f6bff', iconName: 'car', urgent: true, sound: 'police', link: 'policia/vehiculos',
@@ -482,6 +501,7 @@ const ROUTES = [
   { path: 'grua', title: 'Llamar a la grúa', view: V.towView },
   { path: 'policia', title: 'Zona Policial', view: P.dashboardView, perm: 'police', zone: '#2f6bff' },
   { path: 'policia/canal', title: 'Zona Policial · Canal del cuerpo', view: K.corpsView, perm: 'police', zone: '#2f6bff' },
+  { path: 'policia/seccion/:key', title: 'Zona Policial · Sección', view: S.sectionView, perm: 'police', zone: '#2f6bff' },
   { path: 'policia/avisos', title: 'Zona Policial · Avisos', view: P.alertsView, perm: 'police', zone: '#2f6bff' },
   { path: 'policia/buscar', title: 'Zona Policial · Buscar persona', view: P.searchView, perm: 'police', zone: '#2f6bff' },
   { path: 'policia/persona/:id', title: 'Zona Policial · Ficha', view: P.personView, perm: 'police', zone: '#2f6bff' },

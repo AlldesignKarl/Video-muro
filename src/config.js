@@ -180,6 +180,52 @@ export const SERVICES = {
 };
 
 // Cargos del servidor (aparte del empleo): cobran este sueldo extra con cada nómina.
+// Secciones (unidades) de cada cuerpo policial. Cada una tiene su gente, su jefe y sus propios canales.
+// short = abreviatura que se usa en los indicativos (UPR-01, GAR-03...).
+const sec = (short, name, color, icon, desc) => ({ short, name, color, icon, desc });
+export const SECTIONS = {
+  policia_nacional: {
+    sc: sec('Z', 'Seguridad Ciudadana', '#2f6bff', 'car', 'Patrullas Z del 091: la primera respuesta en la calle.'),
+    upr: sec('UPR', 'Unidad de Prevención y Reacción', '#f59e0b', 'siren', 'Patrullas de refuerzo y reacción rápida, en coche y en moto.'),
+    uip: sec('UIP', 'Unidad de Intervención Policial', '#ef4444', 'shield', 'Antidisturbios: grandes eventos, manifestaciones y orden público.'),
+    geo: sec('GEO', 'Grupo Especial de Operaciones', '#94a3b8', 'target', 'Rescate de rehenes, asaltos y operaciones de alto riesgo.'),
+    pj: sec('PJ', 'Policía Judicial', '#a855f7', 'search', 'Investigación: UDEV, UDYCO, estupefacientes y crimen organizado.'),
+    guias: sec('K9', 'Guías Caninos', '#22c55e', 'paw', 'Perros detectores de drogas, explosivos y búsqueda de personas.'),
+    aerea: sec('HELI', 'Medios Aéreos', '#0ea5e9', 'heli', 'Helicóptero: persecuciones, búsquedas y vigilancia desde el aire.'),
+    tedax: sec('TEDAX', 'TEDAX-NRBQ', '#eab308', 'alert', 'Desactivación de explosivos y amenazas químicas o biológicas.'),
+  },
+  guardia_civil: {
+    seg: sec('PAT', 'Seguridad Ciudadana', '#16a34a', 'car', 'Patrullas de los puestos y cuarteles.'),
+    atgc: sec('ATGC', 'Agrupación de Tráfico', '#f59e0b', 'gauge', 'Carreteras: controles, radares, accidentes y persecuciones.'),
+    usecic: sec('USECIC', 'USECIC', '#ef4444', 'siren', 'Unidad de seguridad ciudadana de comandancia: reacción y refuerzo.'),
+    grs: sec('GRS', 'Grupo de Reserva y Seguridad', '#dc2626', 'shield', 'Orden público y grandes dispositivos.'),
+    gar: sec('GAR', 'Grupo de Acción Rápida', '#94a3b8', 'target', 'Unidad de élite: operaciones especiales y alto riesgo.'),
+    uei: sec('UEI', 'Unidad Especial de Intervención', '#64748b', 'target', 'Rehenes, terrorismo y asaltos.'),
+    pj: sec('PJ', 'Policía Judicial', '#a855f7', 'search', 'Investigación criminal y UCO.'),
+    seprona: sec('SEPRONA', 'SEPRONA', '#22c55e', 'leaf', 'Naturaleza, animales e incendios forestales.'),
+  },
+  mossos: {
+    sc: sec('SC', 'Seguretat Ciutadana', '#6366f1', 'car', 'Patrulles de proximitat i primera resposta.'),
+    arro: sec('ARRO', 'ARRO', '#f59e0b', 'siren', 'Àrea Regional de Recursos Operatius: reforç i reacció.'),
+    brimo: sec('BRIMO', 'BRIMO', '#ef4444', 'shield', 'Brigada Mòbil: ordre públic.'),
+    gei: sec('GEI', 'Grup Especial d\'Intervenció', '#94a3b8', 'target', 'Operacions d\'alt risc.'),
+    transit: sec('TRÀNSIT', 'Trànsit', '#eab308', 'gauge', 'Carreteres, controls i accidents.'),
+    inv: sec('INV', 'Investigació', '#a855f7', 'search', 'Investigació criminal.'),
+  },
+  policia_local: {
+    upas: sec('UPAS', 'UPAS', '#0ea5e9', 'siren', 'Unitat de Policia Administrativa i de Seguretat: reforç i ordre.'),
+    transit: sec('TRÀNSIT', 'Trànsit', '#eab308', 'gauge', 'Trànsit, atestats i controls.'),
+    nocturna: sec('UNOC', 'Unitat Nocturna', '#6366f1', 'moon', 'Servei de nit i oci nocturn.'),
+    motos: sec('MOTO', 'Motoristes', '#22c55e', 'bike', 'Patrulles en moto.'),
+  },
+};
+// Canales con los que empieza cada sección (el jefe puede crear más). readonly: solo escriben jefe y mandos.
+export const SECTION_DEFAULT_CHANNELS = [
+  { name: 'avisos', topic: 'Órdenes y avisos del jefe de sección', readonly: 1 },
+  { name: 'general', topic: 'Charla de la sección', readonly: 0 },
+  { name: 'operativos', topic: 'Coordinación de servicios y operativos', readonly: 0 },
+];
+
 export const STAFF_ROLES = {
   staff: { name: 'Staff', salary: 2500, color: '#38bdf8' },
   cofundador: { name: 'Cofundador', salary: 3500, color: '#a78bfa' },
@@ -264,6 +310,6 @@ export function rankOf(user) {
 export function publicConfig() {
   return {
     serverName: SERVER_NAME, rules, factions: FACTIONS, services: SERVICES, penalCode: PENAL_CODE,
-    vehicleTypes: VEHICLE_TYPES, weapons: WEAPONS, licenseClasses: LICENSE_CLASSES, jointHelp: JOINT_HELP, staffRoles: STAFF_ROLES,
+    vehicleTypes: VEHICLE_TYPES, weapons: WEAPONS, licenseClasses: LICENSE_CLASSES, jointHelp: JOINT_HELP, staffRoles: STAFF_ROLES, sections: SECTIONS,
   };
 }

@@ -186,6 +186,55 @@ CREATE TABLE IF NOT EXISTS corps_posts (
   updated_at INTEGER NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_corps_posts ON corps_posts(corps, kind, created_at);
+-- Secciones de cada cuerpo (UPR, UIP, GEO...): quién está, solicitudes, canales y mensajes.
+CREATE TABLE IF NOT EXISTS section_members (
+  corps TEXT NOT NULL,
+  section TEXT NOT NULL,
+  user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  role TEXT NOT NULL DEFAULT 'miembro',
+  callsign TEXT,
+  added_by TEXT,
+  created_at INTEGER NOT NULL,
+  PRIMARY KEY (corps, section, user_id)
+);
+CREATE TABLE IF NOT EXISTS section_requests (
+  corps TEXT NOT NULL,
+  section TEXT NOT NULL,
+  user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  note TEXT,
+  created_at INTEGER NOT NULL,
+  PRIMARY KEY (corps, section, user_id)
+);
+CREATE TABLE IF NOT EXISTS section_channels (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  corps TEXT NOT NULL,
+  section TEXT NOT NULL,
+  name TEXT NOT NULL,
+  topic TEXT,
+  readonly INTEGER NOT NULL DEFAULT 0,
+  position INTEGER NOT NULL DEFAULT 0,
+  created_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_section_channels ON section_channels(corps, section, position);
+CREATE TABLE IF NOT EXISTS section_messages (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  channel_id INTEGER NOT NULL REFERENCES section_channels(id) ON DELETE CASCADE,
+  user_id TEXT REFERENCES users(id) ON DELETE SET NULL,
+  author_label TEXT,
+  body TEXT NOT NULL,
+  pinned INTEGER NOT NULL DEFAULT 0,
+  created_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_section_messages ON section_messages(channel_id, id);
+CREATE TABLE IF NOT EXISTS section_state (
+  corps TEXT NOT NULL,
+  section TEXT NOT NULL,
+  status TEXT NOT NULL DEFAULT 'disponible',
+  note TEXT,
+  updated_by TEXT,
+  updated_at INTEGER,
+  PRIMARY KEY (corps, section)
+);
 CREATE TABLE IF NOT EXISTS events (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   type TEXT NOT NULL,

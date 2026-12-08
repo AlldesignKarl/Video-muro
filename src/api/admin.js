@@ -174,6 +174,7 @@ const MOVE = [
   ['seizures', 'user_id'], ['seizures', 'officer_id'], ['wanted_vehicles', 'officer_id'], ['alerts', 'user_id'],
   ['transactions', 'user_id'], ['vehicles', 'user_id'], ['weapon_licenses', 'user_id'], ['joint_requests', 'from_id'],
   ['users', 'admin_by'], ['users', 'owner_by'], ['corps_posts', 'user_id'],
+  ['section_members', 'user_id'], ['section_requests', 'user_id'], ['section_messages', 'user_id'],
 ];
 
 admin.post('/users/:id/merge', requireOwner, (req, res) => {
@@ -196,7 +197,8 @@ admin.post('/users/:id/merge', requireOwner, (req, res) => {
     const ownerBy = (from.is_owner && !from.owner_by) || (to.is_owner && !to.owner_by) ? null : (to.owner_by || from.owner_by || null);
     db.prepare('UPDATE users SET is_owner = ?, owner_by = ?, is_admin = ?, admin_by = COALESCE(admin_by, ?), staff_role = COALESCE(staff_role, ?) WHERE id = ?')
       .run(ownerFlag, ownerFlag ? ownerBy : null, from.is_admin || to.is_admin ? 1 : 0, from.admin_by, from.staff_role, to.id);
-    for (const [table, col] of MOVE) db.prepare(`UPDATE ${table} SET ${col} = ? WHERE ${col} = ?`).run(to.id, from.id);
+    // OR IGNORE: si las dos cuentas estaban en la misma sección, se queda la de la cuenta nueva.
+    for (const [table, col] of MOVE) db.prepare(`UPDATE OR IGNORE ${table} SET ${col} = ? WHERE ${col} = ?`).run(to.id, from.id);
     db.prepare('DELETE FROM sessions WHERE user_id = ?').run(from.id);
     db.prepare('DELETE FROM users WHERE id = ?').run(from.id);
   });

@@ -3,6 +3,7 @@
 import { state, api, post, del } from '../api.js';
 import { html, icon, timeAgo, toast, emptyState, loading, modal, confirmDialog, dateTime } from '../ui.js';
 import { policeBanner, policeTabs, tabs, dutyPill } from './common.js';
+import { sectionsGridHtml, bindSectionsGrid, hasUnread } from './section.js';
 
 const STATUS_PILL = { planificado: 'pill-info', en_curso: 'pill-warn', terminado: 'pill-ok', cancelado: '' };
 const pad = (n) => String(n).padStart(2, '0');
@@ -19,9 +20,15 @@ let lastTab = 'tablon';
 export async function corpsView(el, _p, ctx) {
   el.innerHTML = loading();
   let data;
-  let tab = lastTab;
+  let secs = null;
+  // Al volver de una sección se abre directamente la pestaña «Secciones».
+  let tab = sessionStorage.getItem('crp_corps_tab') || lastTab;
+  sessionStorage.removeItem('crp_corps_tab');
 
-  const load = async () => { data = await api('/corps'); draw(); };
+  const load = async () => {
+    [data, secs] = await Promise.all([api('/corps'), api('/corps/sections').catch(() => null)]);
+    draw();
+  };
 
   const draw = () => {
     const { corps: c, command, members, posts, plans } = data;
@@ -29,6 +36,7 @@ export async function corpsView(el, _p, ctx) {
     const onDuty = members.filter((m) => m.duty !== 'fuera').length;
     const open = plans.filter((p) => p.status === 'planificado' || p.status === 'en_curso');
     const pinned = posts.filter((p) => p.pinned).length;
+    const secBadge = secs ? secs.sections.filter((x) => (x.inside && hasUnread(x.channels)) || x.pending).length : 0;
     el.innerHTML = html`
       ${policeBanner()}${policeTabs('policia/canal')}
       <div class="corps-hero" style="--f:${c.color}">
@@ -42,16 +50,19 @@ export async function corpsView(el, _p, ctx) {
           <div><b>${members.length}</b><span>Agentes</span></div>
           <div><b>${onDuty}</b><span>En servicio</span></div>
           <div><b>${open.length}</b><span>Planes abiertos</span></div>
+          ${secs?.sections.length ? html`<div><b>${secs.sections.length}</b><span>Secciones</span></div>` : ''}
         </div>
       </div>
       <div class="mb">${tabs([
         { key: 'tablon', label: 'Tablón', icon: 'list', count: pinned },
+        ...(secs?.sections.length ? [{ key: 'secciones', label: 'Secciones', icon: 'layers', count: secBadge }] : []),
         { key: 'planes', label: 'Planes y operativos', icon: 'target', count: open.length },
         { key: 'plantilla', label: 'Plantilla', icon: 'users', count: members.length },
       ], tab, 'ctab')}</div>
-      <div id="corps-body">${tab === 'planes' ? plansHtml(data) : tab === 'plantilla' ? rosterHtml(data) : boardHtml(data)}</div>`;
+      <div id="corps-body">${tab === 'planes' ? plansHtml(data) : tab === 'plantilla' ? rosterHtml(data, secs) : tab === 'secciones' && secs ? sectionsGridHtml(secs) : boardHtml(data)}</div>`;
 
     el.querySelectorAll('[data-ctab]').forEach((b) => { b.onclick = () => { tab = lastTab = b.dataset.ctab; draw(); }; });
+    if (tab === 'secciones' && secs) bindSectionsGrid(el, secs, ctx, load);
     bind();
   };
 
@@ -92,7 +103,7 @@ export async function corpsView(el, _p, ctx) {
   };
 
   await load();
-  ctx.onEvent = (type) => { if (type === 'corps:update' || type === 'duty:update') load(); };
+  ctx.onEvent = (type) => { if (['corps:update', 'duty:update', 'section:update', 'section:msg', 'section:you'].includes(type)) load(); };
 }
 
 const canManage = (d, item) => d.command || item.author.id === state.me.id;
@@ -205,7 +216,13 @@ function planForm(plan, reload) {
 }
 
 /* ---------- Plantilla ---------- */
-function rosterHtml(d) {
+function rosterHtml(d, secs) {
+  // Secciones de cada agente con su indicativo (UPR-01, GEO-03...).
+  const tagsOf = new Map();
+  for (const s of secs?.sections || []) for (const m of s.members) {
+    if (!tagsOf.has(m.id)) tagsOf.set(m.id, []);
+    tagsOf.get(m.id).push({ color: s.color, text: m.callsign || s.short, jefe: m.role === 'jefe', title: `${s.name}${m.role === 'jefe' ? ' · Jefe' : ''}` });
+  }
   const byRank = d.corps.ranks.map((name, i) => ({ name, i, list: d.members.filter((m) => m.job.rank === i) })).reverse();
   return html`
     <p class="muted" style="margin:0 0 14px">La plantilla de ${d.corps.name}, de mayor a menor rango. Los rangos desde <b>${d.corps.ranks[d.corps.commandRank] || ''}</b> son mandos: fijan avisos y gestionan todos los planes.</p>
@@ -214,7 +231,8 @@ function rosterHtml(d) {
       <div class="roster-grid">${r.list.map((m) => html`
         <div class="roster-row ${m.online ? 'is-online' : ''}">
           <div class="uc-photo">${avatarImg(m, 40)}<span class="online-dot ${m.online ? 'on' : ''}"></span></div>
-          <div class="grow"><b>${m.name}${m.id === state.me.id ? html` <span class="dim">(tú)</span>` : ''}</b><span>${m.roblox ? `@${m.roblox}` : m.job.rankName}</span></div>
+          <div class="grow"><b>${m.name}${m.id === state.me.id ? html` <span class="dim">(tú)</span>` : ''}</b><span>${m.roblox ? `@${m.roblox}` : m.job.rankName}</span>
+            ${tagsOf.get(m.id)?.length ? html`<div class="sec-tags">${tagsOf.get(m.id).map((t) => html`<span class="sec-tag" style="--c:${t.color}" title="${t.title}">${t.jefe ? icon('star', 'i-sm') : ''}${t.text}</span>`)}</div>` : ''}</div>
           ${dutyPill(m.duty)}
         </div>`)}</div>`)}
     ${d.members.length ? '' : html`<div class="card">${emptyState('users', 'Sin agentes', '')}</div>`}`;

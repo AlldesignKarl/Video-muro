@@ -6,6 +6,8 @@ import { readOnly } from './store.js';
 import { sessionUser } from './auth.js';
 
 const KEEP_MS = 15 * 60 * 1000;
+// Igual que COMMAND_RANK de los canales de cuerpo: desde el 4.º rango se es mando.
+const SECTION_COMMAND_RANK = 3;
 const ONLINE_MS = 45 * 1000;
 const seen = new Map(); // userId -> última vez que pidió avisos (en esta instancia)
 
@@ -37,6 +39,8 @@ export const toService = (service, type, data) => push(type, data, `service:${se
 export const toZone = (zone, type, data) => push(type, data, `zone:${zone}`);
 /** Envía al canal de un cuerpo policial (solo sus agentes). */
 export const toCorps = (corps, type, data) => push(type, data, `corps:${corps}`);
+/** Envía a una sección de un cuerpo (sus miembros y los mandos del cuerpo). */
+export const toSection = (corps, section, type, data) => push(type, data, `section:${corps}:${section}`);
 /** Envía a la radio conjunta (todos los servicios). */
 export const toJoint = (type, data) => push(type, data, 'joint');
 /** Al expulsar a alguien: su tablet lo detecta en la siguiente consulta (sesión cerrada). */
@@ -52,6 +56,12 @@ function canSee(audience, user, perms) {
   if (audience.startsWith('service:')) return perms.services.includes(audience.slice(8));
   if (audience.startsWith('zone:')) return !!perms[audience.slice(5)];
   if (audience.startsWith('corps:')) return perms.police && user.faction === audience.slice(6);
+  if (audience.startsWith('section:')) {
+    const [, corps, section] = audience.split(':');
+    if (!perms.police || user.faction !== corps) return false;
+    if (perms.owner || perms.admin || (user.rank || 0) >= SECTION_COMMAND_RANK) return true;
+    return !!db.prepare('SELECT 1 FROM section_members WHERE corps = ? AND section = ? AND user_id = ?').get(corps, section, user.id);
+  }
   return false;
 }
 
