@@ -379,6 +379,45 @@ CREATE TABLE IF NOT EXISTS medical_reports (
 );
 
 -- Carnet de conducir por puntos: cada quitada (o devolución) de puntos.
+-- Denuncias de los ciudadanos (canal de denuncias de la Zona Policial) y sus notas.
+CREATE TABLE IF NOT EXISTS complaints (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  user_id TEXT NOT NULL,
+  complainant_name TEXT NOT NULL,
+  complainant_dni TEXT,
+  phone TEXT,
+  category TEXT NOT NULL,
+  accused_name TEXT,
+  accused_id TEXT,
+  accused_info TEXT,
+  place TEXT NOT NULL,
+  happened_at TEXT,
+  description TEXT NOT NULL,
+  witnesses TEXT,
+  evidence TEXT,
+  status TEXT NOT NULL DEFAULT 'pendiente',
+  assigned_id TEXT,
+  assigned_label TEXT,
+  resolution TEXT,
+  created_at INTEGER NOT NULL,
+  updated_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_complaints_status ON complaints(status, id);
+CREATE INDEX IF NOT EXISTS idx_complaints_user ON complaints(user_id);
+CREATE INDEX IF NOT EXISTS idx_complaints_accused ON complaints(accused_id);
+CREATE TABLE IF NOT EXISTS complaint_notes (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  complaint_id INTEGER NOT NULL,
+  author_id TEXT,
+  author_label TEXT NOT NULL,
+  kind TEXT NOT NULL DEFAULT 'nota',
+  status TEXT,
+  body TEXT,
+  public INTEGER NOT NULL DEFAULT 0,
+  created_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_complaint_notes ON complaint_notes(complaint_id, id);
+
 CREATE TABLE IF NOT EXISTS breath_tests (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   user_id TEXT NOT NULL,

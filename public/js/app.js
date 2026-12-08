@@ -13,6 +13,7 @@ import * as K from './views/corps.js';
 import * as S from './views/section.js';
 import * as PJ from './views/characters.js';
 import * as HV from './views/hospital.js';
+import * as DN from './views/complaints.js';
 
 const root = document.getElementById('root');
 // Avisos en tiempo real: la tablet pregunta al servidor cada pocos segundos.
@@ -199,6 +200,10 @@ function connectEvents() {
   // Hospital de Viladecans: al personal le avisa de cada cita nueva; al paciente, de su cita o informe.
   on('hospital:new', (d) => notify({ title: 'Hospital · Nueva cita', message: `${d.patient} pide cita de ${d.specialty}`, color: '#10b981', iconName: 'calendar', sound: 'info', link: 'hv' }));
   on('hospital:update');
+  // Denuncias: a la policía le avisa de cada denuncia nueva; al denunciante, de cada cambio.
+  on('complaint:new', (d) => notify({ title: `Nueva denuncia · ${d.number}`, message: `${d.by} denuncia a ${d.against} (${d.category})`, color: '#2f6bff', iconName: 'gavel', sound: 'info', link: 'policia/denuncias' }));
+  on('complaint:update');
+  on('complaint:you', (d) => notify({ title: 'Tu denuncia', message: d.message, kind: d.kind || 'info', color: '#2f6bff', iconName: 'gavel', sound: 'info', link: 'denuncias' }));
   on('hospital:you', (d) => notify({ title: 'Hospital de Viladecans', message: d.message, kind: d.kind || 'info', color: '#10b981', iconName: 'hospital', sound: 'info', link: 'hospital' }));
   // Radio conjunta: suena para el servicio al que se pide ayuda; a quien la pidió le avisa cuando alguien va.
   on('joint:new', (r) => {
@@ -518,12 +523,14 @@ const ROUTES = [
   { path: 'vehiculos', title: 'Mis vehículos', view: V.vehiclesView },
   { path: 'armas', title: 'Licencias de armas', view: V.weaponsView },
   { path: '112', title: 'Emergencias 112', view: C.emergencyView },
+  { path: 'denuncias', title: 'Denuncias', view: DN.complaintsView, zone: '#2f6bff' },
   { path: 'grua', title: 'Llamar a la grúa', view: V.towView },
   { path: 'hospital', title: 'Hospital de Viladecans', view: HV.hospitalView, zone: '#10b981' },
   { path: 'policia', title: 'Zona Policial', view: P.dashboardView, perm: 'police', zone: '#2f6bff' },
   { path: 'policia/canal', title: 'Zona Policial · Canal del cuerpo', view: K.corpsView, perm: 'police', zone: '#2f6bff' },
   { path: 'policia/seccion/:key', title: 'Zona Policial · Sección', view: S.sectionView, perm: 'police', zone: '#2f6bff' },
   { path: 'policia/avisos', title: 'Zona Policial · Avisos', view: P.alertsView, perm: 'police', zone: '#2f6bff' },
+  { path: 'policia/denuncias', title: 'Zona Policial · Denuncias', view: DN.policeComplaintsView, perm: 'police', zone: '#2f6bff' },
   { path: 'policia/buscar', title: 'Zona Policial · Buscar persona', view: P.searchView, perm: 'police', zone: '#2f6bff' },
   { path: 'policia/persona/:id', title: 'Zona Policial · Ficha', view: P.personView, perm: 'police', zone: '#2f6bff' },
   { path: 'policia/busca-captura', title: 'Zona Policial · Busca y captura', view: P.wantedView, perm: 'police', zone: '#2f6bff' },
@@ -637,6 +644,7 @@ function renderShell() {
           ${navItem('vehiculos', 'Mis vehículos', 'car', '#38bdf8')}
           ${navItem('armas', 'Licencias de armas', 'gun', '#0ea5e9')}
           ${navItem('hospital', 'Hospital de Viladecans', 'hospital', '#10b981')}
+          ${navItem('denuncias', 'Poner una denuncia', 'gavel', '#2f6bff')}
           ${navItem('112', 'Emergencias 112', 'siren', '#ef4444')}
           ${navItem('grua', 'Llamar a la grúa', 'truck', '#a855f7')}
           ${p.joint || p.hospital ? html`<div class="nav-sec">Mi servicio</div>` : ''}

@@ -7,6 +7,7 @@ import { str, text, int, bad, HttpError, avatarUrl } from '../util.js';
 import { dniOf, personSummary, officerLabel } from './common.js';
 import { notifyWantedChange } from './wanted.js';
 import { licenseOf, pointsHistory, removePoints, restoreLicense } from '../license.js';
+import { complaintsAgainst } from './complaints.js';
 import { serializeVehicle as serializeOwnVehicle, serializeLicense, vehicleByPlate, plateKey } from './assets.js';
 
 export const police = express.Router();
@@ -84,6 +85,7 @@ police.get('/person/:id', (req, res) => {
     license: licenseOf(u),
     points: pointsHistory(u.id),
     breath: breathHistory(u.id),
+    complaints: complaintsAgainst(u.id),
     fines: finesQ,
     arrests: arrestsQ,
     seizures: seizuresQ,

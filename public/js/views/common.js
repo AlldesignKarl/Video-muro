@@ -4,7 +4,7 @@ import { html, icon, money, timeAgo, dateTime, toast } from '../ui.js';
 
 // Cada servicio lleva su logo (la grúa, el de Mapfre).
 export const SERVICE_ICON = { policia: 'logo:cnp', bomberos: 'logo:bombers', sanitarios: 'logo:sem', grua: 'logo:mapfre' };
-export const FACTION_ICON = { user: 'user', shield: 'shield', flame: 'flame', cross: 'cross', wrench: 'wrench', car: 'car', truck: 'truck', hospital: 'hospital', briefcase: 'briefcase' };
+export const FACTION_ICON = { user: 'user', shield: 'shield', flame: 'flame', cross: 'cross', wrench: 'wrench', car: 'car', truck: 'truck', hospital: 'hospital', briefcase: 'briefcase', gun: 'gun' };
 /** Icono (o logo oficial) de un empleo. */
 export function factionIcon(key) {
   const f = state.config.factions[key];
@@ -74,6 +74,7 @@ export function policeTabs(active) {
     { key: 'policia', label: 'Panel', icon: 'grid' },
     ...(state.me.job.zone === 'police' && f ? [{ key: 'policia/canal', label: `Canal ${f.short}`, icon: factionIcon(state.me.job.faction) }] : []),
     { key: 'policia/avisos', label: 'Avisos 112', icon: 'siren' },
+    { key: 'policia/denuncias', label: 'Denuncias', icon: 'gavel' },
     { key: 'policia/buscar', label: 'Buscar persona', icon: 'search' },
     { key: 'policia/busca-captura', label: 'Busca y captura', icon: 'target' },
     { key: 'policia/vehiculos', label: 'Vehículos buscados', icon: 'car' },

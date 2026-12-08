@@ -42,7 +42,7 @@ export async function dniView(el, _p, ctx) {
           <div class="quick">
             <div class="q" data-go="banco" style="--c:#22c55e"><div class="q-ico">${icon('wallet')}</div><span>Saldo</span><b>${money(me.money)}</b></div>
             <div class="q" data-go="empleo" style="--c:${j.color}"><div class="q-ico">${icon(factionIcon(j.faction))}</div><span>Empleo</span><b style="font-size:16px">${j.rankName}</b></div>
-            <div class="q" data-go="banco" style="--c:#7c9bff"><div class="q-ico">${icon('coins')}</div><span>Nómina</span><b>${me.salary.available ? 'Disponible' : duration(me.salary.nextClaim - Date.now()).slice(0, 5) + ' h'}</b></div>
+            <div class="q" data-go="banco" style="--c:#7c9bff"><div class="q-ico">${icon('coins')}</div><span>Nómina</span><b>${me.salary.amount <= 0 ? 'Sin sueldo' : me.salary.available ? 'Disponible' : duration(me.salary.nextClaim - Date.now()).slice(0, 5) + ' h'}</b></div>
             <div class="q" data-go="multas" style="--c:${me.unpaid ? '#ef4444' : '#22c55e'}"><div class="q-ico">${icon('receipt')}</div><span>Multas</span><b>${me.unpaid ? money(me.unpaid) : 'Ninguna'}</b></div>
           </div>
           <div class="card">
@@ -72,6 +72,8 @@ export async function dniView(el, _p, ctx) {
    ========================================================= */
 const TX_ICON = { nomina: 'coins', bizum: 'send', multa: 'receipt', admin: 'crown', ingreso: 'arrowDown' };
 
+const pay = (n) => (n > 0 ? money(n) : 'Sin sueldo');
+
 export async function bankView(el, _p, ctx) {
   el.innerHTML = loading();
   let data = await api('/bank');
@@ -89,10 +91,10 @@ export async function bankView(el, _p, ctx) {
         </div>
         <div class="card salary-box">
           <div class="card-head" style="margin:0"><h2>${icon('coins')} Nómina</h2><span class="pill pill-c" style="--c:${j.color}">${j.rankName} · ${j.short}</span></div>
-          <div><div class="salary-amount">${money(s.amount)}</div><div class="muted" style="font-size:13px">Se cobra cada ${state.config.rules.salaryCooldownHours} horas${s.lastClaim ? ` · último cobro ${timeAgo(s.lastClaim)}` : ''}</div>
+          <div><div class="salary-amount">${s.amount > 0 ? money(s.amount) : 'Sin sueldo'}</div><div class="muted" style="font-size:13px">Se cobra cada ${state.config.rules.salaryCooldownHours} horas${s.lastClaim ? ` · último cobro ${timeAgo(s.lastClaim)}` : ''}</div>
             ${s.staff ? html`<div class="salary-split"><span>${j.rankName} <b>${money(s.job)}</b></span><span style="--c:${s.staff.color}">${icon('star', 'i-sm')} ${s.staff.name} <b>+${money(s.staff.salary)}</b></span></div>` : ''}</div>
-          <button class="btn btn-lg ${s.available ? 'btn-primary' : ''}" id="claim" ${s.available ? '' : 'disabled'}>
-            ${icon(s.available ? 'coins' : 'clock')} <span id="claim-txt">${s.available ? `Cobrar ${money(s.amount)}` : `Disponible en ${duration(s.nextClaim - Date.now())}`}</span>
+          <button class="btn btn-lg ${s.available && s.amount > 0 ? 'btn-primary' : ''}" id="claim" ${s.available && s.amount > 0 ? '' : 'disabled'}>
+            ${icon(s.available ? 'coins' : 'clock')} <span id="claim-txt">${s.amount <= 0 ? 'Tu rol no tiene sueldo' : s.available ? `Cobrar ${money(s.amount)}` : `Disponible en ${duration(s.nextClaim - Date.now())}`}</span>
           </button>
         </div>
       </div>
@@ -185,14 +187,14 @@ export async function jobView(el, _p, ctx) {
       <div class="job-hero" style="--c:${j.color}">
         <div class="jh-ico">${icon(factionIcon(j.faction))}</div>
         <div class="grow"><h2>${j.rankName}</h2><p>${j.factionName} · ${zoneTxt}</p></div>
-        <div style="text-align:right"><div class="muted" style="font-size:12px;text-transform:uppercase;letter-spacing:.1em">Sueldo / 24 h</div><div style="font-size:30px;font-weight:800">${money(j.salary + (state.me.staff?.salary || 0))}</div>${state.me.staff ? html`<div class="muted" style="font-size:12.5px">${money(j.salary)} empleo + ${money(state.me.staff.salary)} ${state.me.staff.name}</div>` : ''}</div>
+        <div style="text-align:right"><div class="muted" style="font-size:12px;text-transform:uppercase;letter-spacing:.1em">Sueldo / 24 h</div><div style="font-size:30px;font-weight:800">${pay(j.salary + (state.me.staff?.salary || 0))}</div>${state.me.staff ? html`<div class="muted" style="font-size:12.5px">${money(j.salary)} empleo + ${money(state.me.staff.salary)} ${state.me.staff.name}</div>` : ''}</div>
       </div>
       ${state.me.staff ? html`<div class="staff-banner mt" style="--c:${state.me.staff.color}"><div class="sb-ico">${icon('star')}</div><div class="grow"><b>${state.me.staff.name} de ${state.config.serverName}</b><span>Cargo del servidor: cobras ${money(state.me.staff.salary)} extra con cada nómina, aparte de tu empleo.</span></div></div>` : ''}
       <div class="grid grid-2 mt">
         <div class="card" style="--c:${j.color}">
           <div class="card-head"><h2>${icon('arrowUp')} Escalafón · ${j.factionName}</h2></div>
           <div class="ladder">
-            ${f.ranks.map((r, i) => html`<div class="rung ${i === j.rank ? 'current' : ''}"><span class="lvl">${i + 1}</span><b class="grow">${r.name}</b>${i === j.rank ? html`<span class="pill pill-c" style="--c:${j.color}">Tu rango</span>` : ''}<span class="money">${money(r.salary)}</span></div>`).reverse()}
+            ${f.ranks.map((r, i) => html`<div class="rung ${i === j.rank ? 'current' : ''}"><span class="lvl">${i + 1}</span><b class="grow">${r.name}</b>${i === j.rank ? html`<span class="pill pill-c" style="--c:${j.color}">Tu rango</span>` : ''}<span class="money">${pay(r.salary)}</span></div>`).reverse()}
           </div>
         </div>
         <div class="card">
@@ -201,7 +203,7 @@ export async function jobView(el, _p, ctx) {
             ${Object.entries(state.config.factions).map(([k, x]) => html`<div class="row-item" style="--c:${x.color}">
               <div style="width:36px;height:36px;border-radius:10px;display:grid;place-items:center;background:color-mix(in srgb,var(--c) 18%,transparent);color:var(--c)">${icon(factionIcon(k), 'i-sm')}</div>
               <div class="row-main"><b>${x.name}</b><span>${x.ranks.length} rango${x.ranks.length > 1 ? 's' : ''}${k === j.faction ? ' · tu empleo actual' : ''}</span></div>
-              <div class="row-end money">${x.ranks.length > 1 ? `${money(x.ranks[0].salary)} – ${money(x.ranks[x.ranks.length - 1].salary)}` : money(x.ranks[0].salary)}</div>
+              <div class="row-end money">${x.ranks.length > 1 ? `${money(x.ranks[0].salary)} – ${money(x.ranks[x.ranks.length - 1].salary)}` : pay(x.ranks[0].salary)}</div>
             </div>`)}
           </div>
           <p class="hint mt" style="display:flex;gap:8px;align-items:center">${icon('lock', 'i-sm')} Solo la administración del servidor puede cambiar tu empleo y tu rango.</p>

@@ -5,6 +5,7 @@ import { dniCard, bindDniFlip } from '../dni.js';
 import { licenseCard } from '../licencia.js';
 import { policeBanner, policeTabs, alertCard, personCard, recordsTable, tabs, dutyPill, licenseMeter, pointsList } from './common.js';
 import { unitsBoard } from './units.js';
+import { complaintsAgainstList } from './complaints.js';
 
 const head = (active) => html`${policeBanner()}${policeTabs(active)}`;
 
@@ -239,10 +240,11 @@ export async function personView(el, { id }, ctx) {
         { key: 'seizures', label: 'Artículos incautados', icon: 'package' },
         { key: 'points', label: 'Carnet · puntos', icon: 'car' },
         { key: 'breath', label: 'Alcoholemia', icon: 'gauge', count: data.breath.filter((x) => x.result !== 'negativo').length },
+        { key: 'complaints', label: 'Denuncias', icon: 'gavel', count: (data.complaints || []).length },
         { key: 'vehicles', label: 'Vehículos', icon: 'car', count: t.vehicles },
         { key: 'licenses', label: 'Licencias de armas', icon: 'gun', count: t.licenses },
       ], tab, 'tab')}</div>
-      ${tab === 'breath' ? breathList(data.breath) : tab === 'points' ? pointsList(data.points) : tab === 'vehicles' ? vehiclesList(data.vehicles) : tab === 'licenses' ? licensesList(data.licenses) : recordsTable(tab, data[tab], { admin: isAdmin })}`;
+      ${tab === 'complaints' ? complaintsAgainstList(data.complaints) : tab === 'breath' ? breathList(data.breath) : tab === 'points' ? pointsList(data.points) : tab === 'vehicles' ? vehiclesList(data.vehicles) : tab === 'licenses' ? licensesList(data.licenses) : recordsTable(tab, data[tab], { admin: isAdmin })}`;
 
     bindDniFlip(el);
     el.querySelectorAll('[data-tab]').forEach((b) => { b.onclick = () => { tab = b.dataset.tab; load(); }; });

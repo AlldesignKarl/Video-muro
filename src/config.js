@@ -179,6 +179,13 @@ export const FACTIONS = {
       { name: 'Empresario/a', salary: 50000 },
     ],
   },
+  // Rol de mafia: solo el rol (en rojo), sin sueldo.
+  mafia: {
+    name: 'Mafia', short: 'MAF', zone: null, color: '#dc2626', icon: 'gun', noSalary: true,
+    ranks: [
+      { name: 'Mafioso/a', salary: 0 },
+    ],
+  },
 };
 
 export const SERVICES = {
@@ -278,6 +285,28 @@ export const BREATH = {
     { key: 'delito', from: 0.61, label: 'Delito contra la seguridad vial', color: '#ef4444', fine: 1000, points: 6, crime: true },
   ],
   refused: { key: 'negativa', label: 'Negativa a realizar la prueba', color: '#ef4444', fine: 1000, points: 6, crime: true },
+};
+
+// Denuncias: las pone cualquier ciudadano y llegan al canal de denuncias de la Zona Policial.
+export const COMPLAINTS = {
+  maxOpen: 5,
+  categories: {
+    robo: { name: 'Robo o hurto', icon: 'package', color: '#f59e0b' },
+    agresion: { name: 'Agresión', icon: 'alert', color: '#ef4444' },
+    amenazas: { name: 'Amenazas o acoso', icon: 'megaphone', color: '#f97316' },
+    danos: { name: 'Daños o vandalismo', icon: 'wrench', color: '#a855f7' },
+    estafa: { name: 'Estafa', icon: 'wallet', color: '#eab308' },
+    trafico: { name: 'Tráfico o accidente', icon: 'car', color: '#38bdf8' },
+    desaparicion: { name: 'Desaparición', icon: 'search', color: '#14b8a6' },
+    armas: { name: 'Armas o drogas', icon: 'gun', color: '#dc2626' },
+    agente: { name: 'Contra un agente', icon: 'shield', color: '#2f6bff' },
+    otro: { name: 'Otro', icon: 'file', color: '#94a3b8' },
+  },
+  statuses: {
+    pendiente: { name: 'Pendiente', icon: 'clock', color: '#f59e0b' },
+    investigando: { name: 'En investigación', icon: 'search', color: '#3b82f6' },
+    cerrada: { name: 'Cerrada', icon: 'check', color: '#22c55e' },
+  },
 };
 
 export const VEHICLE_TYPES = ['Turismo', 'Todoterreno / SUV', 'Deportivo', 'Furgoneta', 'Pick-up', 'Moto', 'Camión'];
@@ -391,6 +420,6 @@ export function publicConfig() {
   return {
     serverName: SERVER_NAME, rules, factions: FACTIONS, services: SERVICES, penalCode: PENAL_CODE,
     vehicleTypes: VEHICLE_TYPES, weapons: WEAPONS, licenseClasses: LICENSE_CLASSES, jointHelp: JOINT_HELP, staffRoles: STAFF_ROLES, sections: SECTIONS,
-    hospital: HOSPITAL, licenseInfractions: LICENSE_INFRACTIONS, breath: BREATH,
+    hospital: HOSPITAL, licenseInfractions: LICENSE_INFRACTIONS, breath: BREATH, complaints: COMPLAINTS,
   };
 }

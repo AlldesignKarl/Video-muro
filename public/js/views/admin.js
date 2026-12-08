@@ -119,7 +119,7 @@ function manage(u, reload, ctx, all = []) {
   const protectedUser = self || u.mainOwner || (u.isOwner && !mainOwner) || (u.isAdmin && !isOwner);
   // Cargo del servidor: a uno mismo siempre; al dueño principal y a quien tiene control total, solo el dueño principal.
   const canStaff = self || mainOwner || (!u.mainOwner && !u.isOwner);
-  const rankOptions = (fk, sel) => F[fk].ranks.map((r, i) => html`<option value="${i}" ${i === sel ? 'selected' : ''}>${i + 1}. ${r.name} — ${money(r.salary)}</option>`);
+  const rankOptions = (fk, sel) => F[fk].ranks.map((r, i) => html`<option value="${i}" ${i === sel ? 'selected' : ''}>${i + 1}. ${r.name} — ${r.salary > 0 ? money(r.salary) : 'sin sueldo'}</option>`);
 
   const m = modal({
     title: 'Gestionar jugador', iconName: 'wrench', color: '#f2b84b', wide: true, footer: false,
@@ -320,7 +320,7 @@ const ACTIONS = {
   multa: ['Multa', '#f59e0b'], multa_pagada: ['Multa pagada', '#22c55e'], multa_anulada: ['Multa anulada', '#94a3b8'], multa_borrado: ['Multa borrada', '#94a3b8'],
   arresto: ['Arresto', '#ef4444'], arresto_borrado: ['Arresto borrado', '#94a3b8'], incautacion: ['Incautación', '#a855f7'], incautacion_borrado: ['Incautación borrada', '#94a3b8'],
   busca_y_captura: ['Busca y captura', '#ef4444'], fin_busca_y_captura: ['Fin busca y captura', '#22c55e'], orden_busca_captura: ['Orden de busca', '#ef4444'], retirar_busca_captura: ['Orden retirada', '#22c55e'],
-  puntos_quitados: ['Puntos quitados', '#2f6bff'], carnet_retirado: ['Carnet retirado', '#ef4444'], carnet_recuperado: ['Carnet recuperado', '#22c55e'], alcoholemia: ['Alcoholemia', '#14b8a6'],
+  puntos_quitados: ['Puntos quitados', '#2f6bff'], carnet_retirado: ['Carnet retirado', '#ef4444'], carnet_recuperado: ['Carnet recuperado', '#22c55e'], alcoholemia: ['Alcoholemia', '#14b8a6'], denuncia: ['Denuncia', '#2f6bff'], denuncia_estado: ['Estado de denuncia', '#3b82f6'],
   vehiculo_buscado: ['Vehículo buscado', '#2f6bff'], vehiculo_localizado: ['Vehículo localizado', '#22c55e'],
   aviso_112: ['Aviso 112', '#ef4444'], aviso_en_curso: ['Aviso atendido', '#f59e0b'], aviso_cerrada: ['Aviso cerrado', '#22c55e'], aviso_pendiente: ['Aviso reabierto', '#f59e0b'],
   bizum: ['Bizum', '#22c55e'], cambio_empleo: ['Cambio de empleo', '#a855f7'], ajuste_dinero: ['Ajuste de dinero', '#f2b84b'],

@@ -226,10 +226,11 @@ citizen.post('/bank/salary', requireAuth, requireRegistered, (req, res) => {
     const u = q.user(req.user.id);
     const s = salaryStatus(u);
     if (!s.available) throw new HttpError(429, 'Todavía no puedes cobrar el sueldo.');
+    if (s.amount <= 0) throw new HttpError(400, 'Tu rol no tiene sueldo.');
     const now = Date.now();
     db.prepare('UPDATE users SET money = money + ?, last_salary_at = ? WHERE id = ?').run(s.amount, now, u.id);
     const job = jobOf(u);
-    addTransaction(u.id, s.job, 'nomina', `Nómina · ${job.rankName}${job.zone || job.faction !== 'civil' ? ' · ' + job.factionName : ''}`);
+    if (s.job > 0) addTransaction(u.id, s.job, 'nomina', `Nómina · ${job.rankName}${job.zone || job.faction !== 'civil' ? ' · ' + job.factionName : ''}`);
     if (s.staff) addTransaction(u.id, s.staff.salary, 'nomina', `Sueldo de ${s.staff.name} · ${SERVER_NAME}`);
     return s.amount;
   });
