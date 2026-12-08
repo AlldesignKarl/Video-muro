@@ -57,6 +57,11 @@ function migrate() {
   // kind 'carnet': la multa por quedarse sin puntos (al pagarla se devuelven los puntos).
   const fineCols = new Set(conn.prepare('PRAGMA table_info(fines)').all().map((c) => c.name));
   if (!fineCols.has('kind')) conn.exec('ALTER TABLE fines ADD COLUMN kind TEXT');
+  // Informes del hospital: motivo, medicación/recuperación y estado al salir.
+  const repCols = new Set(conn.prepare('PRAGMA table_info(medical_reports)').all().map((c) => c.name));
+  if (!repCols.has('complaint')) conn.exec('ALTER TABLE medical_reports ADD COLUMN complaint TEXT');
+  if (!repCols.has('medication')) conn.exec('ALTER TABLE medical_reports ADD COLUMN medication TEXT');
+  if (!repCols.has('outcome')) conn.exec('ALTER TABLE medical_reports ADD COLUMN outcome TEXT');
   if (!cols.has('owner_by')) conn.exec('ALTER TABLE users ADD COLUMN owner_by TEXT');
   // Estado de servicio que se pone cada agente: disponible, ocupado o fuera (de servicio).
   if (!cols.has('duty_status')) conn.exec("ALTER TABLE users ADD COLUMN duty_status TEXT NOT NULL DEFAULT 'fuera'");
@@ -404,6 +409,7 @@ CREATE INDEX IF NOT EXISTS idx_license_points_user ON license_points(user_id);
 CREATE INDEX IF NOT EXISTS idx_appointments_user ON medical_appointments(user_id);
 CREATE INDEX IF NOT EXISTS idx_appointments_status ON medical_appointments(status);
 CREATE INDEX IF NOT EXISTS idx_reports_user ON medical_reports(user_id);
+CREATE INDEX IF NOT EXISTS idx_reports_date ON medical_reports(created_at);
 CREATE INDEX IF NOT EXISTS idx_vehicles_user ON vehicles(user_id);
 CREATE INDEX IF NOT EXISTS idx_weapons_user ON weapon_licenses(user_id);
 `;

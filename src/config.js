@@ -365,6 +365,15 @@ export const HOSPITAL = {
     receta: 'Receta',
   },
   bloodTypes: ['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', '0+', '0-'],
+  // Cómo sale el paciente del hospital (va en cada informe).
+  outcomes: {
+    alta: { name: 'Alta a domicilio', color: '#22c55e' },
+    reposo: { name: 'Alta con reposo', color: '#84cc16' },
+    revision: { name: 'Pendiente de revisión', color: '#0ea5e9' },
+    ingreso: { name: 'Ingresado en planta', color: '#f59e0b' },
+    uci: { name: 'Ingresado en UCI', color: '#ef4444' },
+    traslado: { name: 'Trasladado a otro centro', color: '#a855f7' },
+  },
 };
 
 export function factionOf(user) {

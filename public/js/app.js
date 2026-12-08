@@ -534,6 +534,7 @@ const ROUTES = [
   { path: 'taller', title: 'Zona Grúa', view: E.towAlertsView, perm: 'tow', zone: '#a855f7' },
   { path: 'taller/personal', title: 'Zona Grúa · Gruistas', view: E.towStaffView, perm: 'tow', zone: '#a855f7' },
   { path: 'hv', title: 'Hospital · Citas', view: HV.staffAppointmentsView, perm: 'hospital', zone: '#10b981' },
+  { path: 'hv/informes', title: 'Hospital · Informes médicos', view: HV.staffReportsView, perm: 'hospital', zone: '#10b981' },
   { path: 'hv/pacientes', title: 'Hospital · Pacientes', view: HV.staffPatientsView, perm: 'hospital', zone: '#10b981' },
   { path: 'hv/paciente/:id', title: 'Hospital · Ficha del paciente', view: HV.staffPatientView, perm: 'hospital', zone: '#10b981' },
   { path: 'hv/personal', title: 'Hospital · Personal', view: HV.staffUnitsView, perm: 'hospital', zone: '#10b981' },

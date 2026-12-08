@@ -304,17 +304,25 @@ function apptRow(a, { cancel = false } = {}) {
   </div>`;
 }
 
-function reportItem(r, { del = false } = {}) {
+function reportItem(r, { del = false, patient = false } = {}) {
   const sp = r.specialty ? spOf(r.specialty) : null;
+  const oc = r.outcome ? H().outcomes[r.outcome] : null;
   return html`<div class="med-report" style="--c:${sp?.color || GREEN}">
+    ${patient && r.patient ? html`<div class="mr-patient" data-go="hv/paciente/${r.patient.id}">
+      <img class="avatar" src="${r.patient.avatar}" alt="" referrerpolicy="no-referrer">
+      <div><b>${r.patient.name}</b><span class="mono">${r.patient.dni}</span></div>${icon('chevron')}
+    </div>` : ''}
     <div class="mr-head">
       <span class="pill pill-c" style="--c:${sp?.color || GREEN}">${icon(sp?.icon || 'file', 'i-sm')} ${r.kindName}${sp ? ` · ${sp.name}` : ''}</span>
+      ${oc ? html`<span class="pill pill-c" style="--c:${oc.color}">${oc.name}</span>` : ''}
       <span class="dim" title="${dateTime(r.createdAt)}">${date(r.createdAt)} · ${timeAgo(r.createdAt)}</span>
       ${del ? html`<button class="btn btn-sm btn-ghost" data-delrep="${r.id}" title="Borrar informe" style="margin-left:auto">${icon('trash')}</button>` : ''}
     </div>
-    <div class="mr-k">Diagnóstico</div><div class="mr-v">${r.diagnosis}</div>
-    ${r.treatment ? html`<div class="mr-k">Tratamiento</div><div class="mr-v">${icon('pill', 'i-sm')} ${r.treatment}</div>` : ''}
-    <div class="mr-by">${icon('stetho', 'i-sm')} ${r.staffLabel}</div>
+    ${r.complaint ? html`<div class="mr-k">Motivo / síntomas</div><div class="mr-v">${r.complaint}</div>` : ''}
+    <div class="mr-k">Diagnóstico · lo que tiene</div><div class="mr-v mr-diag">${r.diagnosis}</div>
+    ${r.treatment ? html`<div class="mr-k">Tratamiento · lo que se le ha hecho</div><div class="mr-v">${icon(r.kind === 'cirugia' ? 'scalpel' : 'stetho', 'i-sm')} ${r.treatment}</div>` : ''}
+    ${r.medication ? html`<div class="mr-k">Medicación y recuperación</div><div class="mr-v">${icon('pill', 'i-sm')} ${r.medication}</div>` : ''}
+    <div class="mr-by">${icon('stetho', 'i-sm')} ${r.staffLabel} · Informe nº ${r.id}</div>
   </div>`;
 }
 
@@ -334,6 +342,7 @@ function hvBanner() {
 }
 const hvTabs = (active, pending = 0) => tabs([
   { key: 'hv', label: 'Citas', icon: 'calendar', count: pending },
+  { key: 'hv/informes', label: 'Informes médicos', icon: 'file' },
   { key: 'hv/pacientes', label: 'Pacientes', icon: 'users' },
   { key: 'hv/personal', label: 'Personal', icon: 'stetho' },
 ], active);
@@ -379,24 +388,62 @@ function rejectModal(a, done) {
   });
 }
 
-function reportModal({ patient, appointment }, done) {
+function reportModal({ patient, appointment } = {}, done) {
   const sp = appointment?.specialty || '';
+  let chosen = patient || null;
+  const chosenLine = (p) => html`<div class="rp-chosen">
+    <img class="avatar" src="${p.avatar}" alt="" referrerpolicy="no-referrer">
+    <div class="grow"><b>${p.name}</b><span class="mono">${p.dni}</span></div>
+    ${patient ? '' : html`<button type="button" class="btn btn-sm btn-ghost" id="rp-change">${icon('swap')} Cambiar</button>`}
+  </div>`;
   modal({
     title: appointment ? `Atender · ${appointment.specialtyName}` : 'Nuevo informe médico', iconName: 'file', color: GREEN, wide: true,
     body: html`<div class="form">
-      <p class="muted" style="margin:0">Paciente: <b style="color:var(--text)">${patient.name}</b> · ${patient.dni}${appointment ? html` · Motivo: ${appointment.reason}` : ''}</p>
+      <div class="field"><span>Paciente</span>
+        <div id="rp-patient">${chosen ? chosenLine(chosen) : ''}</div>
+        <div id="rp-search" ${chosen ? raw('hidden') : ''}>
+          <div class="input-icon">${icon('search')}<input class="input" id="rp-q" placeholder="Busca al paciente por nombre, DNI o nº de tarjeta..." autocomplete="off"></div>
+          <div class="rp-results" id="rp-results"></div>
+        </div>
+      </div>
+      ${appointment ? html`<p class="muted" style="margin:0">Cita: ${appointment.reason}</p>` : ''}
       <div class="form-row">
         <div class="field"><span>Tipo de informe</span><select class="input" name="kind">${Object.entries(H().reportKinds).map(([k, v]) => html`<option value="${k}" ${k === (appointment ? (sp === 'certificado' ? 'certificado' : 'consulta') : 'urgencia') ? raw('selected') : ''}>${v}</option>`)}</select></div>
         <div class="field"><span>Especialidad</span><select class="input" name="specialty"><option value="">—</option>${H().specialties.map((s) => html`<option value="${s.id}" ${s.id === sp ? raw('selected') : ''}>${s.name}</option>`)}</select></div>
       </div>
-      <div class="field"><span>Diagnóstico</span><textarea class="input" name="diagnosis" maxlength="600" required placeholder="Ej: Esguince de tobillo de grado 1..."></textarea></div>
-      <div class="field"><span>Tratamiento / receta <em>(opcional)</em></span><textarea class="input" name="treatment" maxlength="600" placeholder="Ej: Reposo 3 días, ibuprofeno 600 mg cada 8 h..."></textarea></div>
+      <div class="field"><span>Motivo / síntomas <em>(por qué viene)</em></span><textarea class="input" name="complaint" maxlength="400" rows="2" placeholder="Ej: Accidente de moto, dolor en la pierna derecha y herida en el brazo...">${appointment?.reason || ''}</textarea></div>
+      <div class="field"><span>Diagnóstico <em>(lo que tiene)</em></span><textarea class="input" name="diagnosis" maxlength="800" required placeholder="Ej: Fractura de tibia derecha y herida inciso-contusa de 4 cm en el antebrazo..."></textarea></div>
+      <div class="field"><span>Tratamiento <em>(lo que se le ha hecho: cirugía, sutura, escayola...)</em></span><textarea class="input" name="treatment" maxlength="1000" placeholder="Ej: Cirugía para fijar la fractura con placa y tornillos. Sutura del brazo con 6 puntos..."></textarea></div>
+      <div class="field"><span>Medicación y recuperación <em>(lo que debe tomar y hacer)</em></span><textarea class="input" name="medication" maxlength="800" placeholder="Ej: Ibuprofeno 600 mg cada 8 h durante 5 días. Muletas y reposo 3 semanas. Revisión en 15 días..."></textarea></div>
+      <div class="field"><span>Estado al salir</span><div class="oc-pick">${Object.entries(H().outcomes).map(([k, o], i) => html`<label style="--c:${o.color}"><input type="radio" name="outcome" value="${k}" ${i === 0 ? raw('checked') : ''}><span>${o.name}</span></label>`)}</div></div>
     </div>`,
     submitText: appointment ? 'Guardar y dar por atendida' : 'Guardar informe', submitClass: 'btn-hv',
+    onOpen: (form) => {
+      const box = form.querySelector('#rp-patient'), search = form.querySelector('#rp-search'), results = form.querySelector('#rp-results'), q = form.querySelector('#rp-q');
+      const bindChange = () => form.querySelector('#rp-change')?.addEventListener('click', () => {
+        chosen = null; box.innerHTML = ''; search.hidden = false; q.value = ''; results.innerHTML = ''; q.focus();
+      });
+      bindChange();
+      let gen = 0;
+      q?.addEventListener('input', debounce(async () => {
+        const my = ++gen, term = q.value.trim();
+        if (term.length < 2) { results.innerHTML = ''; return; }
+        const rows = await api(`/hospital/staff/patients?q=${encodeURIComponent(term)}`);
+        if (my !== gen) return;
+        results.innerHTML = String(rows.length ? html`${rows.slice(0, 6).map((p, i) => html`<button type="button" class="rp-res" data-i="${i}">
+          <img class="avatar" src="${p.avatar}" alt="" referrerpolicy="no-referrer"><span><b>${p.name}</b><em class="mono">${p.dni}${p.card?.status === 'activa' ? ` · ${p.card.number}` : ' · sin tarjeta'}</em></span></button>`)}`
+          : html`<p class="muted" style="margin:6px 2px">Nadie con ese nombre o DNI.</p>`);
+        results.querySelectorAll('[data-i]').forEach((b) => { b.onclick = () => {
+          chosen = rows[Number(b.dataset.i)];
+          box.innerHTML = String(chosenLine(chosen)); search.hidden = true; bindChange();
+        }; });
+      }, 220));
+    },
     onSubmit: async (d) => {
+      if (!chosen) throw new Error('Elige primero al paciente.');
       if (appointment) await post(`/hospital/staff/appointments/${appointment.id}/attend`, d);
-      else await post(`/hospital/staff/patients/${patient.id}/reports`, d);
-      toast('Informe guardado en el historial del paciente', 'success', { iconName: 'file', color: GREEN });
+      else await post(`/hospital/staff/patients/${chosen.id}/reports`, d);
+      toast(`Informe guardado en el historial de ${chosen.name}`, 'success', { iconName: 'file', color: GREEN });
       await done();
     },
   });
@@ -473,6 +520,60 @@ export async function staffAppointmentsView(el, _p, ctx) {
   ctx.onEvent = (type) => { if (type === 'hospital:new' || type === 'hospital:update') { if (!document.querySelector('.modal-backdrop')) load(); } };
   const t = setInterval(() => { if (!document.querySelector('.modal-backdrop')) load(); }, 30000);
   ctx.cleanup = () => clearInterval(t);
+}
+
+/** Todos los informes médicos en un sitio. */
+let repFilter = { q: '', kind: '', mine: false };
+export async function staffReportsView(el, _p, ctx) {
+  el.innerHTML = html`
+    ${hvBanner()}
+    ${hvTabs('hv/informes')}
+    <div id="rp-stats"></div>
+    <div class="flex wrap mb" style="gap:10px;align-items:center">
+      <div class="input-icon grow" style="min-width:240px">${icon('search')}<input class="input" id="rp-filter" placeholder="Buscar por paciente, DNI, diagnóstico, medicación o médico..." value="${repFilter.q}"></div>
+      ${canReport() ? html`<button class="btn btn-hv" id="rp-new">${icon('plus')} Nuevo informe</button>` : ''}
+    </div>
+    <div class="chips mb" id="rp-kinds">
+      <button class="chip ${!repFilter.kind && !repFilter.mine ? 'on' : ''}" data-k="">Todos</button>
+      <button class="chip ${repFilter.mine ? 'on' : ''}" data-k="__mine">${icon('user', 'i-sm')} Mis informes</button>
+      ${Object.entries(H().reportKinds).map(([k, v]) => html`<button class="chip ${repFilter.kind === k ? 'on' : ''}" data-k="${k}">${v}</button>`)}
+    </div>
+    <div id="rp-list">${loading()}</div>`;
+  const list = el.querySelector('#rp-list'), stats = el.querySelector('#rp-stats');
+  let gen = 0;
+  const load = async () => {
+    const my = ++gen;
+    const qs = new URLSearchParams({ q: repFilter.q, kind: repFilter.kind, ...(repFilter.mine ? { mine: '1' } : {}) });
+    const data = await api(`/hospital/staff/reports?${qs}`);
+    if (my !== gen) return;
+    const t = data.totals;
+    stats.innerHTML = String(html`<div class="grid grid-4 mb">
+      <div class="card stat" style="--c:${GREEN}"><div class="stat-ico">${icon('file')}</div><div class="stat-val">${t.all}</div><div class="stat-lbl">Informes guardados</div></div>
+      <div class="card stat" style="--c:#0ea5e9"><div class="stat-ico">${icon('calendar')}</div><div class="stat-val">${t.today}</div><div class="stat-lbl">Hoy</div></div>
+      <div class="card stat" style="--c:#ef4444"><div class="stat-ico">${icon('scalpel')}</div><div class="stat-val">${t.surgeries}</div><div class="stat-lbl">Operaciones</div></div>
+      <div class="card stat" style="--c:#a855f7"><div class="stat-ico">${icon('stetho')}</div><div class="stat-val">${t.mine}</div><div class="stat-lbl">Escritos por mí</div></div>
+    </div>`);
+    list.innerHTML = String(data.reports.length
+      ? html`<div class="med-timeline rp-grid">${data.reports.map((r) => reportItem(r, { patient: true, del: isChief() }))}</div>`
+      : emptyState('file', repFilter.q || repFilter.kind || repFilter.mine ? 'Sin resultados' : 'Aún no hay informes', repFilter.q || repFilter.kind || repFilter.mine ? 'Prueba con otra búsqueda o filtro.' : 'Cuando el personal escriba informes aparecerán todos aquí.'));
+    list.querySelectorAll('[data-delrep]').forEach((b) => {
+      b.onclick = async (e) => {
+        e.stopPropagation();
+        if (!await confirmDialog({ title: 'Borrar informe', message: '¿Borrar este informe? No se puede deshacer.', confirmText: 'Borrar', danger: true, iconName: 'trash' })) return;
+        try { await post(`/hospital/staff/reports/${b.dataset.delrep}/delete`); toast('Informe borrado', 'success'); await load(); } catch (ex) { toast(ex.message, 'danger'); }
+      };
+    });
+  };
+  el.querySelector('#rp-filter').addEventListener('input', debounce((e) => { repFilter.q = e.target.value; load(); }, 250));
+  el.querySelectorAll('#rp-kinds [data-k]').forEach((b) => { b.onclick = () => {
+    const k = b.dataset.k;
+    if (k === '__mine') { repFilter.mine = !repFilter.mine; repFilter.kind = ''; } else { repFilter.kind = k; repFilter.mine = false; }
+    el.querySelectorAll('#rp-kinds [data-k]').forEach((x) => x.classList.toggle('on', x.dataset.k === (repFilter.mine ? '__mine' : repFilter.kind)));
+    load();
+  }; });
+  el.querySelector('#rp-new')?.addEventListener('click', () => reportModal({}, load));
+  await load();
+  ctx.onEvent = null;
 }
 
 /** Buscar pacientes. */

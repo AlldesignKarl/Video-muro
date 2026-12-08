@@ -112,8 +112,12 @@ function serializeReport(r) {
     kindName: HOSPITAL.reportKinds[r.kind] || r.kind,
     specialty: r.specialty || null,
     specialtyName: SPECIALTIES[r.specialty]?.name || null,
+    complaint: r.complaint || '',
     diagnosis: r.diagnosis,
     treatment: r.treatment || '',
+    medication: r.medication || '',
+    outcome: r.outcome || null,
+    outcomeName: HOSPITAL.outcomes[r.outcome]?.name || null,
     staffLabel: r.staff_label,
     staffId: r.staff_id,
     appointmentId: r.appointment_id,
@@ -275,14 +279,18 @@ function readReport(b) {
   return {
     kind,
     specialty,
-    diagnosis: text(b.diagnosis, { max: 600, field: 'Diagnóstico', required: true }),
-    treatment: text(b.treatment, { max: 600, field: 'Tratamiento', required: false }),
+    complaint: text(b.complaint, { max: 400, field: 'Motivo', required: false }),
+    diagnosis: text(b.diagnosis, { max: 800, field: 'Diagnóstico', required: true }),
+    treatment: text(b.treatment, { max: 1000, field: 'Tratamiento', required: false }),
+    medication: text(b.medication, { max: 800, field: 'Medicación', required: false }),
+    outcome: HOSPITAL.outcomes[String(b.outcome || '')] ? String(b.outcome) : null,
   };
 }
 
 function addReport(req, userId, f, appointmentId = null) {
-  const r = db.prepare(`INSERT INTO medical_reports (user_id, appointment_id, kind, specialty, diagnosis, treatment, staff_id, staff_label, created_at)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(userId, appointmentId, f.kind, f.specialty, f.diagnosis, f.treatment || null, req.user.id, officerLabel(req.user), Date.now());
+  const r = db.prepare(`INSERT INTO medical_reports (user_id, appointment_id, kind, specialty, complaint, diagnosis, treatment, medication, outcome, staff_id, staff_label, created_at)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(userId, appointmentId, f.kind, f.specialty, f.complaint || null, f.diagnosis, f.treatment || null, f.medication || null, f.outcome,
+    req.user.id, officerLabel(req.user), Date.now());
   return Number(r.lastInsertRowid);
 }
 
@@ -326,6 +334,35 @@ staff.get('/patients/:id', (req, res) => {
     card: serializeCard(cardOf(u.id)),
     appointments: appointmentsOf(u.id).map((a) => serializeAppointment(a)),
     reports: reportsOf(u.id).map(serializeReport),
+  });
+});
+
+/** Todos los informes del hospital en un sitio (con buscador y filtros). */
+staff.get('/reports', (req, res) => {
+  const term = String(req.query.q || '').trim().replace(/[%_]/g, '');
+  const kind = HOSPITAL.reportKinds[String(req.query.kind || '')] ? String(req.query.kind) : null;
+  const mine = req.query.mine === '1';
+  const where = [], args = [];
+  if (kind) { where.push('r.kind = ?'); args.push(kind); }
+  if (mine) { where.push('r.staff_id = ?'); args.push(req.user.id); }
+  if (term.length >= 2) {
+    const like = `%${term}%`;
+    where.push(`((u.first_name || ' ' || u.last_name1 || ' ' || COALESCE(u.last_name2, '')) LIKE ? OR u.dni LIKE ? OR r.diagnosis LIKE ?
+      OR COALESCE(r.treatment, '') LIKE ? OR COALESCE(r.medication, '') LIKE ? OR r.staff_label LIKE ?)`);
+    args.push(like, like, like, like, like, like);
+  }
+  const rows = db.prepare(`SELECT r.* FROM medical_reports r JOIN users u ON u.id = r.user_id
+    ${where.length ? `WHERE ${where.join(' AND ')}` : ''} ORDER BY r.id DESC LIMIT 80`).all(...args);
+  const day = new Date(); day.setHours(0, 0, 0, 0);
+  const count = (sql, ...a) => db.prepare(`SELECT COUNT(*) AS n FROM medical_reports ${sql}`).get(...a).n;
+  res.json({
+    reports: rows.map((r) => ({ ...serializeReport(r), patient: patientOf(q.user(r.user_id)) })),
+    totals: {
+      all: count(''),
+      today: count('WHERE created_at >= ?', day.getTime()),
+      mine: count('WHERE staff_id = ?', req.user.id),
+      surgeries: count("WHERE kind = 'cirugia'"),
+    },
   });
 });
 

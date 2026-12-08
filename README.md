@@ -35,7 +35,7 @@ En cada zona, **cada miembro se pone a sí mismo Disponible, Ocupado o Fuera de 
 
 **Zona Grúa** (Taller y Grúa): avisos de grúa de los ciudadanos y lista de gruistas.
 
-**Panel del hospital** (empleo «Hospital de Viladecans», 7 rangos de Celador/a a Director/a médico/a): dar fecha y consulta a las citas, atender pacientes con su informe, buscar pacientes por nombre, DNI o tarjeta, y personal de servicio. Desde Enfermero/a se escriben informes; desde Jefe/a de servicio se borran informes y se anulan tarjetas.
+**Panel del hospital** (empleo «Hospital de Viladecans», 7 rangos de Celador/a a Director/a médico/a): pestaña **Informes médicos** con todos los informes guardados en un sitio (motivo, diagnóstico, lo que se le ha hecho —cirugía, sutura...—, medicación y recuperación, y estado al salir), con buscador y filtros; dar fecha y consulta a las citas, atender pacientes con su informe, buscar pacientes por nombre, DNI o tarjeta, y personal de servicio. Desde Enfermero/a se escriben informes; desde Jefe/a de servicio se borran informes y se anulan tarjetas.
 
 **Radio conjunta** (todos los servicios: policía, bomberos, sanitarios y grúa): se piden ayuda entre ellos eligiendo el servicio y el tipo de ayuda (refuerzos, herido grave, incendio, retirar vehículo...), la ubicación y si es urgente. Le suena al servicio al que se pide; sus miembros pulsan «Voy en camino» y a quien la pidió le llega el aviso. La cierra quien la pidió o el servicio que la atiende.
 

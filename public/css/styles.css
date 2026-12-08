@@ -1211,3 +1211,36 @@ b.blood, .hc-facts b.blood { color: #f87171; }
 .breath-row .br-val b { font-size: 17px; font-variant-numeric: tabular-nums; }
 .breath-row .br-val span { font-size: 10px; opacity: .8; }
 .breath-row .br-pen { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+
+/* ---------- Hospital · zona de informes ---------- */
+.chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.chip { display: inline-flex; align-items: center; gap: 6px; padding: 7px 13px; border-radius: 99px; border: 1px solid var(--line-2); background: rgba(255, 255, 255, .03); color: var(--muted); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
+.chip:hover { color: var(--text); }
+.chip.on { background: rgba(16, 185, 129, .16); border-color: rgba(16, 185, 129, .5); color: #a7f3d0; }
+.chip .i { width: 15px; height: 15px; }
+.rp-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(420px, 1fr)); gap: 12px; align-items: start; }
+@media (max-width: 900px) { .rp-grid { grid-template-columns: 1fr; } }
+.mr-patient { display: flex; align-items: center; gap: 10px; padding: 8px 10px; margin: -2px -4px 10px; border-radius: 12px; background: rgba(255, 255, 255, .035); cursor: pointer; }
+.mr-patient:hover { background: rgba(255, 255, 255, .06); }
+.mr-patient img { width: 36px; height: 36px; border-radius: 10px; object-fit: cover; }
+.mr-patient div { flex: 1; min-width: 0; line-height: 1.2; }
+.mr-patient b { display: block; font-size: 14.5px; }
+.mr-patient span { font-size: 12px; color: var(--muted); }
+.mr-patient > .i { color: var(--dim); }
+.mr-diag { font-weight: 600; }
+.rp-chosen { display: flex; align-items: center; gap: 10px; padding: 9px 10px; border-radius: 12px; border: 1px solid rgba(16, 185, 129, .45); background: rgba(16, 185, 129, .08); }
+.rp-chosen img { width: 38px; height: 38px; border-radius: 10px; object-fit: cover; }
+.rp-chosen .grow { line-height: 1.2; }
+.rp-chosen b { display: block; }
+.rp-chosen span { font-size: 12px; color: var(--muted); }
+.rp-results { display: grid; gap: 6px; margin-top: 8px; }
+.rp-res { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 11px; border: 1px solid var(--line); background: rgba(255, 255, 255, .03); color: var(--text); font: inherit; text-align: left; cursor: pointer; }
+.rp-res:hover { border-color: rgba(16, 185, 129, .5); background: rgba(16, 185, 129, .08); }
+.rp-res img { width: 32px; height: 32px; border-radius: 9px; object-fit: cover; }
+.rp-res b { display: block; font-size: 14px; }
+.rp-res em { font-style: normal; font-size: 12px; color: var(--muted); }
+.oc-pick { display: flex; flex-wrap: wrap; gap: 8px; }
+.oc-pick input { display: none; }
+.oc-pick span { display: inline-flex; align-items: center; gap: 7px; padding: 8px 12px; border-radius: 11px; border: 1px solid var(--line-2); background: rgba(5, 8, 14, .45); cursor: pointer; font-size: 13px; font-weight: 600; }
+.oc-pick span::before { content: ""; width: 9px; height: 9px; border-radius: 50%; background: var(--c); }
+.oc-pick input:checked + span { border-color: var(--c); background: color-mix(in srgb, var(--c) 16%, transparent); color: #fff; }
