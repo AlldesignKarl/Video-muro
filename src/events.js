@@ -65,6 +65,8 @@ function collect(user, afterRaw) {
   const events = [];
   for (const r of rows) {
     if (!canSee(r.audience, user, perms)) continue;
+    // Sin DNI no le llega nada de la ciudad, solo los avisos que son para él (p. ej. «te han anulado el DNI»).
+    if (!user.registered && r.audience !== `user:${user.id}`) continue;
     let data = {};
     try { data = JSON.parse(r.data); } catch { /* vacío */ }
     events.push({ id: r.id, type: r.type, data });

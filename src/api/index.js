@@ -1,5 +1,7 @@
 import express from 'express';
 import { requireAuth } from '../auth.js';
+import { q } from '../db.js';
+import { permsOf } from '../perms.js';
 import { poll } from '../events.js';
 import { citizen } from './citizen.js';
 import { alerts } from './alerts.js';
@@ -13,6 +15,24 @@ import { corps } from './corps.js';
 export const api = express.Router();
 
 api.use((_req, res, next) => { res.set('Cache-Control', 'no-store'); next(); });
+
+// Sin DNI no se entra en la tablet: hasta sacárselo solo puede ver quién es y hacer el registro.
+// Vale para todos, también moderadores o policías a los que se les dio el puesto antes del DNI.
+const OPEN_WITHOUT_DNI = new Set(['/me', '/register', '/roblox/lookup']);
+api.use(async (req, res, next) => {
+  if (!req.user || req.user.registered || OPEN_WITHOUT_DNI.has(req.path)) return next();
+  // Puede que se acabe de sacar el DNI en otra copia del servidor: se recarga antes de negarlo.
+  if (res.locals.recheck) {
+    try {
+      if (await res.locals.recheck()) {
+        const fresh = q.user(req.user.id);
+        if (fresh?.registered) { req.user = fresh; req.perms = permsOf(fresh); return next(); }
+      }
+    } catch { /* se comprueba con lo que hay */ }
+  }
+  res.status(403).json({ error: 'Primero tienes que sacarte el DNI.' });
+});
+
 api.get('/events', requireAuth, poll);
 api.use('/', citizen);
 api.use('/', assets);

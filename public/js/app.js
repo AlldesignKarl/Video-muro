@@ -174,7 +174,11 @@ function connectEvents() {
       if (gen !== poller.gen) return;
       poller.last = data.last;
       for (const e of data.events) dispatch(e.type, e.data || {});
-    } catch { delay = 5000; /* sin conexión: se reintenta */ } finally {
+    } catch (err) {
+      delay = 5000; // sin conexión: se reintenta
+      // Le han anulado el DNI: vuelve a la pantalla de sacárselo.
+      if (/sacarte el DNI/.test(err?.message || '')) refreshMe();
+    } finally {
       busy = false;
     }
     if (gen === poller.gen) poller.timer = setTimeout(tick, delay);

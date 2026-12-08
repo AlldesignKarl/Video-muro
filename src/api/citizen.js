@@ -8,6 +8,7 @@ import {
   generateDni, generateSoporte, generateCan, generateEquipo, generateIban, avatarUrl, asyncRoute,
 } from '../util.js';
 import { findRobloxUser, robloxAvatarPath, ROBLOX_NAME_RE } from '../roblox.js';
+import { permsOf } from '../perms.js';
 import { dniOf, jobOf, salaryStatus, staffOf } from './common.js';
 import { notifyWantedChange } from './wanted.js';
 import { serializeAlert } from './alerts.js';
@@ -61,6 +62,16 @@ async function linkRobloxLater(u) {
 citizen.get('/me', asyncRoute(async (req, res) => {
   const base = { config: publicConfig(), auth: authInfo() };
   if (!req.user) return res.json({ authenticated: false, ...base });
+  // Si esta copia del servidor dice que no tiene DNI, puede que se lo acabe de sacar en otra:
+  // se cargan los datos más nuevos antes de volver a pedírselo.
+  if (!req.user.registered && res.locals.recheck) {
+    try {
+      if (await res.locals.recheck()) {
+        const fresh = q.user(req.user.id);
+        if (fresh) { req.user = fresh; req.perms = permsOf(fresh); }
+      }
+    } catch (err) { console.error('No se pudo comprobar el DNI en los datos nuevos:', err.message); }
+  }
   const u = await linkRobloxLater(req.user);
   res.json({ authenticated: true, ...base, ...meOf(u, req.perms) });
 }));
@@ -116,6 +127,9 @@ citizen.post('/register', requireAuth, asyncRoute(async (req, res) => {
     console.error('No se pudo comprobar el usuario de Roblox:', err.message);
   }
   if (q.user(u.id).registered) throw bad('Ya tienes DNI.');
+  // El DNI se guarda al momento (no en el guardado agrupado del modo ahorro): si otra copia del
+  // servidor guardó a la vez, la petición falla con «reintentar» y la tablet lo repite sola.
+  res.locals.saveNow = true;
 
   const now = Date.now();
   const expires = new Date(now);
