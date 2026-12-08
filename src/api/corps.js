@@ -1,4 +1,4 @@
-// Canal de cada cuerpo policial (CNP, Guardia Civil, Mossos y Policía Local).
+// Canal de cada cuerpo policial (CNP, Mossos y Policía Local).
 // Cada agente solo entra en el de su cuerpo: tablón de mensajes, planes u operativos y su plantilla.
 // Los avisos del 112 no van aquí: siguen siendo conjuntos para todos los cuerpos.
 import express from 'express';

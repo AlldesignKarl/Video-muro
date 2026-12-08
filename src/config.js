@@ -99,18 +99,6 @@ export const FACTIONS = {
       { name: 'Comisario Principal', salary: 3000 },
     ],
   },
-  guardia_civil: {
-    name: 'Guardia Civil', short: 'GC', zone: 'police', service: 'policia', color: '#16a34a', icon: 'shield', logo: 'gc',
-    ranks: [
-      { name: 'Guardia Civil', salary: 1200 },
-      { name: 'Cabo', salary: 1350 },
-      { name: 'Sargento', salary: 1600 },
-      { name: 'Teniente', salary: 1900 },
-      { name: 'Capitán', salary: 2200 },
-      { name: 'Comandante', salary: 2600 },
-      { name: 'Coronel', salary: 3000 },
-    ],
-  },
   mossos: {
     name: "Mossos d'Esquadra", short: 'ME', zone: 'police', service: 'policia', color: '#6366f1', icon: 'shield', logo: 'mossos',
     ranks: [
@@ -194,16 +182,6 @@ export const SECTIONS = {
     aerea: sec('HELI', 'Medios Aéreos', '#0ea5e9', 'heli', 'Helicóptero: persecuciones, búsquedas y vigilancia desde el aire.'),
     tedax: sec('TEDAX', 'TEDAX-NRBQ', '#eab308', 'alert', 'Desactivación de explosivos y amenazas químicas o biológicas.'),
   },
-  guardia_civil: {
-    seg: sec('PAT', 'Seguridad Ciudadana', '#16a34a', 'car', 'Patrullas de los puestos y cuarteles.'),
-    atgc: sec('ATGC', 'Agrupación de Tráfico', '#f59e0b', 'gauge', 'Carreteras: controles, radares, accidentes y persecuciones.'),
-    usecic: sec('USECIC', 'USECIC', '#ef4444', 'siren', 'Unidad de seguridad ciudadana de comandancia: reacción y refuerzo.'),
-    grs: sec('GRS', 'Grupo de Reserva y Seguridad', '#dc2626', 'shield', 'Orden público y grandes dispositivos.'),
-    gar: sec('GAR', 'Grupo de Acción Rápida', '#94a3b8', 'target', 'Unidad de élite: operaciones especiales y alto riesgo.'),
-    uei: sec('UEI', 'Unidad Especial de Intervención', '#64748b', 'target', 'Rehenes, terrorismo y asaltos.'),
-    pj: sec('PJ', 'Policía Judicial', '#a855f7', 'search', 'Investigación criminal y UCO.'),
-    seprona: sec('SEPRONA', 'SEPRONA', '#22c55e', 'leaf', 'Naturaleza, animales e incendios forestales.'),
-  },
   mossos: {
     sc: sec('SC', 'Seguretat Ciutadana', '#6366f1', 'car', 'Patrulles de proximitat i primera resposta.'),
     arro: sec('ARRO', 'ARRO', '#f59e0b', 'siren', 'Àrea Regional de Recursos Operatius: reforç i reacció.'),
@@ -223,9 +201,8 @@ export const SECTIONS = {
 // Las que no tienen emblema propio publicado usan el logo de su cuerpo.
 const SECTION_LOGOS = {
   policia_nacional: { sc: 'sec/cnp-sc', upr: 'sec/cnp-upr', uip: 'sec/cnp-uip', geo: 'sec/cnp-geo', pj: 'sec/cnp-pj', guias: 'sec/cnp-guias', aerea: 'sec/cnp-aerea', tedax: 'sec/cnp-tedax' },
-  guardia_civil: { seg: 'gc', atgc: 'sec/gc-atgc', usecic: 'sec/gc-usecic', grs: 'sec/gc-grs', gar: 'sec/gc-gar', uei: 'sec/gc-uei', pj: 'sec/gc-pj', seprona: 'sec/gc-seprona' },
 };
-const CORPS_LOGO = { policia_nacional: 'cnp', guardia_civil: 'gc', mossos: 'mossos', policia_local: 'gub' };
+const CORPS_LOGO = { policia_nacional: 'cnp', mossos: 'mossos', policia_local: 'gub' };
 for (const [corps, list] of Object.entries(SECTIONS)) {
   for (const [key, def] of Object.entries(list)) def.logo = SECTION_LOGOS[corps]?.[key] || CORPS_LOGO[corps];
 }

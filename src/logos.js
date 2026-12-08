@@ -1,4 +1,4 @@
-// Logos oficiales (Policía Nacional, Guardia Civil, Mossos, Guàrdia Urbana, Bombers, SEM y la grúa)
+// Logos oficiales (Policía Nacional, Mossos, Guàrdia Urbana, Bombers, SEM y la grúa)
 // sacados de Wikimedia Commons, o de la imagen principal del artículo de Wikipedia si no se encuentra el archivo.
 // Se piden una vez y la caché de Vercel los guarda; si Wikimedia no responde se sirve un emblema de reserva.
 // Wikimedia solo sirve miniaturas en tamaños estándar (120, 250, 330, 500...).
@@ -30,10 +30,6 @@ const SOURCES = {
     { file: "Mossos d'Esquadra.svg" }, { file: "Logo Mossos d'Esquadra.svg" }, { file: "Logotip dels Mossos d'Esquadra.svg" },
     { article: "ca:Mossos d'Esquadra" }, { article: "es:Mozos de Escuadra" }, { article: "en:Mossos d'Esquadra" },
   ],
-  gc: [
-    { file: 'Emblem of the Spanish Civil Guard.svg' }, { file: 'Emblema de la Guardia Civil.svg' }, { file: 'Guardia Civil emblem.svg' },
-    { article: 'es:Guardia Civil' }, { article: 'en:Civil Guard (Spain)' },
-  ],
   gub: [
     { file: 'Escut Guàrdia Urbana de Barcelona.png' },
     { article: 'ca:Guàrdia Urbana de Barcelona' }, { article: 'es:Guardia Urbana de Barcelona' }, { article: 'en:Guàrdia Urbana' },
@@ -50,7 +46,6 @@ const FALLBACK = {
   bombers: { c: '#b91c1c', t: 'BOMBERS' },
   sem: { c: '#ca8a04', t: 'SEM' },
   mossos: { c: '#1e3a8a', t: 'MOSSOS' },
-  gc: { c: '#166534', t: 'GUARDIA CIVIL' },
   gub: { c: '#991b1b', t: 'GUÀRDIA URBANA' },
   mapfre: { c: '#dc2626', t: 'MAPFRE' },
 };

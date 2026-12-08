@@ -1,4 +1,4 @@
-// Canal del cuerpo: cada agente entra solo en el de su cuerpo (CNP, Guardia Civil, Mossos o Policía Local).
+// Canal del cuerpo: cada agente entra solo en el de su cuerpo (CNP, Mossos o Policía Local).
 // Tablón de mensajes, planes u operativos con quién se apunta, y la plantilla ordenada por rangos.
 import { state, api, post, del } from '../api.js';
 import { html, icon, timeAgo, toast, emptyState, loading, modal, confirmDialog, dateTime } from '../ui.js';

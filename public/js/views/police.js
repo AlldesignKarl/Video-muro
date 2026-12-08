@@ -141,7 +141,7 @@ export async function alertsBoard(el, ctx, { service, header, services }) {
 }
 
 export async function alertsView(el, _p, ctx) {
-  await alertsBoard(el, ctx, { service: 'policia', header: () => html`${head('policia/avisos')}<div class="form-info mb">${icon('info')} Los avisos 112 son conjuntos: los ven y atienden todos los cuerpos (CNP, Guardia Civil, Mossos y Policía Local). Lo interno de cada cuerpo va en su canal.</div>` });
+  await alertsBoard(el, ctx, { service: 'policia', header: () => html`${head('policia/avisos')}<div class="form-info mb">${icon('info')} Los avisos 112 son conjuntos: los ven y atienden todos los cuerpos (CNP, Mossos y Policía Local). Lo interno de cada cuerpo va en su canal.</div>` });
 }
 
 /* =========================================================

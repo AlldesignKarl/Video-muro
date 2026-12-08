@@ -38,7 +38,7 @@ Los logos oficiales se sirven desde Wikimedia Commons a través de `/img/logo/cn
 
 **Panel de Administración** (solo lo ve el propietario y quien él invite)
 - Todos los jugadores, quién está en línea, saldo y empleo.
-- Meter a jugadores en Policía Nacional, Guardia Civil, Mossos, Policía Local, Bomberos, Sanitarios y otros empleos, con su rango.
+- Meter a jugadores en Policía Nacional, Mossos, Policía Local, Bomberos, Sanitarios y otros empleos, con su rango.
 - Dar o quitar dinero, echar de la tablet, bloquear el acceso y anular el DNI.
 - Invitar a otras personas al panel (solo el propietario).
 - **Cargo del servidor** (solo el propietario): Staff, Cofundador o Fundador, con su sueldo extra en cada nómina, aparte del empleo.

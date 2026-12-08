@@ -100,7 +100,7 @@ export async function weaponsView(el, _p, ctx) {
     const active = data.licenses.filter((l) => l.status === 'activa');
     const has = new Set(active.map((l) => l.weaponId));
     el.innerHTML = html`
-      <div class="page-head"><div><h1>Licencias de armas</h1><p>Intervención de Armas · Guardia Civil</p></div><span class="pill">Saldo ${money(data.money)}</span></div>
+      <div class="page-head"><div><h1>Licencias de armas</h1><p>Intervención de Armas · Policía Nacional</p></div><span class="pill">Saldo ${money(data.money)}</span></div>
       <div class="form-info mb">${icon('info')} <span>Cada licencia autoriza <b>UN arma concreta</b> y solo esa. Tener la licencia de la Glock 17 no te deja llevar una Desert Eagle: si te paran con un arma que no está en tus licencias, es <b>tenencia ilícita</b> y la policía puede incautarla y retirarte las licencias.</span></div>
       ${data.blocked ? html`<div class="form-error mb">${icon('ban')} ${data.blocked}</div>` : ''}
       ${active.length ? html`
@@ -142,7 +142,7 @@ export async function weaponsView(el, _p, ctx) {
   };
 
   const licenseCard = (l) => html`<div class="license-card ${l.status !== 'activa' ? 'revoked' : ''}">
-    <div class="lc-head"><span>REINO DE ESPAÑA · GUARDIA CIVIL</span><b>LICENCIA DE ARMAS ${l.licenseClass}</b></div>
+    <div class="lc-head"><span>REINO DE ESPAÑA · INTERVENCIÓN DE ARMAS</span><b>LICENCIA DE ARMAS ${l.licenseClass}</b></div>
     <div class="lc-body">
       <img src="${state.me.avatar}" alt="" referrerpolicy="no-referrer">
       <div>

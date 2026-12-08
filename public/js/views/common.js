@@ -120,7 +120,7 @@ export function policeBanner() {
   const j = state.me.job;
   const inForce = j.zone === 'police';
   return zoneBanner({
-    // Cada agente ve el logo de su cuerpo (CNP, Guardia Civil, Mossos o Policía Local).
+    // Cada agente ve el logo de su cuerpo (CNP, Mossos o Policía Local).
     color: '#2f6bff', iconName: inForce && state.config.factions[j.faction]?.logo ? factionIcon(j.faction) : 'logo:cnp', title: 'Zona Policial',
     subtitle: 'Acceso restringido · Uso exclusivo de agentes de la autoridad',
     end: zoneEnd(inForce),

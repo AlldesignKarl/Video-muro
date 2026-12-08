@@ -68,6 +68,17 @@ function migrate() {
   // auto_dni = 1: DNI creado solo al entrar con Discord; el jugador puede completar sus datos una vez.
   if (!cols.has('auto_dni')) conn.exec('ALTER TABLE users ADD COLUMN auto_dni INTEGER NOT NULL DEFAULT 0');
   conn.exec('CREATE INDEX IF NOT EXISTS users_account ON users(account_id)');
+  // La Guardia Civil ya no existe en el servidor: sus agentes pasan a civiles y se borran sus secciones,
+  // canales y mensajes. (No hace nada si ya no queda nada suyo.)
+  if (conn.prepare("SELECT 1 FROM users WHERE faction = 'guardia_civil' LIMIT 1").get()) {
+    conn.exec("UPDATE users SET faction = 'civil', rank = 0, duty_status = 'fuera' WHERE faction = 'guardia_civil'");
+  }
+  if (conn.prepare("SELECT 1 FROM section_channels WHERE corps = 'guardia_civil' LIMIT 1").get()) {
+    conn.exec("DELETE FROM section_messages WHERE channel_id IN (SELECT id FROM section_channels WHERE corps = 'guardia_civil')");
+  }
+  for (const t of ['section_members', 'section_requests', 'section_channels', 'section_state', 'corps_posts']) {
+    conn.prepare(`DELETE FROM ${t} WHERE corps = 'guardia_civil'`).run();
+  }
 }
 
 const SCHEMA = `
