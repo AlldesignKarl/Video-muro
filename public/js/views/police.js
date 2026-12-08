@@ -2,7 +2,7 @@
 import { state, api, post, del } from '../api.js';
 import { html, raw, icon, money, num, timeAgo, toast, emptyState, loading, modal, confirmDialog, debounce, plate, colorSwatch, age } from '../ui.js';
 import { dniCard, bindDniFlip } from '../dni.js';
-import { policeBanner, policeTabs, alertCard, personCard, recordsTable, tabs, dutyPill } from './common.js';
+import { policeBanner, policeTabs, alertCard, personCard, recordsTable, tabs, dutyPill, licenseMeter, pointsList } from './common.js';
 import { unitsBoard } from './units.js';
 
 const head = (active) => html`${policeBanner()}${policeTabs(active)}`;
@@ -185,6 +185,7 @@ export async function personView(el, { id }, ctx) {
     el.innerHTML = html`
       ${head('policia/buscar')}
       <button class="btn btn-sm btn-ghost mb" data-go="policia/buscar">${icon('back')} Volver a la búsqueda</button>
+      ${data.license.suspended ? html`<div class="wanted-banner lic-banner">${icon('car')}<div><b>CARNET RETIRADO · SIN PUNTOS</b><span>No puede conducir.${data.license.fineId ? ` Tiene pendiente la multa de ${money(data.license.fineAmount)} para recuperarlo.` : ''}</span></div></div>` : ''}
       ${p.wanted ? html`<div class="wanted-banner pulse-red">${icon('target')}<div><b>BUSCA Y CAPTURA</b><span>${p.wantedManual ? `${p.wantedReason}${p.wantedBy ? ` · Orden de ${p.wantedBy}` : ''}` : ''}${p.wantedManual && p.wantedByFines ? ' · ' : ''}${p.wantedByFines ? `Multas sin pagar: ${money(p.unpaid)}` : ''}</span></div></div>` : ''}
       <div class="card">
         <div class="person-hero">
@@ -210,6 +211,7 @@ export async function personView(el, { id }, ctx) {
           <button class="btn btn-warn" id="act-fine">${icon('receipt')} Poner multa</button>
           <button class="btn btn-danger" id="act-arrest">${icon('gavel')} Arrestar</button>
           <button class="btn" id="act-seize" style="color:#d8b4fe">${icon('package')} Incautar</button>
+          <button class="btn" id="act-points" style="color:#93c5fd" ${data.license.suspended ? raw('disabled title="Ya no le quedan puntos"') : ''}>${icon('car')} Quitar puntos</button>
           ${p.wantedManual
             ? html`<button class="btn btn-ok" id="act-unwant">${icon('check')} Retirar orden de busca</button>`
             : html`<button class="btn btn-solid-danger" id="act-want">${icon('target')} Orden de busca y captura</button>`}
@@ -221,6 +223,7 @@ export async function personView(el, { id }, ctx) {
         <div class="card stat" style="--c:#f43f5e"><div class="stat-ico">${icon('gavel')}</div><div class="stat-val">${t.arrests}</div><div class="stat-lbl">Arrestos · ${num(t.months)} meses</div></div>
         <div class="card stat" style="--c:#a855f7"><div class="stat-ico">${icon('package')}</div><div class="stat-val">${t.seizures}</div><div class="stat-lbl">Incautaciones</div></div>
       </div>
+      <div class="card mt clickable" data-tab="points">${licenseMeter(data.license)}</div>
       <div class="grid grid-2 mt">
         <div class="card stat clickable" style="--c:#2f6bff" data-tab="vehicles"><div class="stat-ico">${icon('car')}</div><div class="stat-val">${t.vehicles}</div><div class="stat-lbl">Vehículos a su nombre</div></div>
         <div class="card stat clickable" style="--c:#0ea5e9" data-tab="licenses"><div class="stat-ico">${icon('gun')}</div><div class="stat-val">${t.licenses}</div><div class="stat-lbl">Licencias de armas en vigor ${t.licenses ? html`· ${data.licenses.filter((l) => l.status === 'activa').map((l) => l.weapon).join(', ')}` : '· no puede llevar ningún arma'}</div></div>
@@ -229,10 +232,11 @@ export async function personView(el, { id }, ctx) {
         { key: 'fines', label: 'Multas', icon: 'receipt' },
         { key: 'arrests', label: 'Arrestos', icon: 'gavel' },
         { key: 'seizures', label: 'Artículos incautados', icon: 'package' },
+        { key: 'points', label: 'Carnet · puntos', icon: 'car' },
         { key: 'vehicles', label: 'Vehículos', icon: 'car', count: t.vehicles },
         { key: 'licenses', label: 'Licencias de armas', icon: 'gun', count: t.licenses },
       ], tab, 'tab')}</div>
-      ${tab === 'vehicles' ? vehiclesList(data.vehicles) : tab === 'licenses' ? licensesList(data.licenses) : recordsTable(tab, data[tab], { admin: isAdmin })}`;
+      ${tab === 'points' ? pointsList(data.points) : tab === 'vehicles' ? vehiclesList(data.vehicles) : tab === 'licenses' ? licensesList(data.licenses) : recordsTable(tab, data[tab], { admin: isAdmin })}`;
 
     bindDniFlip(el);
     el.querySelectorAll('[data-tab]').forEach((b) => { b.onclick = () => { tab = b.dataset.tab; load(); }; });
@@ -244,6 +248,7 @@ export async function personView(el, { id }, ctx) {
     el.querySelector('#act-fine').onclick = () => fineForm(p, load);
     el.querySelector('#act-arrest').onclick = () => arrestForm(p, load);
     el.querySelector('#act-seize').onclick = () => seizureForm(p, load);
+    el.querySelector('#act-points').onclick = () => pointsForm(p, data.license, load);
     el.querySelector('#act-want')?.addEventListener('click', () => modal({
       title: 'Orden de busca y captura', iconName: 'target', color: '#ef4444',
       body: html`<div class="form">
@@ -356,6 +361,47 @@ function fineForm(p, done) {
       if (amount > max) throw new Error(`El máximo por multa es ${money(max)}.`);
       await post(`/police/person/${encodeURIComponent(p.id)}/fines`, { amount, reason: b.reason, description: b.description });
       toast(`Multa de ${money(amount)} registrada a ${p.name}`, 'success', { iconName: 'receipt' });
+      done();
+    },
+  });
+}
+
+function pointsForm(p, lic, done) {
+  const rec = state.config.rules.licenseRecoveryFine;
+  modal({
+    title: 'Quitar puntos del carnet', iconName: 'car', color: '#2f6bff', submitText: 'Quitar puntos', submitClass: 'btn-primary',
+    body: html`<div class="form">
+      ${targetLine(p)}
+      ${licenseMeter(lic, { compact: true })}
+      <div class="field"><span>Infracción</span><select class="input" name="code"><option value="">Elige una infracción o escribe el motivo...</option>
+        ${state.config.licenseInfractions.map((x, i) => html`<option value="${i}">${x.title} · −${x.points} puntos</option>`)}</select></div>
+      <div class="form-row">
+        <div class="field"><span>Puntos a quitar <em>· le quedan ${lic.points}</em></span><input class="input" name="points" type="number" min="1" max="${lic.max}" required></div>
+        <div class="field"><span>Motivo</span><input class="input" name="reason" maxlength="120" required></div>
+      </div>
+      <div class="form-error" id="pts-warn" hidden></div>
+      ${officerLine()}
+    </div>`,
+    onOpen: (form) => {
+      const warn = form.querySelector('#pts-warn');
+      const check = () => {
+        const n = Number(form.points.value);
+        warn.hidden = !(n >= lic.points);
+        warn.innerHTML = html`${icon('alert')} Se quedará <b>sin puntos</b>: carnet retirado y multa automática de ${money(rec)}. No podrá conducir hasta pagarla.`.toString();
+      };
+      form.code.onchange = () => {
+        const x = state.config.licenseInfractions[Number(form.code.value)];
+        if (x && form.code.value !== '') { form.points.value = x.points; form.reason.value = x.title; }
+        check();
+      };
+      form.points.oninput = check;
+    },
+    onSubmit: async (b) => {
+      const n = Number(b.points);
+      if (!n || n < 1) throw new Error('Pon cuántos puntos le quitas.');
+      const r = await post(`/police/person/${encodeURIComponent(p.id)}/points`, { points: n, reason: b.reason });
+      if (r.license.suspended) toast(`${p.name} se ha quedado sin puntos: carnet retirado y multa de ${money(rec)}.`, 'danger', { iconName: 'car', title: 'Carnet retirado' });
+      else toast(`−${r.removed} puntos a ${p.name}. Le quedan ${r.license.points}.`, 'success', { iconName: 'car' });
       done();
     },
   });

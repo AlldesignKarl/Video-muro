@@ -52,6 +52,11 @@ function migrate() {
   if (!cols.has('guest')) conn.exec('ALTER TABLE users ADD COLUMN guest INTEGER NOT NULL DEFAULT 0');
   if (!cols.has('roblox_id')) conn.exec('ALTER TABLE users ADD COLUMN roblox_id INTEGER');
   // owner_by: quién le dio el control total (NULL = propietario principal).
+  // Carnet por puntos: puntos que le quedan a cada personaje (al llegar a 0, carnet retirado).
+  if (!cols.has('license_points')) conn.exec(`ALTER TABLE users ADD COLUMN license_points INTEGER NOT NULL DEFAULT ${rules.licensePoints}`);
+  // kind 'carnet': la multa por quedarse sin puntos (al pagarla se devuelven los puntos).
+  const fineCols = new Set(conn.prepare('PRAGMA table_info(fines)').all().map((c) => c.name));
+  if (!fineCols.has('kind')) conn.exec('ALTER TABLE fines ADD COLUMN kind TEXT');
   if (!cols.has('owner_by')) conn.exec('ALTER TABLE users ADD COLUMN owner_by TEXT');
   // Estado de servicio que se pone cada agente: disponible, ocupado o fuera (de servicio).
   if (!cols.has('duty_status')) conn.exec("ALTER TABLE users ADD COLUMN duty_status TEXT NOT NULL DEFAULT 'fuera'");
@@ -368,7 +373,19 @@ CREATE TABLE IF NOT EXISTS medical_reports (
   created_at INTEGER NOT NULL
 );
 
+-- Carnet de conducir por puntos: cada quitada (o devolución) de puntos.
+CREATE TABLE IF NOT EXISTS license_points (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  officer_id TEXT,
+  officer_label TEXT,
+  points INTEGER NOT NULL,
+  reason TEXT NOT NULL,
+  created_at INTEGER NOT NULL
+);
+
 CREATE INDEX IF NOT EXISTS idx_alerts_status ON alerts(status, service);
+CREATE INDEX IF NOT EXISTS idx_license_points_user ON license_points(user_id);
 CREATE INDEX IF NOT EXISTS idx_appointments_user ON medical_appointments(user_id);
 CREATE INDEX IF NOT EXISTS idx_appointments_status ON medical_appointments(status);
 CREATE INDEX IF NOT EXISTS idx_reports_user ON medical_reports(user_id);

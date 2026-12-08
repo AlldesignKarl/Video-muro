@@ -1,7 +1,7 @@
 // Vistas del ciudadano: vehículos (matrículas), licencias de armas y llamar a la grúa.
 import { state, api, post } from '../api.js';
 import { html, raw, icon, money, date, timeAgo, toast, emptyState, loading, confirmDialog, plate, colorSwatch } from '../ui.js';
-import { alertCard } from './common.js';
+import { alertCard, licenseMeter } from './common.js';
 
 const COLORS = ['Blanco', 'Negro', 'Gris', 'Plata', 'Rojo', 'Azul', 'Verde', 'Amarillo', 'Naranja', 'Marrón', 'Morado', 'Rosa', 'Beige', 'Granate', 'Dorado', 'Celeste'];
 
@@ -18,6 +18,8 @@ export async function vehiclesView(el, _p, ctx) {
     el.innerHTML = html`
       <div class="page-head"><div><h1>Mis vehículos</h1><p>DGT · Matricula tus vehículos. La policía verá a nombre de quién está cada matrícula.</p></div>
         <span class="pill">${data.vehicles.length} / ${r.maxVehicles} vehículos · Saldo ${money(data.money)}</span></div>
+      ${state.me.license?.suspended ? html`<div class="form-error mb">${icon('car')} <span>Tienes el <b>carnet retirado</b> (0 puntos): no puedes conducir. Paga la multa en <a data-go="multas"><b>Multas y antecedentes</b></a> para recuperarlo.</span></div>` : ''}
+      ${state.me.license ? html`<div class="card mb">${licenseMeter(state.me.license, { compact: true })}</div>` : ''}
       <div class="grid grid-2">
         <div class="card">
           <div class="card-head"><h2>${icon('plus')} Matricular un vehículo</h2></div>

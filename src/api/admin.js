@@ -188,12 +188,12 @@ admin.post('/users/:id/staff', requireOwner, (req, res) => {
 // a otra, por ejemplo si alguien entró con otra cuenta de Discord. La cuenta vieja se borra.
 const PROFILE = ['registered', 'first_name', 'last_name1', 'last_name2', 'sex', 'birth_date', 'birth_place', 'address',
   'roblox', 'roblox_id', 'dni', 'soporte', 'can', 'equipo', 'iban', 'issued_at', 'expires_at', 'faction', 'rank', 'money',
-  'last_salary_at', 'wanted_manual', 'wanted_reason', 'wanted_by', 'wanted_at', 'duty_status', 'duty_at'];
+  'last_salary_at', 'wanted_manual', 'wanted_reason', 'wanted_by', 'wanted_at', 'duty_status', 'duty_at', 'license_points'];
 const MOVE = [
   ['fines', 'user_id'], ['fines', 'officer_id'], ['arrests', 'user_id'], ['arrests', 'officer_id'],
   ['seizures', 'user_id'], ['seizures', 'officer_id'], ['wanted_vehicles', 'officer_id'], ['alerts', 'user_id'],
   ['transactions', 'user_id'], ['vehicles', 'user_id'], ['weapon_licenses', 'user_id'], ['joint_requests', 'from_id'],
-  ['health_cards', 'user_id'], ['medical_appointments', 'user_id'], ['medical_reports', 'user_id'], ['medical_reports', 'staff_id'], ['medical_appointments', 'staff_id'],
+  ['license_points', 'user_id'], ['health_cards', 'user_id'], ['medical_appointments', 'user_id'], ['medical_reports', 'user_id'], ['medical_reports', 'staff_id'], ['medical_appointments', 'staff_id'],
   ['users', 'admin_by'], ['users', 'owner_by'], ['corps_posts', 'user_id'],
   ['section_members', 'user_id'], ['section_requests', 'user_id'], ['section_messages', 'user_id'],
 ];

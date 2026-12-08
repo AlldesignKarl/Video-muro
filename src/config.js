@@ -77,6 +77,8 @@ export const rules = {
   customPlateFee: 1500,        // matrícula personalizada (€)
   maxVehicles: 6,              // vehículos por persona
   weaponMinAge: 21,            // edad mínima del personaje para una licencia de armas
+  licensePoints: 12,           // puntos del carnet de conducir (los tiene cada personaje al empezar)
+  licenseRecoveryFine: 1000,   // multa al quedarse sin puntos: al pagarla se recuperan todos
 };
 
 // zone: 'police' da acceso a la Zona Policial, 'emergency' a la Zona de Emergencias, 'tow' a la Zona Grúa
@@ -247,6 +249,23 @@ export const JOINT_HELP = {
 };
 
 // Vehículos: tipos que se pueden matricular.
+// Infracciones de tráfico que quitan puntos (atajos para la policía; también puede poner otro motivo).
+export const LICENSE_INFRACTIONS = [
+  { title: 'Exceso de velocidad leve', points: 2 },
+  { title: 'Exceso de velocidad grave', points: 4 },
+  { title: 'Exceso de velocidad muy grave', points: 6 },
+  { title: 'Saltarse un semáforo en rojo', points: 4 },
+  { title: 'Saltarse un stop', points: 4 },
+  { title: 'Uso del móvil al volante', points: 6 },
+  { title: 'Sin cinturón o sin casco', points: 4 },
+  { title: 'Adelantamiento peligroso', points: 4 },
+  { title: 'No respetar un paso de peatones', points: 4 },
+  { title: 'Circular en sentido contrario', points: 6 },
+  { title: 'Conducción temeraria', points: 6 },
+  { title: 'Conducir bajo los efectos del alcohol o drogas', points: 6 },
+  { title: 'Huida de un control policial', points: 6 },
+];
+
 export const VEHICLE_TYPES = ['Turismo', 'Todoterreno / SUV', 'Deportivo', 'Furgoneta', 'Pick-up', 'Moto', 'Camión'];
 
 // Licencias de armas. Cada licencia autoriza UN arma concreta (y solo esa).
@@ -349,6 +368,6 @@ export function publicConfig() {
   return {
     serverName: SERVER_NAME, rules, factions: FACTIONS, services: SERVICES, penalCode: PENAL_CODE,
     vehicleTypes: VEHICLE_TYPES, weapons: WEAPONS, licenseClasses: LICENSE_CLASSES, jointHelp: JOINT_HELP, staffRoles: STAFF_ROLES, sections: SECTIONS,
-    hospital: HOSPITAL,
+    hospital: HOSPITAL, licenseInfractions: LICENSE_INFRACTIONS,
   };
 }

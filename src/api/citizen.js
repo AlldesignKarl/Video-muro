@@ -1,6 +1,7 @@
 import express from 'express';
 import { announceDni } from '../discord.js';
 import { rules, SERVICES, SERVER_NAME, publicConfig } from '../config.js';
+import { licenseOf, pointsHistory, restoreLicense } from '../license.js';
 import { db, q, tx, wantedInfo, addTransaction, log, rpName } from '../db.js';
 import { requireAuth, requireRegistered, authInfo } from '../auth.js';
 import { toService, sendTo } from '../events.js';
@@ -42,6 +43,7 @@ function meOf(u, perms) {
       accountId: accountIdOf(u),
       chars: charInfo(u),
       dniAuto: !!u.auto_dni,
+      license: licenseOf(u),
     },
     perms,
   };
@@ -273,12 +275,14 @@ citizen.get('/my/record', requireAuth, requireRegistered, (req, res) => {
     wanted: wantedInfo(req.user),
     money: req.user.money,
     threshold: rules.wantedFineThreshold,
+    license: licenseOf(req.user),
+    points: pointsHistory(id),
   });
 });
 
 citizen.post('/my/fines/:id/pay', requireAuth, requireRegistered, (req, res) => {
   const wasWanted = wantedInfo(req.user).wanted;
-  const amount = tx(() => {
+  const paid = tx(() => {
     const u = q.user(req.user.id);
     const fine = db.prepare('SELECT * FROM fines WHERE id = ? AND user_id = ?').get(Number(req.params.id), u.id);
     if (!fine) throw new HttpError(404, 'Multa no encontrada.');
@@ -287,8 +291,11 @@ citizen.post('/my/fines/:id/pay', requireAuth, requireRegistered, (req, res) => 
     db.prepare('UPDATE users SET money = money - ? WHERE id = ?').run(fine.amount, u.id);
     db.prepare("UPDATE fines SET status = 'pagada', paid_at = ? WHERE id = ?").run(Date.now(), fine.id);
     addTransaction(u.id, -fine.amount, 'multa', `Pago de multa #${fine.id} · ${fine.reason}`);
-    return fine.amount;
+    return fine;
   });
+  const { amount } = paid;
+  // Multa por quedarse sin puntos: al pagarla se recupera el carnet con todos los puntos.
+  if (paid.kind === 'carnet') restoreLicense(req.user.id, `Multa #${paid.id} pagada`);
   log(req.user, 'multa_pagada', req.user, `#${req.params.id} · ${amount} €`);
   notifyWantedChange(req.user.id, wasWanted, req.user);
   res.json({ ok: true, money: q.user(req.user.id).money });

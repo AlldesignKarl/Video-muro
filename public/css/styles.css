@@ -1128,3 +1128,31 @@ b.blood, .hc-facts b.blood { color: #f87171; }
 .mr-v { font-size: 14px; line-height: 1.5; white-space: pre-wrap; }
 .mr-v .i { color: #a7f3d0; vertical-align: -2px; }
 .mr-by { margin-top: 8px; font-size: 12.5px; color: var(--muted); display: flex; align-items: center; gap: 6px; }
+
+/* =========================================================
+   Carnet de conducir por puntos
+   ========================================================= */
+.lic-meter { display: grid; gap: 12px; }
+.lm-top { display: flex; align-items: center; gap: 12px; }
+.lm-ico { width: 44px; height: 44px; border-radius: 13px; display: grid; place-items: center; background: color-mix(in srgb, var(--c) 16%, transparent); color: var(--c); flex: none; }
+.lm-title { display: grid; flex: 1; min-width: 0; }
+.lm-title b { font-size: 15.5px; }
+.lm-title span { font-size: 12.5px; color: var(--c); font-weight: 700; letter-spacing: .02em; }
+.lm-points { text-align: right; line-height: 1; }
+.lm-points b { font-size: 30px; font-weight: 800; color: var(--c); }
+.lm-points span { display: block; font-size: 12px; color: var(--muted); margin-top: 4px; }
+.lm-bar { display: grid; grid-template-columns: repeat(12, 1fr); gap: 5px; }
+.lm-bar i { height: 10px; border-radius: 4px; background: rgba(148, 163, 184, .16); }
+.lm-bar i.on { background: var(--c); box-shadow: 0 0 10px color-mix(in srgb, var(--c) 45%, transparent); }
+.lic-meter.compact .lm-ico { width: 36px; height: 36px; border-radius: 11px; }
+.lic-meter.compact .lm-points b { font-size: 24px; }
+.lic-meter.compact .lm-bar i { height: 8px; }
+.lic-meter.is-void .lm-bar i { background: rgba(239, 68, 68, .18); }
+.lic-recover { margin-top: 14px; padding: 12px 14px; border-radius: 12px; display: flex; align-items: center; gap: 12px; flex-wrap: wrap; background: rgba(239, 68, 68, .1); border: 1px solid rgba(239, 68, 68, .4); color: #fecaca; font-size: 13.5px; }
+.lic-recover > div { display: flex; gap: 8px; align-items: center; flex: 1; min-width: 240px; }
+.lic-banner { background: linear-gradient(90deg, rgba(37, 99, 235, .25), rgba(239, 68, 68, .2)); border-color: rgba(239, 68, 68, .5); }
+.pts-badge { width: 46px; height: 40px; border-radius: 11px; display: grid; place-items: center; font-weight: 800; font-size: 16px; flex: none; }
+.pts-row.minus .pts-badge { background: rgba(239, 68, 68, .14); color: #fca5a5; }
+.pts-row.plus .pts-badge { background: rgba(34, 197, 94, .14); color: #86efac; }
+.card.clickable { cursor: pointer; }
+.form-error a { color: inherit; cursor: pointer; text-decoration: underline; }

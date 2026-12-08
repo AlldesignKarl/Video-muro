@@ -6,6 +6,7 @@ import { toPolice, sendTo } from '../events.js';
 import { str, text, int, bad, HttpError, avatarUrl } from '../util.js';
 import { dniOf, personSummary, officerLabel } from './common.js';
 import { notifyWantedChange } from './wanted.js';
+import { licenseOf, pointsHistory, removePoints, restoreLicense } from '../license.js';
 import { serializeVehicle as serializeOwnVehicle, serializeLicense, vehicleByPlate, plateKey } from './assets.js';
 
 export const police = express.Router();
@@ -80,6 +81,8 @@ police.get('/person/:id', (req, res) => {
     vehicles: vehiclesQ.map((v) => serializeOwnVehicle(v)),
     licenses: licensesQ.map(serializeLicense),
     person: personSummary(u, { dniCard: dniOf(u), wantedBy: u.wanted_by, wantedAt: u.wanted_at }),
+    license: licenseOf(u),
+    points: pointsHistory(u.id),
     fines: finesQ,
     arrests: arrestsQ,
     seizures: seizuresQ,
@@ -111,6 +114,20 @@ police.post('/person/:id/fines', (req, res) => {
   toPolice('record:new', { personId: u.id });
   notifyWantedChange(u.id, wasWanted, req.user);
   res.json({ id: Number(r.lastInsertRowid) });
+});
+
+/** Quitar puntos del carnet. Al llegar a 0: carnet retirado y multa para recuperarlo. */
+police.post('/person/:id/points', (req, res) => {
+  const u = target(req);
+  if (u.id === req.user.id) throw bad('No puedes quitarte puntos a ti mismo.');
+  const b = req.body || {};
+  const points = int(b.points, { min: 1, max: rules.licensePoints, field: 'Puntos' });
+  const reason = str(b.reason, { max: 120, field: 'Motivo' });
+  const wasWanted = wantedInfo(u).wanted;
+  const out = removePoints(req.user, officerLabel(req.user), u, points, reason);
+  if (out.fineId) notifyWantedChange(u.id, wasWanted, req.user);
+  res.locals.saveNow = true;
+  res.json(out);
 });
 
 police.post('/person/:id/arrests', (req, res) => {
@@ -215,6 +232,7 @@ police.post('/fines/:id/annul', requireAdmin, (req, res) => {
   const wasWanted = wantedInfo(u).wanted;
   db.prepare("UPDATE fines SET status = 'anulada' WHERE id = ?").run(f.id);
   log(req.user, 'multa_anulada', u, `#${f.id} · ${fmt(f.amount)} · ${f.reason}`);
+  if (f.kind === 'carnet') restoreLicense(u.id, `Multa #${f.id} anulada por la administración`, req.user);
   sendTo(u.id, 'me:update', { message: `Se ha anulado tu multa de ${fmt(f.amount)}`, kind: 'success' });
   notifyWantedChange(u.id, wasWanted, req.user);
   res.json({ ok: true });
@@ -227,6 +245,7 @@ for (const [table, label] of [['arrests', 'arresto'], ['seizures', 'incautacion'
     const u = q.user(row.user_id);
     const wasWanted = wantedInfo(u).wanted;
     db.prepare(`DELETE FROM ${table} WHERE id = ?`).run(row.id);
+    if (table === 'fines' && row.kind === 'carnet' && row.status === 'pendiente') restoreLicense(u.id, `Multa #${row.id} borrada por la administración`, req.user);
     log(req.user, `${label}_borrado`, u, `#${row.id} · ${row.reason}`);
     if (table === 'fines') notifyWantedChange(u.id, wasWanted, req.user);
     res.json({ ok: true });

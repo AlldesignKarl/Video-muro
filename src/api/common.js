@@ -1,6 +1,7 @@
 import { FACTIONS, STAFF_ROLES, factionOf, rankOf, rules } from '../config.js';
 import { wantedInfo, rpName } from '../db.js';
 import { avatarUrl } from '../util.js';
+import { licenseOf } from '../license.js';
 
 /** Datos del DNI (lo que se ve en la tarjeta). */
 export function dniOf(u) {
@@ -48,6 +49,7 @@ export function personSummary(u, extra = {}) {
     wantedManual: w.manual,
     wantedReason: w.reason,
     unpaid: w.unpaid,
+    license: licenseOf(u),
     ...extra,
   };
 }

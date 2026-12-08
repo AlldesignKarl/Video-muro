@@ -2,7 +2,7 @@
 import { state, api, post } from '../api.js';
 import { html, raw, icon, money, dateTime, date, timeAgo, toast, emptyState, duration, age, loading, confirmDialog, modal } from '../ui.js';
 import { dniCard, bindDniFlip } from '../dni.js';
-import { SERVICE_ICON, factionIcon, alertCard, recordsTable, tabs } from './common.js';
+import { SERVICE_ICON, factionIcon, alertCard, recordsTable, tabs, licenseMeter, pointsList } from './common.js';
 
 /* =========================================================
    DNI (pantalla de inicio)
@@ -218,6 +218,13 @@ export async function recordView(el, _p, ctx) {
     el.innerHTML = html`
       <div class="page-head"><div><h1>Multas y antecedentes</h1><p>Consulta y paga tus multas desde aquí</p></div></div>
       ${w.wanted ? html`<div class="wanted-banner">${icon('target')}<div><b>BUSCA Y CAPTURA</b><span>${w.manual ? w.reason : `Tienes más de ${money(th)} en multas sin pagar.`}</span></div></div>` : ''}
+      <div class="card mb">
+        ${licenseMeter(data.license)}
+        ${data.license.suspended ? html`<div class="lic-recover">
+          <div>${icon('alert')} <span>Te has quedado <b>sin puntos</b> y no puedes conducir. Paga la multa de ${money(data.license.fineAmount || state.config.rules.licenseRecoveryFine)} y recuperas los ${data.license.max} puntos al momento.</span></div>
+          ${data.license.fineId ? html`<button class="btn btn-primary" data-pay="${data.license.fineId}" ${data.money < data.license.fineAmount ? raw('disabled title="Saldo insuficiente"') : ''}>${icon('euro')} Pagar ${money(data.license.fineAmount)} y recuperar el carnet</button>` : ''}
+        </div>` : ''}
+      </div>
       <div class="grid grid-3">
         <div class="card stat" style="--c:#ef4444"><div class="stat-ico">${icon('receipt')}</div><div class="stat-val">${money(w.unpaid)}</div><div class="stat-lbl">Multas sin pagar (${pending.length})</div></div>
         <div class="card stat" style="--c:#22c55e"><div class="stat-ico">${icon('wallet')}</div><div class="stat-val">${money(data.money)}</div><div class="stat-lbl">Saldo en el banco</div></div>
@@ -231,6 +238,7 @@ export async function recordView(el, _p, ctx) {
         { key: 'fines', label: 'Multas', icon: 'receipt', count: pending.length },
         { key: 'arrests', label: 'Arrestos', icon: 'gavel' },
         { key: 'seizures', label: 'Incautaciones', icon: 'package' },
+        { key: 'points', label: 'Carnet · puntos', icon: 'car' },
       ], tab, 'tab')}</div>
       <div id="rec"></div>`;
     const rec = el.querySelector('#rec');
@@ -243,6 +251,8 @@ export async function recordView(el, _p, ctx) {
             ${f.status === 'pendiente' ? html`<button class="btn btn-sm btn-primary" data-pay="${f.id}" ${data.money < f.amount ? raw('disabled title="Saldo insuficiente"') : ''}>${icon('euro')} Pagar</button>` : f.status === 'pagada' ? html`<span class="pill pill-ok">${icon('check')} Pagada</span>` : html`<span class="pill">Anulada</span>`}
           </div>
         </div>`)}</div>`.toString() : emptyState('check', 'No tienes multas', 'Sigue así 👌').toString();
+    } else if (tab === 'points') {
+      rec.innerHTML = pointsList(data.points).toString();
     } else {
       rec.innerHTML = recordsTable(tab, data[tab]).toString();
     }
@@ -250,10 +260,11 @@ export async function recordView(el, _p, ctx) {
     el.querySelectorAll('[data-pay]').forEach((b) => {
       b.onclick = async () => {
         const f = data.fines.find((x) => x.id === Number(b.dataset.pay));
-        if (!await confirmDialog({ title: 'Pagar multa', message: `Se cobrarán ${money(f.amount)} de tu cuenta por: ${f.reason}.`, confirmText: 'Pagar', iconName: 'euro' })) return;
+        const carnet = f.kind === 'carnet';
+        if (!await confirmDialog({ title: carnet ? 'Recuperar el carnet' : 'Pagar multa', message: `Se cobrarán ${money(f.amount)} de tu cuenta por: ${f.reason}.${carnet ? ` Al pagarla recuperas los ${state.config.rules.licensePoints} puntos del carnet.` : ''}`, confirmText: 'Pagar', iconName: carnet ? 'car' : 'euro' })) return;
         try {
           await post(`/my/fines/${f.id}/pay`);
-          toast('Multa pagada', 'success', { iconName: 'check' });
+          toast(carnet ? `Carnet recuperado: vuelves a tener ${state.config.rules.licensePoints} puntos.` : 'Multa pagada', 'success', { iconName: carnet ? 'car' : 'check' });
           data = await api('/my/record');
           draw();
         } catch (e) { toast(e.message, 'danger'); }

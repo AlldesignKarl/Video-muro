@@ -320,6 +320,7 @@ const ACTIONS = {
   multa: ['Multa', '#f59e0b'], multa_pagada: ['Multa pagada', '#22c55e'], multa_anulada: ['Multa anulada', '#94a3b8'], multa_borrado: ['Multa borrada', '#94a3b8'],
   arresto: ['Arresto', '#ef4444'], arresto_borrado: ['Arresto borrado', '#94a3b8'], incautacion: ['Incautación', '#a855f7'], incautacion_borrado: ['Incautación borrada', '#94a3b8'],
   busca_y_captura: ['Busca y captura', '#ef4444'], fin_busca_y_captura: ['Fin busca y captura', '#22c55e'], orden_busca_captura: ['Orden de busca', '#ef4444'], retirar_busca_captura: ['Orden retirada', '#22c55e'],
+  puntos_quitados: ['Puntos quitados', '#2f6bff'], carnet_retirado: ['Carnet retirado', '#ef4444'], carnet_recuperado: ['Carnet recuperado', '#22c55e'],
   vehiculo_buscado: ['Vehículo buscado', '#2f6bff'], vehiculo_localizado: ['Vehículo localizado', '#22c55e'],
   aviso_112: ['Aviso 112', '#ef4444'], aviso_en_curso: ['Aviso atendido', '#f59e0b'], aviso_cerrada: ['Aviso cerrado', '#22c55e'], aviso_pendiente: ['Aviso reabierto', '#f59e0b'],
   bizum: ['Bizum', '#22c55e'], cambio_empleo: ['Cambio de empleo', '#a855f7'], ajuste_dinero: ['Ajuste de dinero', '#f2b84b'],

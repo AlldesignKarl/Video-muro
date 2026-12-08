@@ -167,6 +167,7 @@ export function personCard(p) {
       <div class="pc-sub" style="margin-top:7px">
         <span class="pill pill-c" style="--c:${p.job.color}">${p.job.short}</span>
         ${p.wanted ? html`<span class="pill pill-danger">${icon('target')} Busca y captura</span>` : ''}
+        ${p.license?.suspended ? html`<span class="pill pill-danger">${icon('car')} Sin carnet</span>` : p.license && p.license.points < p.license.max ? html`<span class="pill">${icon('car')} ${p.license.points} pts</span>` : ''}
         ${p.unpaid ? html`<span class="pill pill-warn">${money(p.unpaid)}</span>` : ''}
         ${p.matchedPlate ? html`<span class="pill pill-c" style="--c:#2f6bff">${icon('car')} ${p.matchedPlate}</span>` : ''}
       </div>
@@ -205,4 +206,28 @@ export function recordsTable(kind, rows, { admin = false } = {}) {
       </td>` : ''}
     </tr>`)}
   </tbody></table></div>`;
+}
+
+/* ---------- Carnet de conducir por puntos ---------- */
+/** Medidor de puntos (12 casillas) con el estado del carnet. */
+export function licenseMeter(lic, { compact = false } = {}) {
+  if (!lic) return '';
+  const color = lic.suspended ? '#ef4444' : lic.points <= 4 ? '#f59e0b' : '#22c55e';
+  return html`<div class="lic-meter ${compact ? 'compact' : ''} ${lic.suspended ? 'is-void' : ''}" style="--c:${color}">
+    <div class="lm-top">
+      <span class="lm-ico">${icon('car')}</span>
+      <div class="lm-title"><b>Permiso de conducir</b><span>${lic.suspended ? 'RETIRADO · no puede conducir' : lic.points === lic.max ? 'En vigor · todos los puntos' : 'En vigor'}</span></div>
+      <div class="lm-points"><b>${lic.points}</b><span>/ ${lic.max} puntos</span></div>
+    </div>
+    <div class="lm-bar">${Array.from({ length: lic.max }, (_, i) => html`<i class="${i < lic.points ? 'on' : ''}"></i>`)}</div>
+  </div>`;
+}
+
+/** Historial de puntos quitados y recuperados. */
+export function pointsList(rows) {
+  if (!rows?.length) return html`<div class="empty">${icon('car')}<b>Sin cambios de puntos</b>Conserva todos sus puntos.</div>`;
+  return html`<div class="list">${rows.map((r) => html`<div class="row-item pts-row ${r.points > 0 ? 'plus' : 'minus'}">
+    <div class="pts-badge">${r.points > 0 ? '+' : ''}${r.points}</div>
+    <div class="row-main"><b>${r.reason}</b><span>${dateTime(r.createdAt)}${r.officerLabel ? ` · ${r.officerLabel}` : ''}</span></div>
+  </div>`)}</div>`;
 }
