@@ -12,7 +12,7 @@ const adminTabs = (active) => tabs([
   { key: 'admin', label: 'Jugadores', icon: 'users' },
   { key: 'admin/equipo', label: 'Moderadores', icon: 'key' },
   { key: 'admin/registro', label: 'Registro de actividad', icon: 'list' },
-  ...(state.perms.mainOwner ? [{ key: 'admin/discord', label: 'Discord', icon: 'discord' }] : []),
+  ...(state.perms.owner ? [{ key: 'admin/discord', label: 'Discord', icon: 'discord' }] : []),
 ], active);
 
 // Con varios personajes (PJ), los permisos son de la cuenta: «yo» es mi cuenta, juegue con el PJ que juegue.
@@ -168,14 +168,16 @@ function manage(u, reload, ctx, all = []) {
         <div class="flex wrap mt"><button type="button" class="btn btn-primary" id="save-staff">${icon('check')} Guardar cargo</button></div>
       </div>` : ''}
 
-      ${mainOwner ? html`<div class="card" style="padding:16px">
-        <div class="card-head" style="margin-bottom:10px"><h2>${icon('euro')} Dinero</h2><span class="card-sub">Solo tú, como propietario · número negativo para quitar</span></div>
+      <div class="card" style="padding:16px">
+        <div class="card-head" style="margin-bottom:10px"><h2>${icon('euro')} Dinero</h2><span class="card-sub">Tiene ${money(u.money)} · número negativo para quitar</span></div>
+        <div class="flex wrap" style="gap:6px;margin-bottom:10px">${[1000, 5000, 10000, 50000, 100000].map((n) => html`<button type="button" class="btn btn-sm" data-amount="${n}">+${money(n)}</button>`)}</div>
         <div class="flex wrap">
           <input class="input" name="amount" type="number" placeholder="Ej: 5000 o -500" style="width:170px">
           <input class="input grow" name="mreason" maxlength="80" placeholder="Motivo (ej: premio evento)" style="min-width:180px">
-          <button type="button" class="btn" id="save-money">${icon('coins')} Aplicar</button>
+          <button type="button" class="btn btn-primary" id="save-money">${icon('coins')} Aplicar</button>
         </div>
-      </div>` : ''}
+        <p class="hint" style="margin:10px 0 0">Queda apuntado en el registro de actividad quién lo hizo y por qué.</p>
+      </div>
 
       ${isOwner && !self && !isChar && (u.charCount || 1) <= 1 && (!u.mainOwner || mainOwner) ? html`<div class="card" style="padding:16px">
         <div class="card-head" style="margin-bottom:10px"><h2>${icon('refresh')} Recuperar cuenta</h2><span class="card-sub">Si entró con otra cuenta de Discord: pasa todo lo de esta cuenta a la nueva</span></div>
@@ -190,7 +192,7 @@ function manage(u, reload, ctx, all = []) {
         <div class="card-head" style="margin-bottom:10px"><h2>${icon('key')} Accesos y moderación</h2></div>
         ${isOwner && !self && !u.mainOwner ? html`<div class="owner-grant ${u.isOwner ? 'on' : ''}">
           <div class="og-ico">${icon('crown')}</div>
-          <div class="grow"><b>Canal del propietario · control total</b><span>${u.isOwner ? `${u.name} tiene el control total: puede hacer lo mismo que tú en la tablet.` : 'Dale acceso al canal del propietario: podrá hacer de todo (gestionar jugadores, empleos, administradores...) menos tocar el dinero, que es solo tuyo.'}</span></div>
+          <div class="grow"><b>Canal del propietario · control total</b><span>${u.isOwner ? `${u.name} tiene el control total: puede hacer lo mismo que tú en la tablet.` : 'Dale acceso al canal del propietario: podrá hacer de todo (gestionar jugadores, empleos, administradores...) y también ver y conectar Discord.'}</span></div>
           ${u.isOwner
             ? (mainOwner ? html`<button type="button" class="btn btn-warn" id="toggle-owner" data-v="0">${icon('x')} Quitar control total</button>` : html`<span class="pill pill-gold">Control total</span>`)
             : html`<button type="button" class="btn btn-gold" id="toggle-owner" data-v="1">${icon('crown')} Dar control total</button>`}
@@ -253,6 +255,7 @@ function manage(u, reload, ctx, all = []) {
           await after(`${u.name} ahora es ${r.job.rankName} · ${r.job.factionName}`);
         } catch (e) { toast(e.message, 'danger'); }
       };
+      form.querySelectorAll('[data-amount]').forEach((b) => { b.onclick = () => { form.amount.value = b.dataset.amount; form.amount.focus(); }; });
       form.querySelector('#save-money')?.addEventListener('click', async () => {
         try {
           const amount = Number(form.amount.value);
@@ -281,7 +284,7 @@ function manage(u, reload, ctx, all = []) {
         const v = e.currentTarget.dataset.v === '1';
         if (!await confirmDialog({
           title: v ? 'Dar control total' : 'Quitar control total',
-          message: v ? `${u.name} entrará en el canal del propietario y podrá hacer casi de todo en la tablet: gestionar jugadores, cambiar empleos, invitar administradores y echar a gente. Añadir o quitar dinero sigue siendo solo tuyo. Solo tú podrás quitárselo.` : `${u.name} dejará de tener el control total (seguirá como administrador).`,
+          message: v ? `${u.name} entrará en el canal del propietario y podrá hacer casi de todo en la tablet: gestionar jugadores, cambiar empleos, invitar administradores, echar a gente y conectar Discord. Solo tú podrás quitárselo.` : `${u.name} dejará de tener el control total (seguirá como administrador).`,
           confirmText: v ? 'Dar control total' : 'Quitar control total', danger: !v, iconName: 'crown',
         })) return;
         try { await post(`/admin/users/${encodeURIComponent(u.id)}/owner`, { isOwner: v }); await after(v ? `${u.name} ya tiene el control total` : `${u.name} ya no tiene el control total`); } catch (ex) { toast(ex.message, 'danger'); }

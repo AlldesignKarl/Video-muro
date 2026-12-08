@@ -88,8 +88,8 @@ admin.post('/users/:id/job', (req, res) => {
 });
 
 admin.post('/users/:id/money', (req, res) => {
-  // Solo el propietario principal ingresa o quita dinero: ni moderadores ni quien tiene control total.
-  if (!req.perms.mainOwner) throw new HttpError(403, 'Solo el propietario del servidor puede añadir o quitar dinero.');
+  // Cualquiera del panel (moderadores y propietarios) puede ingresar o quitar dinero a cualquier jugador.
+  // Queda en el registro de actividad quién lo hizo, a quién y por qué.
   const u = target(req);
   const cap = 1_000_000_000;
   const amount = int(req.body?.amount, { min: -cap, max: cap, field: 'Importe' });
@@ -295,10 +295,11 @@ admin.post('/users/:id/reset-dni', (req, res) => {
   res.json({ ok: true });
 });
 
-/* ---------- Discord: avisos en canales (solo el propietario principal) ----------
+/* ---------- Discord: avisos en canales (solo quien tiene el rol de dueño) ----------
    kind 'dni' → DNI nuevos. kind 'pj' → personajes dados o quitados por moderación (si no tiene canal
    propio, salen en el de los DNI). */
-const onlyMainOwner = (req) => { if (!req.perms.mainOwner) throw new HttpError(403, 'Solo el propietario del servidor puede conectar Discord.'); };
+// Solo quien tiene el rol de dueño (el propietario o a quien se lo haya dado): los moderadores no lo ven.
+const onlyMainOwner = (req) => { if (!req.perms.owner) throw new HttpError(403, 'Solo los dueños de la tablet pueden ver y conectar Discord.'); };
 const discordState = () => {
   const w = dniWebhook();
   const p = pjWebhook();

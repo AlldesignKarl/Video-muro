@@ -532,7 +532,7 @@ const ROUTES = [
   { path: 'admin', title: 'Panel de Administración', view: A.usersView, perm: 'admin', zone: '#f2b84b' },
   { path: 'admin/equipo', title: 'Administración · Moderadores', view: A.teamView, perm: 'admin', zone: '#f2b84b' },
   { path: 'admin/registro', title: 'Administración · Registro', view: A.logsView, perm: 'admin', zone: '#f2b84b' },
-  { path: 'admin/discord', title: 'Administración · Discord', view: A.discordView, perm: 'admin', zone: '#f2b84b' },
+  { path: 'admin/discord', title: 'Administración · Discord', view: A.discordView, perm: 'owner', zone: '#f2b84b' },
 ];
 
 function match(hash) {
