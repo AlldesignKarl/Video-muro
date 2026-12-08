@@ -158,6 +158,12 @@ export const FACTIONS = {
       { name: 'Jefe/a de flota', salary: 1050 },
     ],
   },
+  empresa: {
+    name: 'Empresa', short: 'EMP', zone: null, color: '#14b8a6', icon: 'briefcase',
+    ranks: [
+      { name: 'Empresario/a', salary: 50000 },
+    ],
+  },
 };
 
 export const SERVICES = {
