@@ -73,9 +73,10 @@ admin.post('/users/:id/job', (req, res) => {
 });
 
 admin.post('/users/:id/money', (req, res) => {
+  // Solo el propietario principal ingresa o quita dinero: ni moderadores ni quien tiene control total.
+  if (!req.perms.mainOwner) throw new HttpError(403, 'Solo el propietario del servidor puede añadir o quitar dinero.');
   const u = target(req);
-  // Los moderadores ingresan o quitan hasta 10 millones de una vez; el dueño, hasta 1.000 millones.
-  const cap = req.perms.owner ? 1_000_000_000 : 10_000_000;
+  const cap = 1_000_000_000;
   const amount = int(req.body?.amount, { min: -cap, max: cap, field: 'Importe' });
   if (amount === 0) throw bad('El importe no puede ser 0.');
   const reason = str(req.body?.reason || 'Ajuste de administración', { max: 80, field: 'Motivo' });
