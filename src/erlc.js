@@ -69,7 +69,7 @@ const API_CODES = {
   2003: ['bad_key', 'ER:LC no acepta la clave global de la API.'], 2004: ['bad_key', 'ER:LC ha bloqueado esta clave del servidor. Genera una nueva.'],
   3001: ['invalid', 'ER:LC no entiende ese comando. Revisa cómo está escrito (ej: :h Hola a todos).'],
   3002: ['offline', 'El servidor de ER:LC está vacío o apagado: los comandos solo funcionan con alguien dentro.'],
-  4000: ['ip', 'ER:LC solo acepta comandos desde una IP de confianza. El propietario principal tiene que encender el puente de comandos (Conectar ER:LC).'],
+  4000: ['ip', 'ER:LC solo acepta comandos desde una IP de confianza, así que tienen que salir por el puente de comandos y aún no está puesto. El propietario principal lo descarga en Conectar ER:LC → Puente de comandos.'],
   4001: ['rate', MESSAGES.rate],
   4002: ['refused', 'ER:LC no deja usar ese comando desde fuera del juego.'],
   4003: ['refused', 'ER:LC ha bloqueado el mensaje por su texto (palabras no permitidas o enlaces).'],
@@ -267,7 +267,7 @@ function outcome(status, data, what, retryAfter) {
     const [kind, msg] = API_CODES[ec];
     if (kind !== 'bad_key') console.warn(`ER:LC ${what}: ${status} code ${ec} ${data?.message || ''}`);
     if (kind === 'ip' && bridgeConfigured()) throw new ErlcError('ip', 'ER:LC no acepta la IP del PC del puente: el propietario principal tiene que ponerla como IP de confianza en ER:LC.');
-    throw new ErlcError(kind === 'ip' ? 'refused' : kind, msg);
+    throw new ErlcError(kind, msg);
   }
   if (status === 401 || status === 403) {
     console.warn(`ER:LC ${what}: ${status} ${typeof data === 'string' ? data.slice(0, 200) : JSON.stringify(data)}`);
@@ -284,7 +284,25 @@ const BRIDGE_OFF = 'El puente de comandos está apagado: el PC del propietario p
 // La API admite un comando cada pocos segundos: se espacian solos.
 let lastCommand = 0;
 const COMMAND_GAP = 5200;
-export async function runCommand(command) {
+/**
+ * Manda un comando al servidor. `recheck` (res.locals.recheck): si ER:LC pide IP de confianza y aquí no
+ * consta el puente, puede que se acabe de poner desde otra copia del servidor: se recargan los datos y,
+ * si ya está, se manda por él.
+ */
+export async function runCommand(command, { recheck } = {}) {
+  try {
+    return await runCommandOnce(command);
+  } catch (e) {
+    if (!(e instanceof ErlcError) || e.code !== 'ip' || bridgeConfigured() || !recheck) throw e;
+    let fresh = false;
+    try { fresh = await recheck(); } catch { /* se queda el error de antes */ }
+    if (!fresh || !bridgeConfigured()) throw e;
+    lastCommand = 0;
+    return runCommandOnce(command);
+  }
+}
+
+async function runCommandOnce(command) {
   const cmd = String(command || '').trim();
   if (!cmd.startsWith(':')) throw new ErlcError('invalid', 'Los comandos empiezan por «:» (ej: :h Hola a todos).');
   if (cmd.length > 300) throw new ErlcError('invalid', 'El comando es demasiado largo.');

@@ -23,7 +23,7 @@ for (const m of ['get', 'post']) {
 const fail = (res, e) => {
   if (!(e instanceof ErlcError)) throw e;
   // Las consultas responden 200 con ok:false para que la pantalla muestre el aviso; las órdenes, con su error.
-  res.status(e.code === 'no_key' || res.req.method === 'GET' ? 200 : e.code === 'invalid' || e.code === 'refused' ? 400 : e.code === 'rate' ? 429 : 503).json({ configured: erlcConfigured(), ok: false, code: e.code, error: e.message, retryAt: e.retryAt || null });
+  res.status(e.code === 'no_key' || res.req.method === 'GET' ? 200 : e.code === 'invalid' || e.code === 'refused' || e.code === 'ip' ? 400 : e.code === 'rate' ? 429 : 503).json({ configured: erlcConfigured(), ok: false, code: e.code, error: e.message, retryAt: e.retryAt || null });
 };
 const need = (test, msg) => (req, _res, next) => (test(req.perms) ? next() : next(new HttpError(403, msg)));
 const serviceOnly = need((p) => p.police || p.emergency || p.tow || p.hospital || p.admin, 'Solo para servicios y administración.');
@@ -186,7 +186,7 @@ erlc.post('/pm', policeOrAdmin, async (req, res) => {
   if (msg.length < 2) throw new HttpError(400, 'Escribe el mensaje.');
   const who = req.perms.police ? `[${officerLabel(req.user).split(' · ').pop()}]` : '[Tablet]';
   try {
-    await runCommand(`:pm ${u.roblox} ${who} ${msg}`);
+    await runCommand(`:pm ${u.roblox} ${who} ${msg}`, { recheck: res.locals.recheck });
     log(req.user, 'erlc_mensaje', u, msg);
     res.json({ ok: true });
   } catch (e) { fail(res, e); }
@@ -263,7 +263,7 @@ erlc.post('/calls/assign', serviceOnly, async (req, res) => {
   if (fresh.length) {
     const where = call.where ? ` · ${call.where}` : '';
     const msg = clean(`[112] Te asignan la llamada ${number}: ${call.description || 'sin descripción'}${where}`, 180);
-    try { await runCommand(`:pm ${fresh.map((p) => p.name).join(',')} ${msg}`); pm = true; } catch (e) { if (!(e instanceof ErlcError)) throw e; pm = e.message; }
+    try { await runCommand(`:pm ${fresh.map((p) => p.name).join(',')} ${msg}`, { recheck: res.locals.recheck }); pm = true; } catch (e) { if (!(e instanceof ErlcError)) throw e; pm = e.message; }
     const links = linkPlayers(fresh);
     for (const p of fresh) {
       const u = links.get(p.name.toLowerCase());
@@ -350,7 +350,7 @@ erlc.post('/connection/delete', mainOwnerOnly, (req, res) => {
 erlc.post('/connection/ping', mainOwnerOnly, async (req, res) => {
   if (!erlcConfigured()) throw new HttpError(400, 'Primero conecta la tablet con tu servidor.');
   try {
-    await runCommand(':h La tablet de Castelldefels RP está conectada al servidor.');
+    await runCommand(':h La tablet de Castelldefels RP está conectada al servidor.', { recheck: res.locals.recheck });
     log(req.user, 'erlc_comando', null, 'Aviso de prueba');
     res.json({ ok: true });
   } catch (e) { fail(res, e); }
@@ -375,7 +375,7 @@ erlc.post('/command', adminOnly, async (req, res) => {
     throw new HttpError(403, 'Los moderadores solo pueden usar :h (aviso), :m (mensaje) y :pm (privado). El resto, los dueños.');
   }
   try {
-    await runCommand(cmd);
+    await runCommand(cmd, { recheck: res.locals.recheck });
     log(req.user, 'erlc_comando', null, cmd);
     res.locals.saveNow = true;
     res.json({ ok: true });
