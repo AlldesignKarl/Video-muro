@@ -24,7 +24,7 @@ Se entra con Discord y cada jugador tiene su DNI con su foto de perfil de Discor
 - **Empleo**: puesto, rango, escalafón y sueldos. Solo lo cambia la administración.
 - **Multas y antecedentes**: ver y pagar multas, arrestos e incautaciones.
 - **Mis vehículos** (DGT): matricular hasta 6 vehículos con matrícula española aleatoria (250 €) o personalizada (1.500 €). La policía ve de quién es cada matrícula.
-- **Licencias de armas**: cada licencia autoriza **un arma concreta** del catálogo (Glock 17, Beretta M9, Remington 870...) y solo esa, con su número de licencia y número de serie. Edad mínima del personaje 21 años; no se puede sacar estando en busca y captura.
+- **Licencias de armas**: cada licencia autoriza **un arma concreta** del catálogo (Glock 17, Beretta M9, Remington 870...) y solo esa, con su número de licencia y número de serie. Edad mínima del personaje 21 años; no se puede sacar estando en busca y captura. **No se compran directamente**: se piden con el arma y el motivo, se reserva el precio y la solicitud sale en el canal de Discord de licencias con botones **Aceptar / Rechazar** (abren la tablet, donde el staff confirma con su cuenta; también en *Administración → Licencias de armas*). Al decidirse, el mensaje de Discord cambia de color y al ciudadano le llega el aviso; si se rechaza o la retira, se le devuelve el dinero.
 - **Emergencias 112**: avisos a Policía, Bomberos o Sanitarios con ubicación y descripción.
 - **Llamar a la grúa**: aviso al Taller y Grúa eligiendo uno de tus vehículos, el motivo y la ubicación.
 - **Hospital de Viladecans**: tarjeta sanitaria (grupo sanguíneo, alergias, contacto de emergencia, donante), pedir cita por especialidad y ver el historial de informes médicos.

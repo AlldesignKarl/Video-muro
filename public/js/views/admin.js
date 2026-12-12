@@ -13,6 +13,7 @@ const adminTabs = (active) => tabs([
   { key: 'admin', label: 'Jugadores', icon: 'users' },
   { key: 'admin/equipo', label: 'Moderadores', icon: 'key' },
   { key: 'admin/registro', label: 'Registro de actividad', icon: 'list' },
+  { key: 'admin/licencias', label: 'Licencias de armas', icon: 'gun' },
   ...(state.me.erlc || state.perms.mainOwner ? [{ key: 'admin/erlc', label: 'Servidor ER:LC', icon: 'gamepad' }] : []),
   ...(state.perms.owner ? [{ key: 'admin/discord', label: 'Discord', icon: 'discord' }] : []),
 ], active);
@@ -466,13 +467,26 @@ export async function logsView(el, _p, ctx) {
 export async function discordView(el, _p, ctx) {
   el.innerHTML = loading();
   let st = await api('/admin/discord');
-  const editing = { dni: false, pj: false };
-  // Estado de cada tipo de aviso: 'dni' (DNI nuevos) y 'pj' (personajes dados por la moderación).
+  const editing = { dni: false, pj: false, armas: false };
+  const naming = { dni: false, pj: false, armas: false };
+  // Cada tipo de aviso va a su canal: 'dni' (DNI nuevos), 'pj' (personajes dados por la moderación;
+  // si no tiene canal propio, sale en el de los DNI) y 'armas' (solicitudes de licencia con botones).
+  const KINDS = {
+    dni: { title: 'Avisos de DNI', icon: 'discord', color: '#5865f2', ph: '#dni',
+      text: 'Cada vez que alguien se saque el DNI en la tablet (también el de un PJ nuevo), saldrá su ficha: nombre, DNI, nacimiento, su Roblox con foto y su Discord.' },
+    pj: { title: 'Avisos de personajes (PJ)', icon: 'users', color: '#e879f9', ph: '#personajes',
+      text: 'Cuando la moderación da (o quita) personajes a alguien, saldrá quién, cuántos PJ tiene ahora y qué moderador lo hizo. Si no le pones canal, sale en el de los DNI.' },
+    armas: { title: 'Licencias de armas', icon: 'gun', color: '#0ea5e9', ph: '#licencias-armas',
+      text: 'Cada solicitud de licencia de armas sale con la ficha del ciudadano, el arma, por qué la quiere y botones Aceptar / Rechazar para el staff. Al decidirse, el mensaje cambia de color y se le avisa en la tablet.' },
+  };
   const info = (kind) => (kind === 'dni'
-    ? { connected: st.connected, webhook: st.webhook, env: st.source === 'env', own: true }
-    : { connected: st.pj.connected, webhook: st.pj.webhook, env: false, own: st.pj.own });
+    ? { connected: st.connected, webhook: st.webhook, env: st.source === 'env', own: true, name: st.name }
+    : kind === 'pj' ? { connected: st.pj.connected, webhook: st.pj.webhook, env: false, own: st.pj.own, name: st.pj.name }
+      : { connected: st.armas.connected, webhook: st.armas.webhook, env: false, own: st.armas.connected, name: st.armas.name });
   const formHtml = (kind, canCancel) => html`
     <form class="form" data-form="${kind}">
+      <label class="field"><span>Nombre del canal (para saber a dónde va)</span>
+        <input class="input" name="name" maxlength="60" autocomplete="off" placeholder="${KINDS[kind].ph}" value="${info(kind).name || ''}"></label>
       <label class="field"><span>Enlace del webhook del canal</span>
         <input class="input" name="webhook" type="password" autocomplete="off" spellcheck="false" placeholder="https://discord.com/api/webhooks/..." required></label>
       <div class="btn-row" style="margin:0">
@@ -480,38 +494,34 @@ export async function discordView(el, _p, ctx) {
         ${canCancel ? html`<button type="button" class="btn btn-ghost" data-cancel="${kind}">Cancelar</button>` : ''}
       </div>
     </form>`;
-  const dniCard = () => {
-    const i = info('dni');
-    return html`<div class="card" style="--c:#5865f2">
-      <div class="card-head"><h2>${icon('discord')} Avisos de DNI en Discord</h2>
-        <span class="pill ${i.connected ? 'pill-ok' : ''}">${i.connected ? 'Conectado' : 'Sin conectar'}</span></div>
-      <p class="muted" style="margin-top:0">Cada vez que alguien se saque el DNI en la tablet (también el de un PJ nuevo), saldrá su ficha en el canal de Discord que elijas: nombre, número de DNI, fecha de nacimiento, su Roblox con foto y su usuario de Discord.</p>
-      ${i.connected && !editing.dni ? html`
+  const nameRow = (kind) => {
+    const i = info(kind);
+    if (naming[kind]) return html`<form class="dc-name" data-name="${kind}">
+      <input class="input" name="name" maxlength="60" autocomplete="off" placeholder="${KINDS[kind].ph}" value="${i.name || ''}">
+      <button type="submit" class="btn btn-sm btn-primary">${icon('check', 'i-sm')} Guardar</button>
+      <button type="button" class="btn btn-sm btn-ghost" data-name-cancel="${kind}">Cancelar</button></form>`;
+    return html`<div class="dc-name"><span class="dc-chan">${icon('discord', 'i-sm')} ${i.name || 'Canal sin nombre'}</span>
+      <button class="btn btn-sm btn-ghost" data-rename="${kind}">${icon('edit', 'i-sm')} Cambiar nombre</button></div>`;
+  };
+  const card = (kind) => {
+    const k = KINDS[kind], i = info(kind);
+    const shared = kind === 'pj' && !i.own && i.connected;
+    const pill = i.own && i.connected ? ['pill-ok', 'Conectado'] : shared ? ['pill-pj', 'Mismo canal que los DNI'] : ['', 'Sin conectar'];
+    return html`<div class="card" style="--c:${k.color}">
+      <div class="card-head"><h2>${icon(k.icon)} ${k.title}</h2><span class="pill ${pill[0]}">${pill[1]}</span></div>
+      <p class="muted" style="margin-top:0">${k.text}</p>
+      ${i.own && i.connected && !editing[kind] ? html`
+        ${nameRow(kind)}
         <div class="form-info">${icon('check')} Publicando en el webhook <code style="word-break:break-all">${i.webhook}</code>${i.env ? ' (puesto en Vercel)' : ''}</div>
         <div class="btn-row mt">
-          <button class="btn btn-primary" data-test="dni">${icon('send')} Enviar prueba</button>
-          ${!i.env ? html`<button class="btn" data-change="dni">${icon('refresh')} Cambiar canal</button><button class="btn btn-danger" data-off="dni">${icon('x')} Desconectar</button>` : ''}
-        </div>` : formHtml('dni', i.connected)}
-    </div>`;
-  };
-  const pjCard = () => {
-    const i = info('pj');
-    return html`<div class="card" style="--c:#e879f9">
-      <div class="card-head"><h2>${icon('users')} Avisos de personajes (PJ)</h2>
-        <span class="pill ${i.own ? 'pill-ok' : i.connected ? 'pill-pj' : ''}">${i.own ? 'Canal propio' : i.connected ? 'Mismo canal que los DNI' : 'Sin conectar'}</span></div>
-      <p class="muted" style="margin-top:0">Cuando la moderación le da (o le quita) personajes a alguien en Administración → Jugadores, saldrá en Discord quién, cuántos PJ tiene ahora y qué moderador lo hizo. Si no eliges un canal aparte, sale en el mismo que los DNI.</p>
-      ${i.own && !editing.pj ? html`
-        <div class="form-info">${icon('check')} Publicando en el webhook <code style="word-break:break-all">${i.webhook}</code></div>
-        <div class="btn-row mt">
-          <button class="btn btn-primary" data-test="pj">${icon('send')} Enviar prueba</button>
-          <button class="btn" data-change="pj">${icon('refresh')} Cambiar canal</button>
-          <button class="btn btn-danger" data-off="pj">${icon('x')} Usar el canal de los DNI</button>
+          <button class="btn btn-primary" data-test="${kind}">${icon('send')} Enviar prueba</button>
+          ${!i.env ? html`<button class="btn" data-change="${kind}">${icon('refresh')} Cambiar canal</button><button class="btn btn-danger" data-off="${kind}">${icon('x')} ${kind === 'pj' ? 'Usar el canal de los DNI' : 'Desconectar'}</button>` : ''}
         </div>`
-        : editing.pj || !i.connected ? formHtml('pj', i.connected) : html`
+        : shared && !editing[kind] ? html`
         <div class="btn-row">
           <button class="btn btn-primary" data-test="pj">${icon('send')} Enviar prueba</button>
           <button class="btn" data-change="pj">${icon('plus')} Usar otro canal para los PJ</button>
-        </div>`}
+        </div>` : formHtml(kind, i.connected || editing[kind])}
     </div>`;
   };
   const draw = () => {
@@ -519,16 +529,16 @@ export async function discordView(el, _p, ctx) {
       ${banner()}
       ${adminTabs('admin/discord')}
       <div class="grid grid-2">
-        <div class="grid">${dniCard()}${pjCard()}</div>
+        <div class="grid">${card('armas')}${card('dni')}${card('pj')}</div>
         <div class="card">
           <div class="card-head"><h2>${icon('info')} Cómo sacar el enlace del webhook</h2></div>
           <ol class="steps">
-            <li>En Discord, pasa el ratón por el canal donde quieres los avisos (por ejemplo <b>#dni</b> o <b>#personajes</b>) y pulsa la ruedita <b>Editar canal</b>.</li>
+            <li>En Discord, pasa el ratón por el canal donde quieres los avisos (por ejemplo <b>#licencias-armas</b>, <b>#dni</b> o <b>#personajes</b>) y pulsa la ruedita <b>Editar canal</b>.</li>
             <li>Entra en <b>Integraciones</b> → <b>Webhooks</b> → <b>Nuevo webhook</b>.</li>
             <li>Ponle de nombre y foto los de tu bot (así parece que lo publica él) y pulsa <b>Copiar URL del webhook</b>.</li>
-            <li>Pégalo aquí y pulsa <b>Conectar</b>. Saldrá un mensaje de prueba en el canal.</li>
+            <li>Aquí, escribe el <b>nombre del canal</b> (el que quieras, para saber a dónde va cada aviso), pega el enlace y pulsa <b>Conectar</b>. Saldrá un mensaje de prueba en el canal.</li>
           </ol>
-          <p class="hint" style="margin:0">El enlace es como una contraseña del canal: no lo compartas. Aquí solo lo ves tú, y se muestra tapado.</p>
+          <p class="hint" style="margin:0">El enlace es como una contraseña del canal: no lo compartas. Aquí solo lo ves tú, y se muestra tapado. Los botones Aceptar / Rechazar de las licencias abren la tablet: el staff confirma con su cuenta.</p>
         </div>
       </div>`;
     bind();
@@ -540,12 +550,21 @@ export async function discordView(el, _p, ctx) {
         e.preventDefault();
         const b = form.querySelector('[type=submit]'); b.disabled = true;
         try {
-          st = await post('/admin/discord', { webhook: form.webhook.value, kind });
+          st = await post('/admin/discord', { webhook: form.webhook.value, name: form.name.value, kind });
           editing[kind] = false;
           toast('Discord conectado: mira el canal, ha salido un mensaje.', 'success'); draw();
         } catch (ex) { toast(ex.message, 'danger'); b.disabled = false; }
       };
     });
+    el.querySelectorAll('form[data-name]').forEach((form) => {
+      const kind = form.dataset.name;
+      form.onsubmit = async (e) => {
+        e.preventDefault();
+        try { st = await post('/admin/discord', { name: form.name.value, kind }); naming[kind] = false; toast('Nombre del canal guardado.', 'success'); draw(); } catch (ex) { toast(ex.message, 'danger'); }
+      };
+    });
+    el.querySelectorAll('[data-rename]').forEach((b) => { b.onclick = () => { naming[b.dataset.rename] = true; draw(); el.querySelector(`form[data-name="${b.dataset.rename}"] input`)?.focus(); }; });
+    el.querySelectorAll('[data-name-cancel]').forEach((b) => { b.onclick = () => { naming[b.dataset.nameCancel] = false; draw(); }; });
     el.querySelectorAll('[data-cancel]').forEach((b) => { b.onclick = () => { editing[b.dataset.cancel] = false; draw(); }; });
     el.querySelectorAll('[data-change]').forEach((b) => { b.onclick = () => { editing[b.dataset.change] = true; draw(); }; });
     el.querySelectorAll('[data-test]').forEach((b) => {
@@ -558,10 +577,11 @@ export async function discordView(el, _p, ctx) {
     el.querySelectorAll('[data-off]').forEach((b) => {
       b.onclick = async () => {
         const kind = b.dataset.off;
-        if (!await confirmDialog(kind === 'dni'
-          ? { title: 'Desconectar Discord', message: 'Los DNI nuevos dejarán de publicarse en Discord.', confirmText: 'Desconectar', danger: true, iconName: 'discord' }
-          : { title: 'Quitar canal de PJ', message: 'Los avisos de personajes volverán a salir en el canal de los DNI (si está conectado).', confirmText: 'Quitar canal', iconName: 'users' })) return;
-        try { st = await del(`/admin/discord?kind=${kind}`); toast(kind === 'dni' ? 'Discord desconectado.' : 'Los avisos de PJ van ahora al canal de los DNI.', 'success'); draw(); } catch (ex) { toast(ex.message, 'danger'); }
+        const ask = kind === 'dni' ? { title: 'Desconectar Discord', message: 'Los DNI nuevos dejarán de publicarse en Discord.', confirmText: 'Desconectar', danger: true, iconName: 'discord' }
+          : kind === 'pj' ? { title: 'Quitar canal de PJ', message: 'Los avisos de personajes volverán a salir en el canal de los DNI (si está conectado).', confirmText: 'Quitar canal', iconName: 'users' }
+            : { title: 'Desconectar licencias de armas', message: 'Las solicitudes dejarán de salir en Discord (el staff las seguirá viendo en Administración → Licencias de armas).', confirmText: 'Desconectar', danger: true, iconName: 'gun' };
+        if (!await confirmDialog(ask)) return;
+        try { st = await del(`/admin/discord?kind=${kind}`); toast(kind === 'pj' ? 'Los avisos de PJ van ahora al canal de los DNI.' : 'Discord desconectado.', 'success'); draw(); } catch (ex) { toast(ex.message, 'danger'); }
       };
     });
   };
@@ -572,4 +592,91 @@ export async function discordView(el, _p, ctx) {
 /** Servidor de ER:LC: consola de comandos y registros. */
 export async function erlcView(el, p, ctx) {
   await adminErlcView(el, p, ctx, (active) => html`${banner()}${adminTabs(active)}`);
+}
+
+/* =========================================================
+   Licencias de armas: solicitudes que decide el staff
+   (también se llega aquí desde los botones del mensaje en Discord)
+   ========================================================= */
+export async function weaponRequestsView(el, params, ctx) {
+  el.innerHTML = loading();
+  let filter = 'pendiente';
+  let data = await api('/admin/weapon-requests');
+  const focusId = params.id ? Number(params.id) : null;
+  let focused = null;
+  if (focusId) {
+    try { focused = await api(`/admin/weapon-requests/${focusId}`); } catch (ex) { toast(ex.message, 'danger'); }
+    if (focused && focused.status !== 'pendiente') filter = 'todas';
+  }
+  const ST = { pendiente: ['pill-warn', 'Pendiente'], aceptada: ['pill-ok', 'Aceptada'], rechazada: ['pill-danger', 'Rechazada'], cancelada: ['', 'Retirada'] };
+  const ageTxt = (r) => (r.age != null ? `${r.age} años` : '');
+
+  const card = (r) => {
+    const p = r.person || {};
+    return html`<div class="wreq wreq-staff ${r.status} ${r.id === focusId ? 'focus' : ''}" data-id="${r.id}">
+      <div class="wreq-top"><b>${icon('gun', 'i-sm')} ${r.weapon} <span class="muted">· ${r.weaponType} · Clase ${r.licenseClass} · ${money(r.price)}</span></b>
+        <span class="pill ${ST[r.status][0]}">${ST[r.status][1]}</span></div>
+      <div class="wreq-who">
+        ${p.avatar ? html`<img src="${p.avatar}" alt="" referrerpolicy="no-referrer">` : ''}
+        <div class="grow"><b>${p.name || p.username || 'Ciudadano'}</b>
+          <small class="muted" style="display:block">${[p.dni ? `DNI ${p.dni}` : '', ageTxt(r), p.roblox ? `@${p.roblox}` : '', p.job?.name || ''].filter(Boolean).join(' · ')}</small></div>
+        ${p.wanted ? html`<span class="pill pill-danger">${icon('alert', 'i-sm')} Busca y captura</span>` : ''}
+      </div>
+      <p class="wreq-reason"><b>¿Por qué la quiere?</b><br>${r.reason}</p>
+      ${r.licenses?.length ? html`<small class="muted">Ya tiene licencia de: ${r.licenses.map((l) => l.weapon).join(', ')}</small>` : ''}
+      <small class="muted" style="display:block">Solicitud nº ${r.id} · ${dateTime(r.createdAt)}</small>
+      ${r.status === 'pendiente' ? html`<div class="btn-row" style="margin:12px 0 0">
+          <button class="btn btn-primary" data-ok="${r.id}">${icon('check')} Aceptar</button>
+          <button class="btn btn-danger" data-no="${r.id}">${icon('x')} Rechazar</button></div>`
+        : r.status !== 'cancelada' ? html`<div class="${r.status === 'aceptada' ? 'form-info' : 'form-error'}" style="margin:10px 0 0">${icon(r.status === 'aceptada' ? 'check' : 'x')} <span>${ST[r.status][1]} por ${r.decidedLabel || 'el staff'} ${timeAgo(r.decidedAt)}${r.note ? ` · «${r.note}»` : ''}</span></div>` : ''}
+    </div>`;
+  };
+
+  const decide = (id, accept) => {
+    const r = data.requests.find((x) => x.id === id) || focused;
+    if (!r) return;
+    modal({
+      title: accept ? 'Aceptar licencia' : 'Rechazar licencia', iconName: accept ? 'check' : 'x', color: accept ? '#22c55e' : '#ef4444',
+      submitText: accept ? 'Aceptar y expedir' : 'Rechazar', submitClass: accept ? 'btn-primary' : 'btn-danger',
+      body: html`<p style="margin-top:0"><b>${r.person?.name || 'El ciudadano'}</b> · licencia de la <b>${r.weapon}</b>.</p>
+        <p class="muted">${accept ? 'Se le expide la licencia (ya pagó al pedirla) y le llega el aviso a la tablet.' : `Se le devuelven ${money(r.price)} y le llega el motivo a la tablet.`}</p>
+        <label class="field"><span>${accept ? 'Nota para el ciudadano (opcional)' : 'Motivo del rechazo'}</span>
+          <textarea class="input" name="note" rows="3" maxlength="500" ${accept ? '' : 'required'} placeholder="${accept ? 'Ej.: Recuerda llevarla siempre encima.' : 'Ej.: Motivo poco trabajado, vuelve a pedirla explicándolo mejor.'}"></textarea></label>`,
+      onSubmit: async (f) => {
+        await post(`/admin/weapon-requests/${id}/decide`, { accept, note: f.note });
+        toast(accept ? 'Licencia aceptada: el ciudadano ya la tiene.' : 'Solicitud rechazada: se le ha avisado.', 'success', { iconName: 'gun' });
+        await reload();
+      },
+    });
+  };
+
+  const reload = async () => {
+    data = await api('/admin/weapon-requests');
+    if (focusId) { try { focused = await api(`/admin/weapon-requests/${focusId}`); } catch { focused = null; } }
+    draw();
+  };
+
+  const draw = () => {
+    let list = filter === 'pendiente' ? data.requests.filter((r) => r.status === 'pendiente') : data.requests;
+    if (focused && !list.some((r) => r.id === focused.id)) list = [focused, ...list];
+    else if (focused) list = [focused, ...list.filter((r) => r.id !== focused.id)];
+    el.innerHTML = html`
+      ${banner()}
+      ${adminTabs('admin/licencias')}
+      <div class="card-head"><h2>${icon('gun')} Solicitudes de licencia de armas</h2>
+        <div class="btn-row" style="margin:0">
+          <button class="chip ${filter === 'pendiente' ? 'on' : ''}" data-f="pendiente">Pendientes <em>${data.pending}</em></button>
+          <button class="chip ${filter === 'todas' ? 'on' : ''}" data-f="todas">Todas</button></div></div>
+      <p class="muted" style="margin-top:0">Los ciudadanos piden la licencia explicando por qué la quieren. También salen en el canal de Discord de licencias con botones Aceptar / Rechazar, que traen aquí.</p>
+      ${list.length ? html`<div class="wreq-list">${list.map(card)}</div>` : emptyState('check', 'No hay solicitudes pendientes', 'Cuando alguien pida una licencia de armas aparecerá aquí.')}`;
+    el.querySelectorAll('[data-f]').forEach((b) => { b.onclick = () => { filter = b.dataset.f; draw(); }; });
+    el.querySelectorAll('[data-ok]').forEach((b) => { b.onclick = () => decide(Number(b.dataset.ok), true); });
+    el.querySelectorAll('[data-no]').forEach((b) => { b.onclick = () => decide(Number(b.dataset.no), false); });
+  };
+  draw();
+  if (focused) el.querySelector(`.wreq[data-id="${focused.id}"]`)?.scrollIntoView({ block: 'center' });
+  // Desde el botón de Discord: abre ya la ventana de aceptar o rechazar.
+  if (focused?.status === 'pendiente' && (params.action === 'aceptar' || params.action === 'rechazar')) decide(focused.id, params.action === 'aceptar');
+  else if (focused && params.action && focused.status !== 'pendiente') toast(focused.status === 'cancelada' ? 'El ciudadano retiró esta solicitud.' : `Esta solicitud ya está ${focused.status} (${focused.decidedLabel || 'staff'}).`, 'info');
+  ctx.onEvent = (type) => { if (type.startsWith('weapons:') && !document.querySelector('.modal-backdrop')) reload(); };
 }

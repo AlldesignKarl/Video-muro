@@ -326,6 +326,23 @@ CREATE TABLE IF NOT EXISTS weapon_licenses (
   revoked_at INTEGER, revoked_by TEXT, revoked_label TEXT, revoked_reason TEXT
 );
 
+-- Solicitudes de licencia de armas: el ciudadano la pide (y se le reserva el importe) y el staff
+-- la acepta o la rechaza desde la tablet (o desde los botones del mensaje en Discord).
+CREATE TABLE IF NOT EXISTS weapon_requests (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  weapon_id TEXT NOT NULL,
+  weapon_name TEXT NOT NULL,
+  weapon_type TEXT NOT NULL,
+  license_class TEXT NOT NULL,
+  price INTEGER NOT NULL,
+  reason TEXT NOT NULL,
+  status TEXT NOT NULL DEFAULT 'pendiente',
+  created_at INTEGER NOT NULL,
+  decided_at INTEGER, decided_by TEXT, decided_label TEXT, decision_note TEXT,
+  license_id INTEGER, discord_message TEXT
+);
+
 -- Operaciones gastadas en el almacén externo por mes (modo ahorro con Vercel Blob).
 CREATE TABLE IF NOT EXISTS store_usage (
   month TEXT PRIMARY KEY,
@@ -483,6 +500,8 @@ CREATE INDEX IF NOT EXISTS idx_reports_user ON medical_reports(user_id);
 CREATE INDEX IF NOT EXISTS idx_reports_date ON medical_reports(created_at);
 CREATE INDEX IF NOT EXISTS idx_vehicles_user ON vehicles(user_id);
 CREATE INDEX IF NOT EXISTS idx_weapons_user ON weapon_licenses(user_id);
+CREATE INDEX IF NOT EXISTS idx_weapon_req_user ON weapon_requests(user_id);
+CREATE INDEX IF NOT EXISTS idx_weapon_req_status ON weapon_requests(status);
 `;
 
 if (snapshot) removeFiles();

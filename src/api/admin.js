@@ -7,7 +7,7 @@ import { str, int, bad, HttpError, asyncRoute } from '../util.js';
 import { personSummary, jobOf } from './common.js';
 import { permsOf } from '../perms.js';
 import { storeUsage } from '../store.js';
-import { dniWebhook, saveDniWebhook, pjWebhook, savePjWebhook, maskWebhook, sendWebhook, dniEmbed, pjSlotsEmbed, WEBHOOK_RE, announcePjSlots } from '../discord.js';
+import { dniWebhook, saveDniWebhook, pjWebhook, savePjWebhook, weaponsWebhook, saveWeaponsWebhook, weaponRequestMessage, getSetting, setSetting, maskWebhook, sendWebhook, dniEmbed, pjSlotsEmbed, WEBHOOK_RE, announcePjSlots } from '../discord.js';
 import { accountOf, accountIdOf, charsOf, slotsOf, isLocked, sendToAccount, accountCharIds, MAX_SLOTS } from '../characters.js';
 
 export const admin = express.Router();
@@ -301,19 +301,29 @@ admin.post('/users/:id/reset-dni', (req, res) => {
    propio, salen en el de los DNI). */
 // Solo quien tiene el rol de dueño (el propietario o a quien se lo haya dado): los moderadores no lo ven.
 const onlyMainOwner = (req) => { if (!req.perms.owner) throw new HttpError(403, 'Solo los dueños de la tablet pueden ver y conectar Discord.'); };
+// Nombre que le pone el dueño a cada canal (p. ej. «#licencias-armas»), para saber a dónde va cada aviso.
+const NAME_KEY = (kind) => `discord_${kind}_name`;
+const channelName = (kind) => getSetting(NAME_KEY(kind)) || '';
 const discordState = () => {
   const w = dniWebhook();
   const p = pjWebhook();
+  const a = weaponsWebhook();
   return {
-    connected: !!w.url, source: w.source, webhook: maskWebhook(w.url),
-    pj: { own: p.own, connected: !!p.url, webhook: p.own ? maskWebhook(p.url) : null },
+    connected: !!w.url, source: w.source, webhook: maskWebhook(w.url), name: channelName('dni'),
+    pj: { own: p.own, connected: !!p.url, webhook: p.own ? maskWebhook(p.url) : null, name: channelName('pj') },
+    armas: { connected: !!a.url, webhook: maskWebhook(a.url), name: channelName('armas') },
   };
 };
-const kindOf = (req) => (String(req.body?.kind || req.query.kind || 'dni') === 'pj' ? 'pj' : 'dni');
+const KINDS = ['dni', 'pj', 'armas'];
+const kindOf = (req) => { const k = String(req.body?.kind || req.query.kind || 'dni'); return KINDS.includes(k) ? k : 'dni'; };
+const SAVE = { dni: saveDniWebhook, pj: savePjWebhook, armas: saveWeaponsWebhook };
+const TITLE = { dni: 'Avisos de DNI', pj: 'Avisos de PJ', armas: 'Licencias de armas' };
 const HELLO = {
   dni: '✅ Tablet de **Castelldefels RP** conectada: aquí saldrán los DNI nuevos.',
   pj: '✅ Tablet de **Castelldefels RP** conectada: aquí saldrán los personajes (PJ) que dé la moderación.',
+  armas: '✅ Tablet de **Castelldefels RP** conectada: aquí saldrán las solicitudes de licencia de armas, con botones para aceptarlas o rechazarlas.',
 };
+const cleanName = (v) => String(v || '').trim().replace(/\s+/g, ' ').slice(0, 60);
 
 admin.get('/discord', (req, res) => { onlyMainOwner(req); res.json(discordState()); });
 
@@ -322,13 +332,20 @@ admin.post('/discord', async (req, res, next) => {
     onlyMainOwner(req);
     const kind = kindOf(req);
     const url = String(req.body?.webhook || '').trim();
+    const name = cleanName(req.body?.name);
+    // Solo cambiar el nombre del canal (sin tocar el enlace).
+    if (!url && req.body?.name !== undefined) {
+      setSetting(NAME_KEY(kind), name || null, req.user.id);
+      return res.json(discordState());
+    }
     if (!WEBHOOK_RE.test(url)) throw bad('Eso no es un enlace de webhook de Discord. Tiene que empezar por https://discord.com/api/webhooks/');
     if (kind === 'dni' && dniWebhook().source === 'env') throw bad('El webhook está puesto en Vercel (DISCORD_DNI_WEBHOOK): cámbialo allí.');
     // Se prueba antes de guardarlo, para no dejar puesto un enlace que no funciona.
     const out = await sendWebhook(url, { content: HELLO[kind] });
     if (!out.ok) throw bad(`No se pudo publicar en ese canal: ${out.error}.`);
-    (kind === 'pj' ? savePjWebhook : saveDniWebhook)(url, req.user.id);
-    log(req.user, 'discord_conectado', null, kind === 'pj' ? 'Avisos de PJ' : 'Avisos de DNI');
+    SAVE[kind](url, req.user.id);
+    if (req.body?.name !== undefined) setSetting(NAME_KEY(kind), name || null, req.user.id);
+    log(req.user, 'discord_conectado', null, `${TITLE[kind]}${name ? ` · ${name}` : ''}`);
     res.json(discordState());
   } catch (err) { next(err); }
 });
@@ -337,23 +354,32 @@ admin.delete('/discord', (req, res) => {
   onlyMainOwner(req);
   const kind = kindOf(req);
   if (kind === 'dni' && dniWebhook().source === 'env') throw bad('El webhook está puesto en Vercel (DISCORD_DNI_WEBHOOK): quítalo allí.');
-  (kind === 'pj' ? savePjWebhook : saveDniWebhook)(null, req.user.id);
-  log(req.user, 'discord_desconectado', null, kind === 'pj' ? 'Avisos de PJ' : 'Avisos de DNI');
+  SAVE[kind](null, req.user.id);
+  setSetting(NAME_KEY(kind), null, req.user.id);
+  log(req.user, 'discord_desconectado', null, TITLE[kind]);
   res.json(discordState());
 });
 
-/** Mensaje de prueba: la ficha del DNI del propio propietario, o un aviso de PJ de ejemplo. */
+/** Mensaje de prueba: la ficha del DNI del propio propietario, un aviso de PJ o una solicitud de licencia de ejemplo. */
 admin.post('/discord/test', async (req, res, next) => {
   try {
     onlyMainOwner(req);
     const kind = kindOf(req);
-    const { url } = kind === 'pj' ? pjWebhook() : dniWebhook();
+    const { url } = kind === 'pj' ? pjWebhook() : kind === 'armas' ? weaponsWebhook() : dniWebhook();
     if (!url) throw bad('Primero conecta un canal.');
     const me = q.user(req.user.id);
     const acc = accountOf(me);
-    const embed = kind === 'pj' ? pjSlotsEmbed(acc, slotsOf(acc), Math.min(MAX_SLOTS, slotsOf(acc) + 1), me)
-      : me.registered ? await dniEmbed(me) : { title: '🪪 Prueba', description: 'Así saldrán los DNI nuevos.', color: 0x2f6bff };
-    const out = await sendWebhook(url, { content: '🧪 Mensaje de prueba desde el panel:', embeds: [embed] });
+    let payload;
+    if (kind === 'armas') {
+      const origin = `${process.env.VERCEL ? 'https' : req.protocol}://${req.get('host')}`;
+      const demo = { id: 0, weapon_name: 'Glock 17', weapon_type: 'Pistola', license_class: 'B', price: 2500, reason: 'Mensaje de prueba: así llegarán las solicitudes. Los botones de esta prueba no hacen nada.', status: 'pendiente', created_at: Date.now() };
+      payload = { content: '🧪 Mensaje de prueba desde el panel:', ...(await weaponRequestMessage(demo, me, origin)) };
+    } else {
+      const embed = kind === 'pj' ? pjSlotsEmbed(acc, slotsOf(acc), Math.min(MAX_SLOTS, slotsOf(acc) + 1), me)
+        : me.registered ? await dniEmbed(me) : { title: '🪪 Prueba', description: 'Así saldrán los DNI nuevos.', color: 0x2f6bff };
+      payload = { content: '🧪 Mensaje de prueba desde el panel:', embeds: [embed] };
+    }
+    const out = await sendWebhook(url, payload);
     if (!out.ok) throw bad(`No se pudo publicar: ${out.error}.`);
     res.json({ ok: true });
   } catch (err) { next(err); }

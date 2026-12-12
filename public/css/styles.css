@@ -1835,3 +1835,16 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .
 .mp-pin, .mp-call { transition: left 1.5s linear, top 1.5s linear; }
 .mp-pin.mp-jump, .mp-call.mp-jump { transition: none; }
 .mp-call.mp-new .mp-ring { animation-duration: .8s; }
+
+/* Licencias de armas: solicitudes */
+.wreq-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 12px; }
+.wreq { background: var(--card, rgba(255,255,255,.03)); border: 1px solid var(--border, rgba(255,255,255,.08)); border-radius: 14px; padding: 14px; border-left: 3px solid #f2b84b; }
+.wreq.aceptada { border-left-color: #22c55e; } .wreq.rechazada { border-left-color: #ef4444; } .wreq.cancelada { border-left-color: #64748b; opacity: .75; }
+.wreq-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.wreq-reason { margin: 8px 0 6px; white-space: pre-wrap; color: var(--text-2, #cbd5e1); font-size: 14px; }
+.wreq-staff .wreq-who { display: flex; align-items: center; gap: 10px; margin-top: 10px; }
+.wreq-staff .wreq-who img { width: 40px; height: 40px; border-radius: 10px; object-fit: cover; }
+.wreq-staff.focus { box-shadow: 0 0 0 2px #f2b84b; }
+.dc-name { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; }
+.dc-name .input { flex: 1; min-width: 160px; }
+.dc-chan { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; padding: 6px 10px; border-radius: 10px; background: rgba(88, 101, 242, .16); color: #c7cdfd; }

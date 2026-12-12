@@ -204,6 +204,8 @@ function connectEvents() {
   });
   on('duty:update');
   // Hospital de Viladecans: al personal le avisa de cada cita nueva; al paciente, de su cita o informe.
+  on('weapons:request', (d) => notify({ title: 'Licencias de armas · Nueva solicitud', message: `${d.who} pide la licencia de la ${d.weapon}`, color: '#f2b84b', iconName: 'gun', sound: 'info', link: `admin/licencias/${d.id}` }));
+  on('weapons:decided', () => {});
   on('hospital:new', (d) => notify({ title: 'Hospital · Nueva cita', message: `${d.patient} pide cita de ${d.specialty}`, color: '#10b981', iconName: 'calendar', sound: 'info', link: 'hv' }));
   on('hospital:update');
   // Denuncias: a la policía le avisa de cada denuncia nueva; al denunciante, de cada cambio.
@@ -271,7 +273,7 @@ function connectEvents() {
   on('wanted:clear', (d) => toast(`${d.person.name} ya no está en busca y captura.`, 'success', { title: 'Busca y captura' }));
   on('record:new');
   on('me:update', async (d) => {
-    if (d.message) notify({ title: 'Tablet', message: d.message, kind: d.kind || 'info', sound: d.kind === 'danger' ? 'alert' : 'info' });
+    if (d.message) notify({ title: d.title || 'Tablet', message: d.message, kind: d.kind || 'info', sound: d.kind === 'danger' ? 'alert' : 'info', link: d.link || null, iconName: d.link === 'armas' ? 'gun' : undefined, urgent: !!d.title });
     await refreshMe(!!d.refresh);
   });
   on('kicked', () => kicked());
@@ -579,6 +581,9 @@ const ROUTES = [
   { path: 'admin/registro', title: 'Administración · Registro', view: A.logsView, perm: 'admin', zone: '#f2b84b' },
   { path: 'erlc/conectar', title: 'Conectar ER:LC', view: ER.connectView, perm: 'mainOwner', zone: '#818cf8' },
   { path: 'admin/erlc', title: 'Administración · Servidor ER:LC', view: A.erlcView, perm: 'admin', zone: '#f2b84b' },
+  { path: 'admin/licencias', title: 'Administración · Licencias de armas', view: A.weaponRequestsView, perm: 'admin', zone: '#f2b84b' },
+  { path: 'admin/licencias/:id', title: 'Administración · Licencias de armas', view: A.weaponRequestsView, perm: 'admin', zone: '#f2b84b' },
+  { path: 'admin/licencias/:id/:action', title: 'Administración · Licencias de armas', view: A.weaponRequestsView, perm: 'admin', zone: '#f2b84b' },
   { path: 'admin/discord', title: 'Administración · Discord', view: A.discordView, perm: 'owner', zone: '#f2b84b' },
 ];
 
@@ -760,13 +765,18 @@ function renderSplash(data) {
   };
 }
 
+function nextHash() {
+  const n = localStorage.getItem('crp_next'); localStorage.removeItem('crp_next');
+  return n && /^#\/admin\/licencias\/\d+(\/(aceptar|rechazar))?$/.test(n) ? n : null;
+}
+
 function enter(data) {
   state.me = data.user;
   state.perms = data.perms;
   if (!state.me.registered) return renderRegister();
   connectEvents();
   renderShell();
-  if (!location.hash) history.replaceState(null, '', '#/inicio');
+  if (!location.hash) history.replaceState(null, '', nextHash() || '#/inicio');
   route();
 }
 
@@ -796,6 +806,9 @@ async function boot() {
     // con un error se enseña directamente la pantalla de inicio de sesión).
     const qs = new URLSearchParams(location.search);
     const hasError = qs.has('error');
+    // Enlace directo (p. ej. el botón «Aceptar» de una solicitud en Discord): si hay que entrar
+    // primero, se guarda y se vuelve a él después de iniciar sesión.
+    if (!data.authenticated && /^#\/admin\/licencias\//.test(location.hash)) localStorage.setItem('crp_next', location.hash);
     // Abierta desde el botón flotante: a pantalla completa, sin marco de tablet y sin la pantalla de «Entrar».
     if (qs.has('full')) { document.documentElement.classList.add('tab-full'); sessionStorage.setItem('crp_entered', '1'); }
     if (!hasError && sessionStorage.getItem('crp_entered') !== '1') return renderSplash(data);
@@ -807,6 +820,8 @@ async function boot() {
     if (!state.me.registered) return renderRegister();
     connectEvents();
     renderShell();
+    const nh = !location.hash && nextHash();
+    if (nh) history.replaceState(null, '', nh);
     if (!location.hash) history.replaceState(null, '', qs.has('full') && GAME.isService() && (state.me.erlc || state.perms.mainOwner) ? '#/erlc/mapa' : '#/inicio');
     route();
     if (!qs.has('full')) GAME.startServiceWatch();

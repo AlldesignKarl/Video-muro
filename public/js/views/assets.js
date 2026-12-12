@@ -1,6 +1,6 @@
 // Vistas del ciudadano: vehículos (matrículas), licencias de armas y llamar a la grúa.
 import { state, api, post } from '../api.js';
-import { html, raw, icon, money, date, timeAgo, toast, emptyState, loading, confirmDialog, plate, colorSwatch } from '../ui.js';
+import { html, raw, icon, money, date, timeAgo, toast, emptyState, loading, confirmDialog, modal, plate, colorSwatch } from '../ui.js';
 import { alertCard, licenseMeter } from './common.js';
 
 const COLORS = ['Blanco', 'Negro', 'Gris', 'Plata', 'Rojo', 'Azul', 'Verde', 'Amarillo', 'Naranja', 'Marrón', 'Morado', 'Rosa', 'Beige', 'Granate', 'Dorado', 'Celeste'];
@@ -98,19 +98,66 @@ export async function weaponsView(el, _p, ctx) {
   el.innerHTML = loading();
   let data = await api('/my/weapons');
 
+  const REQ = {
+    pendiente: ['pill-warn', 'clock', 'Pendiente del staff'],
+    aceptada: ['pill-ok', 'check', 'Aceptada'],
+    rechazada: ['pill-danger', 'x', 'Rechazada'],
+    cancelada: ['', 'x', 'Retirada'],
+  };
+  const requestCard = (r) => html`<div class="wreq ${r.status}">
+    <div class="wreq-top"><b>${icon('gun', 'i-sm')} ${r.weapon}</b><span class="pill ${REQ[r.status][0]}">${icon(REQ[r.status][1], 'i-sm')} ${REQ[r.status][2]}</span></div>
+    <p class="wreq-reason">${r.reason}</p>
+    <small class="muted">Solicitud nº ${r.id} · ${timeAgo(r.createdAt)} · ${money(r.price)}${r.status === 'pendiente' ? ' reservados' : r.status === 'aceptada' ? '' : ' devueltos'}</small>
+    ${r.status === 'rechazada' && r.note ? html`<div class="form-error" style="margin:8px 0 0">${icon('alert')} <span><b>Motivo:</b> ${r.note}</span></div>` : ''}
+    ${r.status === 'aceptada' ? html`<div class="form-info" style="margin:8px 0 0">${icon('check')} <span>Aceptada por ${r.decidedLabel || 'el staff'} ${timeAgo(r.decidedAt)}${r.note ? ` · «${r.note}»` : ''}</span></div>` : ''}
+    ${r.status === 'pendiente' ? html`<div class="btn-row" style="margin:10px 0 0"><button class="btn btn-sm btn-ghost" data-cancel="${r.id}">${icon('x', 'i-sm')} Retirar solicitud</button></div>` : ''}
+  </div>`;
+
+  // Pedir licencia: el arma exacta y por qué la quiere. Va al staff (y al canal de Discord de licencias).
+  const ask = (weaponId) => {
+    const pend = new Set(data.requests.filter((r) => r.status === 'pendiente').map((r) => r.weaponId));
+    const has = new Set(data.licenses.filter((l) => l.status === 'activa').map((l) => l.weaponId));
+    const opts = state.config.weapons.filter((w) => !has.has(w.id) && !pend.has(w.id));
+    if (!opts.length) { toast('Ya tienes (o has pedido) todas las licencias del catálogo.', 'info'); return; }
+    if (!opts.some((w) => data.money >= w.price)) { toast(`No tienes saldo suficiente: la licencia más barata cuesta ${money(Math.min(...opts.map((w) => w.price)))}.`, 'warning'); return; }
+    modal({
+      title: 'Pedir licencia de armas', iconName: 'gun', color: '#0ea5e9', submitText: 'Enviar solicitud', wide: true,
+      body: html`
+        <div class="form-info mb">${icon('info')} <span>Tu solicitud la revisa el <b>staff</b>. Se reserva el precio de la licencia; si te la rechazan o la retiras, <b>se te devuelve</b>.</span></div>
+        <label class="field"><span>¿Qué arma quieres?</span>
+          <select class="input" name="weaponId" required>${opts.map((w) => html`<option value="${w.id}" ${w.id === weaponId ? 'selected' : ''} ${data.money < w.price ? 'disabled' : ''}>${w.name} · ${w.type} · Clase ${w.license} · ${money(w.price)}${data.money < w.price ? ' (sin saldo)' : ''}</option>`)}</select></label>
+        <label class="field"><span>¿Por qué la quieres?</span>
+          <textarea class="input" name="reason" rows="5" maxlength="800" required placeholder="Ej.: trabajo de escolta privado y necesito defensa personal; no tengo antecedentes..."></textarea></label>
+        <p class="hint" style="margin:0">Cuéntalo bien: el staff decide con esto. Mínimo 15 letras.</p>`,
+      onSubmit: async (f) => {
+        const res = await post('/my/weapons', { weaponId: f.weaponId, reason: f.reason });
+        toast(`Solicitud enviada al staff · ${res.request.weapon}. Te avisaremos en la tablet cuando la revisen.`, 'success', { title: 'Licencia de armas', iconName: 'gun' });
+        state.me.money = res.money;
+        data = await api('/my/weapons'); draw();
+      },
+    });
+  };
+
   const draw = () => {
     const active = data.licenses.filter((l) => l.status === 'activa');
     const has = new Set(active.map((l) => l.weaponId));
+    const pend = new Set(data.requests.filter((r) => r.status === 'pendiente').map((r) => r.weaponId));
     el.innerHTML = html`
-      <div class="page-head"><div><h1>Licencias de armas</h1><p>Intervención de Armas · Policía Nacional</p></div><span class="pill">Saldo ${money(data.money)}</span></div>
-      <div class="form-info mb">${icon('info')} <span>Cada licencia autoriza <b>UN arma concreta</b> y solo esa. Tener la licencia de la Glock 17 no te deja llevar una Desert Eagle: si te paran con un arma que no está en tus licencias, es <b>tenencia ilícita</b> y la policía puede incautarla y retirarte las licencias.</span></div>
+      <div class="page-head"><div><h1>Licencias de armas</h1><p>Intervención de Armas · Policía Nacional</p></div>
+        <div class="btn-row" style="margin:0"><span class="pill">Saldo ${money(data.money)}</span>
+        <button class="btn btn-primary" id="ask" ${data.blocked ? 'disabled' : ''}>${icon('send')} Pedir licencia</button></div></div>
+      <div class="form-info mb">${icon('info')} <span>Las licencias <b>no se compran directamente</b>: las pides explicando por qué la quieres y el <b>staff</b> decide. Cada licencia autoriza <b>UN arma concreta</b>: si te paran con un arma que no está en tus licencias, es <b>tenencia ilícita</b>.</span></div>
       ${data.blocked ? html`<div class="form-error mb">${icon('ban')} ${data.blocked}</div>` : ''}
+      ${data.requests.length ? html`
+        <div class="card-head"><h2>${icon('clock')} Mis solicitudes</h2></div>
+        <div class="wreq-list mb">${data.requests.slice(0, 8).map(requestCard)}</div>` : ''}
       ${active.length ? html`
         <div class="card-head"><h2>${icon('gun')} Mis licencias en vigor</h2></div>
         <div class="grid grid-auto mb">${active.map(licenseCard)}</div>` : ''}
       <div class="card-head mt"><h2>${icon('list')} Catálogo · elige el arma exacta</h2><span class="card-sub">Edad mínima del personaje: ${state.config.rules.weaponMinAge} años</span></div>
       <div class="weapon-grid">${state.config.weapons.map((w) => {
         const owned = has.has(w.id);
+        const waiting = pend.has(w.id);
         const poor = data.money < w.price;
         return html`<div class="weapon-card ${owned ? 'owned' : ''}">
           <div class="wc-top"><div class="wc-ico">${icon('gun')}</div><span class="pill pill-c" style="--c:#0ea5e9">Clase ${w.license}</span></div>
@@ -119,7 +166,8 @@ export async function weaponsView(el, _p, ctx) {
           <div class="wc-foot">
             <span class="money" style="font-size:18px">${money(w.price)}</span>
             ${owned ? html`<span class="pill pill-ok">${icon('check')} Ya la tienes</span>`
-              : html`<button class="btn btn-sm btn-primary" data-buy="${w.id}" ${data.blocked || poor ? raw(`disabled title="${data.blocked ? 'No puedes sacarte licencias' : 'Saldo insuficiente'}"`) : ''}>${icon('card')} Comprar licencia</button>`}
+              : waiting ? html`<span class="pill pill-warn">${icon('clock')} Pendiente</span>`
+              : html`<button class="btn btn-sm btn-primary" data-ask="${w.id}" ${data.blocked || poor ? raw(`disabled title="${data.blocked ? 'No puedes pedir licencias' : 'Saldo insuficiente'}"`) : ''}>${icon('send')} Solicitar</button>`}
           </div>
         </div>`;
       })}</div>
@@ -127,18 +175,14 @@ export async function weaponsView(el, _p, ctx) {
         <div class="card-head mt"><h2>${icon('ban')} Licencias retiradas</h2></div>
         <div class="grid grid-auto">${data.licenses.filter((l) => l.status !== 'activa').map(licenseCard)}</div>` : ''}`;
 
-    el.querySelectorAll('[data-buy]').forEach((b) => {
+    el.querySelector('#ask').onclick = () => ask();
+    el.querySelectorAll('[data-ask]').forEach((b) => { b.onclick = () => ask(b.dataset.ask); });
+    el.querySelectorAll('[data-cancel]').forEach((b) => {
       b.onclick = async () => {
-        const w = state.config.weapons.find((x) => x.id === b.dataset.buy);
-        if (!await confirmDialog({ title: `Licencia · ${w.name}`, message: `Licencia de clase ${w.license} que te autoriza a llevar únicamente una ${w.name} (${w.type}). Se cobrarán ${money(w.price)} de tu cuenta.`, confirmText: `Pagar ${money(w.price)}`, iconName: 'gun' })) return;
+        if (!await confirmDialog({ title: 'Retirar solicitud', message: 'El staff ya no la verá y se te devuelve el dinero reservado.', confirmText: 'Retirar', iconName: 'gun' })) return;
         b.disabled = true;
-        try {
-          const res = await post('/my/weapons', { weaponId: w.id });
-          toast(`Licencia ${res.license.number} · ${w.name}`, 'success', { title: 'Licencia expedida', iconName: 'gun' });
-          state.me.money = res.money;
-          data = await api('/my/weapons');
-          draw();
-        } catch (ex) { toast(ex.message, 'danger'); b.disabled = false; }
+        try { const res = await post(`/my/weapons/requests/${b.dataset.cancel}/cancel`, {}); state.me.money = res.money; data = await api('/my/weapons'); draw(); toast('Solicitud retirada y dinero devuelto.', 'success'); }
+        catch (ex) { toast(ex.message, 'danger'); b.disabled = false; }
       };
     });
   };
@@ -159,7 +203,7 @@ export async function weaponsView(el, _p, ctx) {
   </div>`;
 
   draw();
-  ctx.onEvent = async (type) => { if (type === 'me') { data = await api('/my/weapons'); draw(); } };
+  ctx.onEvent = async (type) => { if (type === 'me' || type === 'me:update') { data = await api('/my/weapons'); if (!document.querySelector('.modal-backdrop')) draw(); } };
 }
 
 /* =========================================================

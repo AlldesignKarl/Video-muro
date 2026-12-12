@@ -49,7 +49,7 @@ export const vehicleByPlate = (plate) => {
 };
 
 /* ---------- Licencias de armas ---------- */
-const characterAge = (u) => {
+export const characterAge = (u) => {
   const b = Date.parse(u.birth_date || '');
   return Number.isNaN(b) ? 0 : Math.floor((Date.now() - b) / (365.25 * 864e5));
 };
@@ -82,8 +82,17 @@ export function serializeLicense(l) {
   };
 }
 
+/** Solicitud de licencia de armas, como la ve la tablet. */
+export function serializeRequest(r) {
+  return {
+    id: r.id, weaponId: r.weapon_id, weapon: r.weapon_name, weaponType: r.weapon_type, licenseClass: r.license_class,
+    price: r.price, reason: r.reason, status: r.status, createdAt: r.created_at,
+    decidedAt: r.decided_at, decidedLabel: r.decided_label, note: r.decision_note, licenseId: r.license_id,
+  };
+}
+
 /** ¿Puede sacarse una licencia? Devuelve el motivo si no. */
-function licenseBlock(u) {
+export function licenseBlock(u) {
   if (wantedInfo(u).wanted) return 'Estás en busca y captura: no puedes sacarte una licencia de armas.';
   if (characterAge(u) < rules.weaponMinAge) return `Tu personaje debe tener al menos ${rules.weaponMinAge} años.`;
   return null;
@@ -139,31 +148,19 @@ assets.get('/my/weapons', requireAuth, requireRegistered, (req, res) => {
     money: req.user.money,
     age: characterAge(req.user),
     blocked: licenseBlock(req.user),
+    requests: db.prepare('SELECT * FROM weapon_requests WHERE user_id = ? ORDER BY id DESC LIMIT 30').all(req.user.id).map(serializeRequest),
   });
 });
 
-assets.post('/my/weapons', requireAuth, requireRegistered, (req, res) => {
-  const weapon = WEAPONS.find((w) => w.id === String(req.body?.weaponId || ''));
-  if (!weapon) throw bad('Elige un arma del catálogo.');
-  const license = tx(() => {
-    const u = q.user(req.user.id);
-    const blocked = licenseBlock(u);
-    if (blocked) throw bad(blocked);
-    if (db.prepare("SELECT 1 FROM weapon_licenses WHERE user_id = ? AND weapon_id = ? AND status = 'activa'").get(u.id, weapon.id)) {
-      throw bad(`Ya tienes una licencia en vigor para la ${weapon.name}.`);
-    }
-    if (u.money < weapon.price) throw bad(`No tienes saldo suficiente: la licencia de la ${weapon.name} cuesta ${fmt(weapon.price)}.`);
-    const number = uniqueCode('number', () => `${weapon.license}-${digits(6)}`);
-    const serial = uniqueCode('serial', () => `${weapon.id.slice(0, 3).toUpperCase()}${letters(2)}${digits(5)}`);
-    db.prepare('UPDATE users SET money = money - ? WHERE id = ?').run(weapon.price, u.id);
-    const r = db.prepare(`INSERT INTO weapon_licenses (user_id, weapon_id, weapon_name, weapon_type, license_class, number, serial, price, created_at)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(u.id, weapon.id, weapon.name, weapon.type, weapon.license, number, serial, weapon.price, Date.now());
-    addTransaction(u.id, -weapon.price, 'licencia', `Intervención de Armas · Licencia ${weapon.license} · ${weapon.name}`);
-    return db.prepare('SELECT * FROM weapon_licenses WHERE id = ?').get(r.lastInsertRowid);
-  });
-  log(req.user, 'licencia_armas', req.user, `${license.number} · ${license.weapon_name} · nº serie ${license.serial}`);
-  res.json({ license: serializeLicense(license), money: q.user(req.user.id).money });
-});
+/** Expide la licencia de un arma (ya pagada: el importe se reservó al pedirla). Dentro de una transacción. */
+export function issueLicense(u, weapon, price) {
+  const number = uniqueCode('number', () => `${weapon.license}-${digits(6)}`);
+  const serial = uniqueCode('serial', () => `${weapon.id.slice(0, 3).toUpperCase()}${letters(2)}${digits(5)}`);
+  const r = db.prepare(`INSERT INTO weapon_licenses (user_id, weapon_id, weapon_name, weapon_type, license_class, number, serial, price, created_at)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(u.id, weapon.id, weapon.name, weapon.type, weapon.license, number, serial, price, Date.now());
+  return db.prepare('SELECT * FROM weapon_licenses WHERE id = ?').get(r.lastInsertRowid);
+}
+// Pedir una licencia: src/api/weapons.js (ya no se compran directamente: las decide el staff).
 
 /* =========================================================
    Rutas de la policía
