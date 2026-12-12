@@ -69,7 +69,7 @@ export function tabs(items, active, attr = 'go') {
 }
 
 /** Pestaña del mapa en directo de ER:LC dentro de cada zona de servicio (si el servidor está conectado). */
-export const mapTab = (key) => (state.me?.erlc || state.perms?.mainOwner ? [{ key, label: 'Mapa en directo', icon: 'map' }] : []);
+export const mapTab = (key) => (state.me?.erlc || state.perms?.admin ? [{ key, label: 'Mapa en directo', icon: 'map' }] : []);
 
 export function policeTabs(active) {
   const f = state.config.factions[state.me.job.faction];

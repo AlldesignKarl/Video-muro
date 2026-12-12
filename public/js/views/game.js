@@ -144,7 +144,7 @@ export async function gameView(el, _p, ctx) {
   // Solo se esconden los botones dentro de la ventanita flotante (iframe / Picture-in-Picture) y en el móvil.
   const embedded = window.self !== window.top || matchMedia('(display-mode: picture-in-picture)').matches || (matchMedia('(pointer: coarse)').matches && window.innerWidth <= 820);
   const quick = [
-    ...(me.erlc || p.mainOwner ? [mapService() ? ['erlc/mapa', 'MDT', 'map', '#4ade80'] : ['gps', 'GPS', 'map', '#4ade80']] : []),
+    ...(me.erlc || p.admin ? [mapService() ? ['erlc/mapa', 'MDT', 'map', '#4ade80'] : ['gps', 'GPS', 'map', '#4ade80']] : []),
     ['mensajes', 'Mensajes', 'message', '#34d399'],
     ['112', '112', 'alert', '#f87171'],
     ['dni', 'DNI', 'card', '#7c9bff'],
@@ -154,7 +154,7 @@ export async function gameView(el, _p, ctx) {
     ...(p.emergency ? [['emergencias', 'Emergencias', 'flame', '#ef4444']] : []),
     ...(p.tow ? [['taller', 'Taller', 'truck', '#a78bfa']] : []),
     ...(p.joint ? [['conjunta', 'Radio', 'radio', '#2dd4bf']] : []),
-    ...(me.erlc || p.mainOwner ? [['servidor', 'Servidor', 'gamepad', '#818cf8']] : []),
+    ...(me.erlc || p.admin ? [['servidor', 'Servidor', 'gamepad', '#818cf8']] : []),
   ];
   el.innerHTML = html`
     <div class="gm">
@@ -218,7 +218,7 @@ export async function gameView(el, _p, ctx) {
   const box = el.querySelector('#gm-me'), calls = el.querySelector('#gm-calls');
   const load = async () => {
     if (!me.erlc) {
-      box.innerHTML = String(html`<div class="gm-status off">${icon('gamepad')}<div><b>Servidor de ER:LC sin conectar</b><span>${p.mainOwner ? 'Conéctalo en «Conectar ER:LC».' : 'Cuando el dueño lo conecte verás aquí dónde estás.'}</span></div></div>`);
+      box.innerHTML = String(html`<div class="gm-status off">${icon('gamepad')}<div><b>Servidor de ER:LC sin conectar</b><span>${p.admin ? 'Conéctalo en «Conectar ER:LC».' : 'Cuando un moderador lo conecte verás aquí dónde estás.'}</span></div></div>`);
       return;
     }
     let d;

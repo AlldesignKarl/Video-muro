@@ -4,9 +4,9 @@ import { html, raw, icon, toast, emptyState, loading, modal, timeAgo, dateTime, 
 
 const TEAM_ICON = { Civilian: 'user', Police: 'shield', Sheriff: 'star', Fire: 'flame', DOT: 'wrench', Jail: 'lock' };
 
-/** Aviso cuando la tablet aún no está conectada. Solo el propietario principal ve cómo conectarla. */
+/** Aviso cuando la tablet aún no está conectada. Solo los moderadores ven cómo conectarla. */
 export function notConnected({ compact = false } = {}) {
-  const me = state.perms.mainOwner;
+  const me = state.perms.admin;
   return html`<div class="erlc-off ${compact ? 'compact' : ''} ${me ? 'clickable' : ''}" ${me ? raw('data-go="erlc/conectar"') : ''}>
     <div class="eo-ico">${icon('gamepad')}</div>
     <div class="grow">
@@ -170,7 +170,7 @@ export async function adminErlcView(el, _p, ctx, adminTabs) {
   const health = await api('/erlc/health');
   const owner = state.perms.owner;
   body.innerHTML = html`
-    ${state.perms.mainOwner && status.configured ? html`<div class="flex mb" style="justify-content:flex-end"><button class="btn btn-sm" data-go="erlc/conectar">${icon('plug', 'i-sm')} Conexión con ER:LC</button></div>` : ''}
+    ${state.perms.admin && status.configured ? html`<div class="flex mb" style="justify-content:flex-end"><button class="btn btn-sm" data-go="erlc/conectar">${icon('plug', 'i-sm')} Conexión con ER:LC</button></div>` : ''}
     ${!status.configured ? notConnected() : html`<div class="erlc-hero">${status.ok ? serverCard(status) : errorBox(status)}
       <div class="card">
         <div class="card-head"><h2>${icon('terminal')} Consola del servidor</h2><span class="muted">${owner ? 'Control total' : 'Moderador: :h, :m y :pm'}</span></div>
@@ -259,10 +259,10 @@ export async function adminErlcView(el, _p, ctx, adminTabs) {
 }
 
 /* =========================================================
-   Conectar ER:LC (solo el propietario principal)
+   Conectar ER:LC (solo moderadores y dueños)
    ========================================================= */
 const STEPS = [
-  ['gamepad', 'Abre ER:LC en Roblox', 'Entra en <b>tu servidor privado</b> (tienes que ser el dueño).'],
+  ['gamepad', 'Abre ER:LC en Roblox', 'Entra en <b>el servidor privado</b> (con la cuenta del dueño del servidor o alguien con acceso a sus ajustes).'],
   ['wrench', 'Ve a los ajustes del servidor', 'Abre el menú del servidor privado → <b>Settings</b> (Ajustes) y busca el apartado <b>API</b>.'],
   ['star', 'Activa la API', 'Si no la tienes, hace falta el pack <b>«ER:LC API»</b> del servidor (se compra una vez dentro del juego).'],
   ['key', 'Copia la «Server Key»', 'Pulsa para generar o ver la clave y cópiala <b>entera</b>. Si la has compartido sin querer, genera una nueva.'],
@@ -278,7 +278,7 @@ export async function connectView(el, _p, ctx) {
       <div class="cx-hero ${c.connected ? (c.ok === false ? 'warn' : 'on') : ''}">
         <div class="cx-plug">${icon(c.connected ? 'gamepad' : 'plug')}</div>
         <div class="grow">
-          <div class="cx-kicker">${icon('lock', 'i-sm')} Solo lo ves tú · propietario del servidor</div>
+          <div class="cx-kicker">${icon('lock', 'i-sm')} Solo lo ven los moderadores</div>
           <h1>${c.connected ? (live ? 'Conectada a tu servidor' : 'Clave puesta') : 'Conecta la tablet con ER:LC'}</h1>
           <p>${live ? html`<b>${c.server.name}</b> · ${c.server.current}/${c.server.max || '—'} jugando${c.server.joinKey ? html` · código <b class="mono">${c.server.joinKey}</b>` : ''}`
             : c.connected ? (c.error || 'Comprobando...') : 'Sigue los pasos, pega la clave de tu servidor privado y listo. Nadie más de la tablet puede ver ni cambiar esto.'}</p>

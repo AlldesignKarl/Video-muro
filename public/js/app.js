@@ -579,7 +579,7 @@ const ROUTES = [
   { path: 'admin', title: 'Panel de Administración', view: A.usersView, perm: 'admin', zone: '#f2b84b' },
   { path: 'admin/equipo', title: 'Administración · Moderadores', view: A.teamView, perm: 'admin', zone: '#f2b84b' },
   { path: 'admin/registro', title: 'Administración · Registro', view: A.logsView, perm: 'admin', zone: '#f2b84b' },
-  { path: 'erlc/conectar', title: 'Conectar ER:LC', view: ER.connectView, perm: 'mainOwner', zone: '#818cf8' },
+  { path: 'erlc/conectar', title: 'Conectar ER:LC', view: ER.connectView, perm: 'admin', zone: '#818cf8' },
   { path: 'admin/erlc', title: 'Administración · Servidor ER:LC', view: A.erlcView, perm: 'admin', zone: '#f2b84b' },
   { path: 'admin/licencias', title: 'Administración · Licencias de armas', view: A.weaponRequestsView, perm: 'admin', zone: '#f2b84b' },
   { path: 'admin/licencias/:id', title: 'Administración · Licencias de armas', view: A.weaponRequestsView, perm: 'admin', zone: '#f2b84b' },
@@ -675,8 +675,8 @@ function renderShell() {
           ${navItem('inicio', 'Inicio', 'home', '#7c9bff')}
           ${navItem('mensajes', 'Mensajes', 'message', '#34d399', { end: html`<span id="nav-msgs"></span>` })}
           ${navItem('anuncios', 'Anuncios', 'megaphone', '#f472b6')}
-          ${me.erlc || p.mainOwner ? navItem('servidor', 'Servidor ER:LC', 'gamepad', '#818cf8', { end: html`<span id="nav-erlc"></span>` }) : ''}
-          ${me.erlc || p.mainOwner ? (GAME.mapService() ? navItem('erlc/mapa', 'MDT · Mapa en directo', 'map', '#818cf8') : navItem('gps', 'GPS · Mi ubicación', 'map', '#4ade80')) : ''}
+          ${me.erlc || p.admin ? navItem('servidor', 'Servidor ER:LC', 'gamepad', '#818cf8', { end: html`<span id="nav-erlc"></span>` }) : ''}
+          ${me.erlc || p.admin ? (GAME.mapService() ? navItem('erlc/mapa', 'MDT · Mapa en directo', 'map', '#818cf8') : navItem('gps', 'GPS · Mi ubicación', 'map', '#4ade80')) : ''}
           ${navItem('juego', 'Modo juego', 'sparkles', '#818cf8')}
           <div class="nav-sec">Ciudadano</div>
           ${navItem('dni', 'DNI', 'id', '#7c9bff')}
@@ -696,7 +696,7 @@ function renderShell() {
           ${p.tow ? navItem('taller', 'Zona Grúa', 'logo:mapfre', '#a855f7') : ''}
           ${p.joint ? navItem('conjunta', 'Radio conjunta', 'radio', '#14b8a6') : ''}
           ${p.admin ? html`<div class="nav-sec">Administración</div>${navItem('admin', 'Panel de Administración', 'crown', '#f2b84b', { end: p.owner ? html`<span class="pill pill-gold">${p.mainOwner ? 'Dueño' : 'Control total'}</span>` : '' })}` : ''}
-          ${p.mainOwner ? navItem('erlc/conectar', 'Conectar ER:LC', 'plug', '#818cf8', { end: me.erlc ? html`<span class="pill pill-ok">Conectado</span>` : html`<span class="pill pill-warn">Sin conectar</span>` }) : ''}
+          ${p.admin ? navItem('erlc/conectar', 'Conectar ER:LC', 'plug', '#818cf8', { end: me.erlc ? html`<span class="pill pill-ok">Conectado</span>` : html`<span class="pill pill-warn">Sin conectar</span>` }) : ''}
           ${me.chars?.slots > 1 || me.chars?.count > 1 ? html`<div class="nav-sec">Personajes</div>${navItem('personajes', 'Mis personajes', 'users', '#e879f9', { end: html`<span class="pill pill-pj">PJ ${me.chars.slot}/${me.chars.slots}</span>` })}` : ''}
         </nav>
         <div class="drawer-foot"><a class="nav-item" id="logout"><span class="nav-ico" style="--c:#ef4444">${icon('logout')}</span>Cerrar sesión</a></div>
@@ -822,7 +822,7 @@ async function boot() {
     renderShell();
     const nh = !location.hash && nextHash();
     if (nh) history.replaceState(null, '', nh);
-    if (!location.hash) history.replaceState(null, '', qs.has('full') && GAME.isService() && (state.me.erlc || state.perms.mainOwner) ? '#/erlc/mapa' : '#/inicio');
+    if (!location.hash) history.replaceState(null, '', qs.has('full') && GAME.isService() && (state.me.erlc || state.perms.admin) ? '#/erlc/mapa' : '#/inicio');
     route();
     if (!qs.has('full')) GAME.startServiceWatch();
   } catch (err) {

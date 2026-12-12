@@ -13,7 +13,7 @@ Se entra con Discord y cada jugador tiene su DNI con su foto de perfil de Discor
 - **MDT · Mapa en directo**: el mapa oficial de ER:LC (otoño, invierno, primavera o verano, con o sin códigos postales; la tablet sirve las imágenes oficiales de api.erlc.gg desde su propia dirección) con cada jugador en su sitio en tiempo real (API v2 de ER:LC), su calle y código postal, indicativo, coche y estrellas de busca. Salen también las **llamadas al 112 del juego**. Zoom, arrastre, buscador y filtros por equipo. Policía, emergencias, grúa, hospital y administración ven a todos; el resto de ciudadanos solo se ven a sí mismos.
 - **Botón flotante (Modo juego)**: un botón redondo pequeño **siempre encima** del juego (Chrome y Edge). Al pulsarlo se abre la tablet a **pantalla completa**; al pulsarlo otra vez se cierra y vuelves a ER:LC. Lleva el color de tu equipo y cuántas llamadas al 112 hay. A los servicios de emergencia la tablet se lo ofrece sola cuando entran en ER:LC. También se puede **instalar como app**. ER:LC no deja meter pantallas de fuera dentro del propio juego, así que la tablet va encima, como los CAD/MDT externos.
 - **Botón para ER:LC en Windows** (`public/descargas/CastelldefelsRP-Boton.cmd`): archivo que se descarga desde Modo juego. Doble clic y sale un botón redondo encima de Roblox (solo mientras juegas). Clic: abre la PDA (civiles) o la Tablet (servicios) a pantalla completa; otro clic: la cierra. Se arrastra, recuerda el sitio, arranca con Windows y tiene opciones con clic derecho. Usa Windows PowerShell y Edge/Chrome, sin instalar nada. Los administradores pueden copiar el enlace para Discord y avisar a todos dentro de ER:LC.
-- **Conectar ER:LC** (solo el propietario): el servidor conectado sale como una tarjeta con **Probar**, **Editar clave**, **Aviso en el juego**, **Ver mapa** y **Eliminar**.
+- **Conectar ER:LC** (solo los que están en Moderadores: moderadores y dueños): el servidor conectado sale como una tarjeta con **Probar**, **Editar clave**, **Aviso en el juego**, **Ver mapa** y **Eliminar**.
 - **Mensajes** entre ciudadanos: cada uno tiene su número de teléfono, chat en tiempo real con doble check de leído y búsqueda por nombre, DNI o número.
 - **Anuncios**: tablón con categorías (venta, compra, vehículos, inmuebles, empleo, servicios, eventos), precio, me gusta y botón para escribir al anunciante. Duran 7 días; máximo 3 a la vez.
 - **Diseño nuevo**: fondo aurora animado, tarjetas, animaciones suaves e **iconos de apps dibujados a mano** (DNI, banco, mensajes, corcho de anuncios, mando de ER:LC, maletín, recibo, coche, diana, sirena...) y los logos de **Cruz Roja** (hospital) y **Mapfre** (grúa).
@@ -117,7 +117,7 @@ Si en Vercel se queda corto el plan gratuito (muchas peticiones), el archivo `re
 
 ### Conectar tu servidor privado de ER:LC
 
-Lo hace el **propietario principal** desde la propia tablet (nadie más ve esta pantalla): menú → **Conectar ER:LC** (o el icono *Conectar* en Inicio).
+Lo hace cualquiera de **Moderadores** (moderadores y dueños) desde la propia tablet (nadie más ve esta pantalla): menú → **Conectar ER:LC** (o el icono *Conectar* en Inicio).
 
 1. En ER:LC entra en tu servidor privado → **Settings (Ajustes)** → apartado **API** (hace falta el pack «ER:LC API» del servidor).
 2. Copia la **Server Key** entera.

@@ -25,8 +25,8 @@ const need = (test, msg) => (req, _res, next) => (test(req.perms) ? next() : nex
 const serviceOnly = need((p) => p.police || p.emergency || p.tow || p.hospital || p.admin, 'Solo para servicios y administración.');
 const policeOrAdmin = need((p) => p.police || p.admin, 'Solo para la policía y la administración.');
 const adminOnly = need((p) => p.admin, 'Solo para la administración.');
-// Conectar la tablet con el servidor: solo el propietario principal.
-const mainOwnerOnly = need((p) => p.mainOwner, 'Solo el propietario del servidor puede ver esto.');
+// Conectar la tablet con el servidor: los que están en Moderadores (moderadores y dueños).
+const mainOwnerOnly = need((p) => p.admin, 'Solo los moderadores pueden conectar el servidor de ER:LC.');
 
 /** Une cada jugador del servidor con su ficha de la tablet (por el usuario de Roblox). */
 function linkPlayers(players) {
@@ -152,7 +152,7 @@ erlc.post('/pm', policeOrAdmin, async (req, res) => {
   } catch (e) { fail(res, e); }
 });
 
-/* ---------- Conexión (solo el propietario principal) ---------- */
+/* ---------- Conexión (solo moderadores y dueños) ---------- */
 const connectionInfo = async (probe = true, fresh = false) => {
   if (fresh) _resetCache();
   const info = keyInfo();
