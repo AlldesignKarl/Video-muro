@@ -34,6 +34,23 @@
           "value": "public, max-age=604800, s-maxage=604800, stale-while-revalidate=86400"
         }
       ]
+    },
+    {
+      "source": "/descargas/(.*)",
+      "headers": [
+        {
+          "key": "Content-Disposition",
+          "value": "attachment"
+        },
+        {
+          "key": "Content-Type",
+          "value": "application/octet-stream"
+        },
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=300"
+        }
+      ]
     }
   ],
   "rewrites": [

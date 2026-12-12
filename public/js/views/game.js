@@ -2,7 +2,9 @@
 // ER:LC (de Police Roleplay Community) no deja meter pantallas propias dentro del juego, así que la
 // tablet se pone ENCIMA: ventana flotante siempre visible (Picture-in-Picture de documentos, en
 // Chrome y Edge), ventana pequeña, app instalada o el móvil al lado.
-import { state, api } from '../api.js';
+import { state, api, post } from '../api.js';
+
+export const DOWNLOAD = '/descargas/CastelldefelsRP-Boton.cmd';
 import { html, icon, toast, timeAgo } from '../ui.js';
 
 const TEAM_ICON = { Civilian: 'user', Police: 'shield', Sheriff: 'star', Fire: 'flame', DOT: 'wrench', Jail: 'lock' };
@@ -125,7 +127,7 @@ export function startServiceWatch() {
       const now = !!d.me?.inGame;
       if (now && wasIn === false || now && wasIn === null && !sessionStorage.getItem('crp_bubble_offer')) {
         sessionStorage.setItem('crp_bubble_offer', '1');
-        toast(`Estás en ER:LC${d.me.teamName ? ` (${d.me.teamName})` : ''}. Pulsa aquí para sacar el botón flotante de tu ${deviceName()} encima del juego.`, 'info', { title: isService() ? 'Tablet de servicio' : 'Tu PDA', iconName: 'sparkles', urgent: true, duration: 15000, onClick: () => openBubble() });
+        toast(`Estás en ER:LC${d.me.teamName ? ` (${d.me.teamName})` : ''}. Pulsa aquí para poner el botón de tu ${deviceName()} encima del juego.`, 'info', { title: isService() ? 'Tablet de servicio' : 'Tu PDA', iconName: 'sparkles', urgent: true, duration: 15000, onClick: () => { location.hash = '#/juego'; } });
       }
       wasIn = now;
     } catch { /* se reintenta */ }
@@ -155,20 +157,34 @@ export async function gameView(el, _p, ctx) {
       <div class="gm-hero">
         <div class="gm-kicker">${icon('sparkles', 'i-sm')} Modo juego</div>
         <h1>La ${deviceName()} encima de ER:LC</h1>
-        <p>Un botón pequeño encima del juego: lo pulsas y se abre la ${deviceName()} a pantalla completa (DNI, multas, banco...); lo vuelves a pulsar y se cierra.</p>
+        <p>Un botón pequeño encima de Roblox: lo pulsas y se abre la ${deviceName()} a pantalla completa (DNI, multas, banco...); lo vuelves a pulsar y se cierra.</p>
         ${embedded ? '' : html`<div class="gm-actions">
-          <button class="btn btn-primary btn-lg" id="gm-bubble">${icon('sparkles')} Activar botón flotante</button>
+          <a class="btn btn-primary btn-lg" id="gm-dl" href="${DOWNLOAD}" download="CastelldefelsRP-Boton.cmd">${icon('download')} Descargar el botón para ER:LC (Windows)</a>
+          <button class="btn btn-lg" id="gm-bubble">${icon('sparkles')} Botón en el navegador</button>
           <button class="btn btn-lg" id="gm-float">${icon('phone')} ${deviceName()} en ventana pequeña</button>
           <button class="btn btn-lg" id="gm-install">${icon('package')} Instalar como app</button>
         </div>`}
       </div>
+      ${embedded ? '' : html`<div class="card gm-dlcard">
+        <div class="card-head"><h2>${icon('gamepad')} El botón dentro de ER:LC, para todos</h2></div>
+        <ol class="cx-steps">
+          <li><span class="cx-n">1</span><div><b>Descarga el botón</b><span>Pulsa <b>Descargar el botón para ER:LC</b>. Es un archivo pequeño de Castelldefels RP; no hay que instalar nada.</span></div></li>
+          <li><span class="cx-n">2</span><div><b>Ábrelo con doble clic</b><span>Si Windows avisa («Windows protegió su PC»), pulsa <b>Más información</b> → <b>Ejecutar de todas formas</b>. Solo hace falta una vez: después arranca solo con Windows.</span></div></li>
+          <li><span class="cx-n">3</span><div><b>Entra en ER:LC</b><span>Sale un botón redondo encima del juego. Clic: se abre tu ${deviceName()} a pantalla completa. Otro clic: se cierra y vuelves a jugar. Arrástralo donde quieras; clic derecho para opciones.</span></div></li>
+        </ol>
+        <p class="hint">La primera vez que se abra, entra con Discord. Funciona en PC con Windows 10/11 (usa Edge o Chrome). En el móvil, abre la web al lado.</p>
+        ${p.admin || p.owner || p.mainOwner ? html`<div class="gm-actions">
+          <button class="btn" id="gm-copy">${icon('copy')} Copiar enlace de descarga (para Discord)</button>
+          ${me.erlc ? html`<button class="btn" id="gm-announce">${icon('megaphone')} Avisar a todos en ER:LC</button>` : ''}
+        </div>` : ''}
+      </div>`}
       <div class="gm-me card" id="gm-me"><div class="skeleton-line"></div></div>
       <div class="gm-apps">${quick.map(([path, label, ic, c]) => html`<button class="gm-app" data-go="${path}" style="--c:${c}"><span>${icon(ic)}</span>${label}</button>`)}</div>
       <div class="card gm-calls" id="gm-calls" hidden></div>
       ${embedded ? '' : html`<div class="card gm-guide">
         <div class="card-head"><h2>${icon('list')} Cómo tenerla encima del juego</h2></div>
         <ol class="cx-steps">
-          <li><span class="cx-n">1</span><div><b>${icon('sparkles', 'i-sm')} Botón flotante (lo mejor)</b><span>Pulsa <b>Activar botón flotante</b> en Chrome o Edge: sale un botón pequeño que se queda <b>siempre encima</b>, también encima de Roblox. Arrástralo a una esquina. Al pulsarlo se abre la tablet a <b>pantalla completa</b>; al pulsarlo otra vez, se cierra y vuelves al juego. La tablet te lo ofrece sola al entrar en ER:LC (a los servicios con la Tablet y a los civiles con la PDA).</span></div></li>
+          <li><span class="cx-n">1</span><div><b>${icon('sparkles', 'i-sm')} Botón en el navegador (sin descargar)</b><span>Pulsa <b>Botón en el navegador</b> en Chrome o Edge: sale un botón pequeño que se queda <b>siempre encima</b>, también encima de Roblox. Arrástralo a una esquina. Al pulsarlo se abre la tablet a <b>pantalla completa</b>; al pulsarlo otra vez, se cierra y vuelves al juego. La tablet te lo ofrece sola al entrar en ER:LC (a los servicios con la Tablet y a los civiles con la PDA).</span></div></li>
           <li><span class="cx-n">2</span><div><b>${icon('gamepad', 'i-sm')} Roblox en ventana</b><span>Si Roblox está en pantalla completa y la tapa, pulsa <b>F11</b> en Roblox para ponerlo en ventana grande.</span></div></li>
           <li><span class="cx-n">3</span><div><b>${icon('package', 'i-sm')} Como app</b><span><b>Instalar como app</b> la deja en el escritorio con su propia ventana. En Windows, con PowerToys, <b>Win + Ctrl + T</b> la deja siempre visible.</span></div></li>
           <li><span class="cx-n">4</span><div><b>${icon('phone', 'i-sm')} En el móvil</b><span>Abre <b>${location.host}</b> en el móvil y ponlo al lado del teclado: va igual.</span></div></li>
@@ -179,6 +195,17 @@ export async function gameView(el, _p, ctx) {
 
   el.querySelector('#gm-float')?.addEventListener('click', () => openFloating());
   el.querySelector('#gm-bubble')?.addEventListener('click', () => openBubble());
+  el.querySelector('#gm-dl')?.addEventListener('click', () => toast('Ábrelo con doble clic. Si Windows avisa: «Más información» → «Ejecutar de todas formas».', 'info', { iconName: 'download', duration: 9000 }));
+  el.querySelector('#gm-copy')?.addEventListener('click', async () => {
+    const link = `${location.origin}${DOWNLOAD}`;
+    try { await navigator.clipboard.writeText(`📱 Botón de la PDA/Tablet para ER:LC (Windows): ${link}\nDoble clic y listo: sale encima del juego.`); toast('Enlace copiado: pégalo en Discord.', 'success'); }
+    catch { toast(link, 'info', { duration: 12000 }); }
+  });
+  el.querySelector('#gm-announce')?.addEventListener('click', async (e) => {
+    const btn = e.currentTarget; btn.disabled = true;
+    try { await post('/erlc/command', { command: ':m PDA y Tablet de Castelldefels RP: descarga el boton en la web del servidor (Modo juego) y te sale encima del juego.' }); toast('Aviso enviado a todos en ER:LC.', 'success', { iconName: 'megaphone' }); }
+    catch (err) { toast(err.message, 'error'); } finally { btn.disabled = false; }
+  });
   el.querySelector('#gm-install')?.addEventListener('click', async () => {
     if (installEvt) { installEvt.prompt(); const r = await installEvt.userChoice.catch(() => null); if (r?.outcome === 'accepted') toast('¡Tablet instalada!', 'success'); installEvt = null; return; }
     toast('En Chrome o Edge: menú ⋮ → «Enviar, guardar y compartir» → «Instalar página como aplicación». En el móvil: «Añadir a pantalla de inicio».', 'info', { duration: 9000 });

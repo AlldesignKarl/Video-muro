@@ -798,7 +798,7 @@ async function boot() {
     if (!state.me.registered) return renderRegister();
     connectEvents();
     renderShell();
-    if (!location.hash) history.replaceState(null, '', '#/inicio');
+    if (!location.hash) history.replaceState(null, '', qs.has('full') && GAME.isService() && (state.me.erlc || state.perms.mainOwner) ? '#/erlc/mapa' : '#/inicio');
     route();
     if (!qs.has('full')) GAME.startServiceWatch();
   } catch (err) {

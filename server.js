@@ -67,7 +67,10 @@ app.use(['/api', '/auth'], persistence, loadUser);
 app.use(authRouter);
 app.use('/api', api);
 // En Vercel la carpeta public/ la sirve directamente su CDN.
-app.use(express.static(path.join(root, 'public'), { index: 'index.html' }));
+app.use(express.static(path.join(root, 'public'), {
+  index: 'index.html',
+  setHeaders: (res, file) => { if (file.includes(`${path.sep}descargas${path.sep}`)) res.set({ 'Content-Disposition': 'attachment', 'Content-Type': 'application/octet-stream' }); },
+}));
 app.get('*', (_req, res) => res.sendFile(path.join(root, 'public', 'index.html')));
 
 export default app;
