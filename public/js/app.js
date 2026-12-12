@@ -665,10 +665,10 @@ function renderShell() {
           ${navItem('multas', 'Multas y antecedentes', 'receipt', '#f59e0b', { end: html`<span id="nav-unpaid"></span>` })}
           ${navItem('vehiculos', 'Mis vehículos', 'car', '#38bdf8')}
           ${navItem('armas', 'Licencias de armas', 'gun', '#0ea5e9')}
-          ${navItem('hospital', 'Hospital de Viladecans', 'hospital', '#10b981')}
+          ${navItem('hospital', 'Hospital de Viladecans', 'logo:cruzroja', '#10b981')}
           ${navItem('denuncias', 'Poner una denuncia', 'gavel', '#2f6bff')}
           ${navItem('112', 'Emergencias 112', 'siren', '#ef4444')}
-          ${navItem('grua', 'Llamar a la grúa', 'truck', '#a855f7')}
+          ${navItem('grua', 'Llamar a la grúa', 'logo:mapfre', '#a855f7')}
           ${p.joint || p.hospital ? html`<div class="nav-sec">Mi servicio</div>` : ''}
           ${p.hospital ? navItem('hv', 'Panel del hospital', 'stetho', '#10b981') : ''}
           ${p.police ? navItem('policia', 'Zona Policial', me.job.zone === 'police' && state.config.factions[me.job.faction]?.logo ? `logo:${state.config.factions[me.job.faction].logo}` : 'logo:cnp', '#2f6bff') : ''}
