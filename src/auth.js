@@ -6,6 +6,8 @@ import { permsOf } from './perms.js';
 import { loginCharOf, accountIdOf, isLocked } from './characters.js';
 
 const SESSION_DAYS = 30;
+const DEVICE_DAYS = 365;
+const BUTTON_URL_LINE = "$global:URL = 'https://castelldefels-rp.vercel.app/?full=1'";
 const DISCORD = 'https://discord.com/api/v10';
 const secure = settings.baseUrl.startsWith('https://');
 const redirectUri = `${settings.baseUrl}/auth/discord/callback`;
@@ -222,6 +224,43 @@ authRouter.post('/auth/logout', (req, res) => {
   res.clearCookie('sid', { path: '/' });
   res.json({ ok: true });
 });
+
+// Botón de Windows personal: lleva una llave de acceso de la cuenta para que la tablet se abra
+// ya con la sesión iniciada, en cualquier navegador. La llave se guarda como una sesión larga, así que
+// se anula igual que las demás (al echar o bloquear a alguien).
+authRouter.get('/auth/boton', asyncRoute(async (req, res) => {
+  if (!req.user) return res.redirect('/?error=state');
+  const origin = `${process.env.VERCEL ? 'https' : req.protocol}://${req.get('host')}`;
+  const r = await fetch(`${origin}/descargas/CastelldefelsRP-Boton.cmd`);
+  if (!r.ok) return res.status(502).send('No se pudo preparar el botón. Prueba otra vez.');
+  const text = await r.text();
+  if (!text.includes(BUTTON_URL_LINE)) return res.status(500).send('No se pudo preparar el botón.');
+  const token = randomHex(32);
+  const now = Date.now();
+  db.prepare('INSERT INTO sessions (token_hash, user_id, created_at, expires_at) VALUES (?, ?, ?, ?)')
+    .run(sha256(token), accountIdOf(req.user), now, now + DEVICE_DAYS * 864e5);
+  log(req.user, 'boton_windows', null, 'Descarga del botón de Windows con acceso directo');
+  res.set({
+    'Content-Type': 'application/octet-stream',
+    'Content-Disposition': 'attachment; filename="CastelldefelsRP-Boton.cmd"',
+    'Cache-Control': 'no-store',
+  });
+  res.send(text.replace(BUTTON_URL_LINE, `$global:URL = '${origin}/auth/device?t=${token}'`));
+}));
+
+/** Entrada desde el botón de Windows: abre la tablet con la cuenta del botón, sin pedir Discord. */
+authRouter.get('/auth/device', asyncRoute(async (req, res) => {
+  const t = String(req.query.t || '');
+  if (!/^[0-9a-f]{64}$/.test(t)) return res.redirect('/?full=1&error=device');
+  const find = () => db.prepare('SELECT * FROM sessions WHERE token_hash = ?').get(sha256(t));
+  let s = find();
+  if (!s && res.locals.resync) { try { await res.locals.resync(); s = find(); } catch { /* se queda sin */ } }
+  if (!s || s.expires_at <= Date.now()) return res.redirect('/?full=1&error=device');
+  const u = q.user(s.user_id);
+  if (!usable(u)) return res.redirect('/?full=1&error=banned');
+  if (!req.user) createSession(res, accountIdOf(u));
+  res.redirect('/?full=1');
+}));
 
 // Acceso provisional sin Discord: solo con un nombre. Cada acceso crea una cuenta nueva
 // (no se puede entrar en la cuenta de otro). Se desactiva solo al configurar Discord.

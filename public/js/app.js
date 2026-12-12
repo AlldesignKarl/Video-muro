@@ -321,6 +321,7 @@ const LOGIN_ERRORS = {
   state: 'La solicitud ha caducado. Vuelve a intentarlo.',
   discord: 'Discord no ha respondido. Vuelve a intentarlo.',
   banned: 'La administración ha bloqueado tu acceso a la tablet.',
+  device: 'Este botón ya no vale: vuelve a descargarlo desde Modo juego (o inicia sesión aquí).',
   busy: 'El servidor estaba ocupado. Vuelve a intentarlo.',
   limit: 'La tablet ha llegado al límite gratuito de guardado de este mes. El propietario puede conectar una base de datos gratuita para quitarlo.',
   owner: 'El enlace de propietario no es válido.',

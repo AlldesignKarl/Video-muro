@@ -4,7 +4,8 @@
 // Chrome y Edge), ventana pequeña, app instalada o el móvil al lado.
 import { state, api, post } from '../api.js';
 
-export const DOWNLOAD = '/descargas/CastelldefelsRP-Boton.cmd';
+export const DOWNLOAD = '/descargas/CastelldefelsRP-Boton.cmd';  // general, para compartir
+export const MY_DOWNLOAD = '/auth/boton';                         // personal, entra ya con tu cuenta
 import { html, icon, toast, timeAgo } from '../ui.js';
 
 const TEAM_ICON = { Civilian: 'user', Police: 'shield', Sheriff: 'star', Fire: 'flame', DOT: 'wrench', Jail: 'lock' };
@@ -160,7 +161,7 @@ export async function gameView(el, _p, ctx) {
         <h1>La ${deviceName()} encima de ER:LC</h1>
         <p>Un botón pequeño encima de Roblox: lo pulsas y se abre la ${deviceName()} a pantalla completa (DNI, multas, banco...); lo vuelves a pulsar y se cierra.</p>
         ${embedded ? '' : html`<div class="gm-actions">
-          <a class="btn btn-primary btn-lg" id="gm-dl" href="${DOWNLOAD}" download="CastelldefelsRP-Boton.cmd">${icon('download')} Descargar el botón para ER:LC (Windows)</a>
+          <a class="btn btn-primary btn-lg" id="gm-dl" href="${MY_DOWNLOAD}">${icon('download')} Descargar el botón para ER:LC (Windows)</a>
           <button class="btn btn-lg" id="gm-bubble">${icon('sparkles')} Botón en el navegador</button>
           <button class="btn btn-lg" id="gm-float">${icon('phone')} ${deviceName()} en ventana pequeña</button>
           <button class="btn btn-lg" id="gm-install">${icon('package')} Instalar como app</button>
@@ -169,11 +170,11 @@ export async function gameView(el, _p, ctx) {
       ${embedded ? '' : html`<div class="card gm-dlcard">
         <div class="card-head"><h2>${icon('gamepad')} El botón dentro de ER:LC, para todos</h2></div>
         <ol class="cx-steps">
-          <li><span class="cx-n">1</span><div><b>Descarga el botón</b><span>Pulsa <b>Descargar el botón para ER:LC</b>. Es un archivo pequeño de Castelldefels RP; no hay que instalar nada.</span></div></li>
+          <li><span class="cx-n">1</span><div><b>Descarga el botón</b><span>Pulsa <b>Descargar el botón para ER:LC</b>. Es un archivo pequeño de Castelldefels RP, hecho para tu cuenta: la tablet se abre ya con tu sesión, sin volver a entrar con Discord. No hay que instalar nada. <b>Es solo tuyo: no lo pases a nadie</b> (cada uno lo descarga desde su tablet).</span></div></li>
           <li><span class="cx-n">2</span><div><b>Ábrelo con doble clic</b><span>Si Windows avisa («Windows protegió su PC»), pulsa <b>Más información</b> → <b>Ejecutar de todas formas</b>. Solo hace falta una vez: después arranca solo con Windows.</span></div></li>
           <li><span class="cx-n">3</span><div><b>Entra en ER:LC</b><span>Sale un botón redondo encima del juego. Clic: se abre tu ${deviceName()} a pantalla completa. Otro clic: se cierra y vuelves a jugar. Arrástralo donde quieras; clic derecho para opciones.</span></div></li>
         </ol>
-        <p class="hint">Se abre en tu navegador de siempre (Chrome, Edge o Brave) con tu sesión: tu DNI, banco y todo lo demás siguen ahí, sin volver a entrar. Si ya tenías el botón, descárgalo otra vez y ábrelo: sustituye al anterior. Funciona en PC con Windows 10/11; en el móvil, abre la web al lado.</p>
+        <p class="hint">Se abre en tu navegador de siempre (Chrome, Edge o Brave) y entra solo con tu cuenta: tu DNI, banco y todo lo demás siguen ahí. Si ya tenías el botón, descárgalo otra vez y ábrelo: sustituye al anterior. Funciona en PC con Windows 10/11; en el móvil, abre la web al lado.</p>
         ${p.admin || p.owner || p.mainOwner ? html`<div class="gm-actions">
           <button class="btn" id="gm-copy">${icon('copy')} Copiar enlace de descarga (para Discord)</button>
           ${me.erlc ? html`<button class="btn" id="gm-announce">${icon('megaphone')} Avisar a todos en ER:LC</button>` : ''}
