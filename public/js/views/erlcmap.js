@@ -4,10 +4,11 @@
 // Coordenadas: cada jugador va en el píxel (X, Z) de la imagen oficial, contando desde la esquina de
 // arriba a la izquierda (1 unidad = 1 píxel). Se coloca en porcentaje del tamaño real de la imagen.
 import { state, api } from '../api.js';
-import { html, icon, emptyState, loading, timeAgo, debounce } from '../ui.js';
+import { html, icon, emptyState, loading, timeAgo, debounce, toast } from '../ui.js';
 import { notConnected } from './erlc.js';
 
 const TEAM_ICON = { Civilian: 'user', Police: 'shield', Sheriff: 'star', Fire: 'flame', DOT: 'wrench', Jail: 'lock' };
+const LIVE_MS = 1500; // cada cuánto se refresca el mapa (y lo que tarda un punto en llegar a su sitio nuevo)
 const STAGE = 1000; // ancho interno del lienzo (px CSS) antes del zoom
 const SEASONS = { fall: ['Otoño', 'sun'], snow: ['Invierno', 'sparkles'], spring: ['Primavera', 'heart'], summer: ['Verano', 'sun'] };
 const PREF = 'crp_map_prefs';
@@ -158,16 +159,40 @@ export async function mapView(el, _p, ctx) {
   /* ---------- dibujar ---------- */
   const visible = () => (d.players || []).filter((p) => (!team || p.team === team) && (!filter || `${p.name} ${p.rpName || ''} ${p.callsign || ''} ${p.street || ''} ${p.postal || ''}`.toLowerCase().includes(filter)));
 
+  // Los puntos no se vuelven a dibujar: se mueven (con una transición tan larga como el refresco),
+  // así se ve a la gente desplazarse por el mapa en lugar de saltar.
   const drawMarkers = () => {
     const layer = el.querySelector('#mp-layer'); if (!layer) return;
     const ps = visible().filter((p) => p.hasLocation);
     const calls = (d.calls || []);
-    layer.innerHTML = String(html`
-      ${calls.map((c) => html`<button class="mp-call ${selected?.type === 'call' && String(selected.id) === String(c.number) ? 'sel' : ''}" data-call="${c.number}" style="left:${px(c.x)}%;top:${py(c.z)}%;--c:${c.teamColor}" title="Llamada ${c.number}">
-        <span class="mp-ring"></span><span class="mp-call-dot">${icon('bell', 'i-sm')}</span></button>`)}
-      ${ps.map((p) => html`<button class="mp-pin ${p.me ? 'me' : ''} ${p.wantedStars ? 'wanted' : ''} ${selected?.type === 'pl' && selected.id === p.name ? 'sel' : ''}" data-pl="${p.name}" style="left:${px(p.x)}%;top:${py(p.z)}%;--c:${p.teamColor}">
+    const want = [
+      ...calls.map((c) => ({ key: `c:${c.number}`, x: c.x, z: c.z, html: String(html`<button class="mp-call ${selected?.type === 'call' && String(selected.id) === String(c.number) ? 'sel' : ''}" data-call="${c.number}" style="--c:${c.teamColor}" title="Llamada ${c.number}">
+        <span class="mp-ring"></span><span class="mp-call-dot">${icon('bell', 'i-sm')}</span></button>`) })),
+      ...ps.map((p) => ({ key: `p:${p.name}`, x: p.x, z: p.z, html: String(html`<button class="mp-pin ${p.me ? 'me' : ''} ${p.wantedStars ? 'wanted' : ''} ${selected?.type === 'pl' && selected.id === p.name ? 'sel' : ''}" data-pl="${p.name}" style="--c:${p.teamColor}">
         <span class="mp-dot">${icon(TEAM_ICON[p.team] || 'user', 'i-sm')}</span>
-        <span class="mp-tag">${p.callsign || p.rpName || p.name}</span></button>`)}`);
+        <span class="mp-tag">${p.callsign || p.rpName || p.name}</span></button>`) })),
+    ];
+    const have = new Map([...layer.children].map((n) => [n.dataset.k, n]));
+    const keep = new Set();
+    for (const w of want) {
+      keep.add(w.key);
+      let n = have.get(w.key);
+      if (!n || n.dataset.h !== w.html) {
+        const t = document.createElement('template'); t.innerHTML = w.html.trim();
+        const fresh = t.content.firstElementChild; fresh.dataset.k = w.key; fresh.dataset.h = w.html;
+        if (n) { fresh.style.left = n.style.left; fresh.style.top = n.style.top; n.replaceWith(fresh); } else { fresh.classList.add('mp-new'); layer.append(fresh); }
+        n = fresh;
+      }
+      const l = `${px(w.x)}%`, t2 = `${py(w.z)}%`;
+      if (n.style.left !== l || n.style.top !== t2) {
+        // Un salto grande (teletransporte, entrar en el servidor) no se anima.
+        const far = n.classList.contains('mp-new') || Math.abs(parseFloat(n.style.left) - px(w.x)) > 8 || Math.abs(parseFloat(n.style.top) - py(w.z)) > 8;
+        if (far) n.classList.add('mp-jump');
+        n.style.left = l; n.style.top = t2;
+        if (far) requestAnimationFrame(() => requestAnimationFrame(() => n.classList.remove('mp-jump', 'mp-new')));
+      }
+    }
+    for (const [k, n] of have) if (!keep.has(k)) n.remove();
   };
 
   const teamsOf = () => {
@@ -298,13 +323,24 @@ export async function mapView(el, _p, ctx) {
   const onResize = debounce(() => { if (fitted) { clampView(); apply(); } }, 120);
   window.addEventListener('resize', onResize);
 
+  let seenCalls = new Set((d.calls || []).map((c) => String(c.number)));
+  // Casi en directo: se pregunta cada segundo y medio (el servidor lo comparte entre todas las tablets).
+  let busy = false;
   const refresh = async () => {
-    if (document.hidden) return;
-    try { d = await api('/erlc/map'); } catch { return; }
+    if (document.hidden || busy || !el.isConnected) return;
+    busy = true;
+    try { d = await api('/erlc/map'); } catch { return; } finally { busy = false; }
     if (!d.configured) { shell(); return; }
+    // Llamada nueva al 911 del juego: aviso al momento a quien está mirando el mapa.
+    const nums = new Set((d.calls || []).map((c) => String(c.number)));
+    const nuevas = (d.calls || []).filter((c) => !seenCalls.has(String(c.number)));
+    seenCalls = nums;
+    if (!gps && nuevas.length) toast(`${nuevas[0].description || 'Sin descripción'}${nuevas[0].where ? ` · ${nuevas[0].where}` : ''}`, 'danger', { title: `Llamada al 911 · ${nuevas[0].number ?? ''}`, iconName: 'bell', urgent: true, duration: 8000, onClick: () => select({ type: 'call', id: String(nuevas[0].number) }) });
     drawMarkers(); drawSide(); drawCard();
   };
-  const timer = setInterval(refresh, 10000);
-  ctx.cleanup = () => { clearInterval(timer); window.removeEventListener('resize', onResize); };
+  const timer = setInterval(refresh, LIVE_MS);
+  const onVis = () => { if (!document.hidden) refresh(); };
+  document.addEventListener('visibilitychange', onVis);
+  ctx.cleanup = () => { clearInterval(timer); window.removeEventListener('resize', onResize); document.removeEventListener('visibilitychange', onVis); };
 }
 

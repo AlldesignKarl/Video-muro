@@ -63,6 +63,15 @@ app.get('/erlc-maps/:file', async (req, res) => {
 });
 // Los avisos van aparte: la petición espera a que llegue algo sin bloquear al resto.
 app.get('/api/events', longPoll);
+// El mapa en directo se pide cada segundo y medio: se trae de ER:LC antes de entrar en la cola de la base
+// de datos, para no tenerla parada mientras ER:LC contesta (luego la ruta lo coge de la caché).
+app.get('/api/erlc/map', async (req, _res, next) => {
+  if (req.headers.cookie) {
+    const { erlcConfigured, liveMap } = await import('./src/erlc.js');
+    if (erlcConfigured()) await liveMap().catch(() => {});
+  }
+  next();
+});
 app.use(['/api', '/auth'], persistence, loadUser);
 app.use(authRouter);
 app.use('/api', api);

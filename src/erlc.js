@@ -76,6 +76,7 @@ const API_CODES = {
 let baseIdx = 0;
 let blockedUntil = 0;
 const cache = new Map();
+const pauseUntil = new Map(); // ruta → hasta cuándo no preguntar (sin peticiones de sobra en ER:LC)
 let lastOk = 0, lastError = null;
 
 async function call(path, { method = 'GET', body, key: useKey, version = 1 } = {}) {
@@ -102,6 +103,13 @@ async function call(path, { method = 'GET', body, key: useKey, version = 1 } = {
       });
     } catch (e) { lastNetErr = e; continue; }
     baseIdx = i;
+    // ER:LC dice cuántas peticiones quedan: si se acaban, esa ruta espera hasta que se recarguen
+    // (mientras, se enseña lo último que se tiene) en vez de comerse un 429.
+    if (method === 'GET' && res.headers.get('x-ratelimit-remaining') === '0') {
+      const r = Number(res.headers.get('x-ratelimit-reset'));
+      const at = r > 1e12 ? r : r > 1e9 ? r * 1000 : r > 0 ? Date.now() + r * 1000 : 0;
+      if (at) pauseUntil.set(path, Math.min(at, Date.now() + 60000));
+    }
     const text = await res.text();
     let data = null;
     try { data = text ? JSON.parse(text) : null; } catch { data = text; }
@@ -135,6 +143,7 @@ async function call(path, { method = 'GET', body, key: useKey, version = 1 } = {
 async function get(path, ttl = 20000, version = 1) {
   const c = cache.get(path);
   if (c && Date.now() - c.at < ttl) return { data: c.data, at: c.at, stale: false };
+  if (c?.data !== undefined && Date.now() < (pauseUntil.get(path.replace(/^v2:/, '')) || 0)) return { data: c.data, at: c.at, stale: false };
   if (c?.pending) return c.pending;
   const pending = call(version === 2 ? path.replace(/^v2:/, '') : path, { version }).then((data) => {
     cache.set(path, { data, at: Date.now() });
@@ -291,8 +300,10 @@ export async function mapMeta() {
 }
 const num = (v) => (v == null || v === '' || Number.isNaN(Number(v)) ? null : Number(v));
 
+/** Cada cuánto se pregunta a ER:LC por las posiciones (lo comparten todas las tablets). */
+export const LIVE_MS = 1000;
 export async function liveMap() {
-  const r = await get('v2:/server?Players=true&EmergencyCalls=true&Vehicles=true', 8000, 2);
+  const r = await get('v2:/server?Players=true&EmergencyCalls=true&Vehicles=true', LIVE_MS, 2);
   const d = r.data || {};
   const ps = (Array.isArray(d.Players) ? d.Players : []).map((p) => {
     const base = players([p])[0];
@@ -320,7 +331,7 @@ export function health() {
 }
 
 /** Olvida lo guardado para preguntar de nuevo a ER:LC (botón «Probar»). Respeta la espera si ER:LC la pidió. */
-export function clearCache() { cache.clear(); }
+export function clearCache() { cache.clear(); pauseUntil.clear(); }
 
 /** Solo para las pruebas. */
-export function _resetErlc() { cache.clear(); blockedUntil = 0; lastCommand = 0; baseIdx = 0; lastOk = 0; lastError = null; }
+export function _resetErlc() { cache.clear(); pauseUntil.clear(); blockedUntil = 0; lastCommand = 0; baseIdx = 0; lastOk = 0; lastError = null; }

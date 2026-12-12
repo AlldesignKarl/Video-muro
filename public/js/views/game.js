@@ -112,7 +112,7 @@ export async function openBubble() {
     paint();
   };
   paint(); load();
-  const t1 = setInterval(load, 15000), t2 = setInterval(paint, 1000);
+  const t1 = setInterval(load, 4000), t2 = setInterval(paint, 1000);
   pip.addEventListener('pagehide', () => { clearInterval(t1); clearInterval(t2); bubble = null; });
   toast(`Botón flotante listo: déjalo en una esquina encima del juego. Púlsalo para abrir o cerrar la ${NAME}.`, 'success', { iconName: 'sparkles', duration: 8000 });
   return 'pip';
@@ -238,6 +238,6 @@ export async function gameView(el, _p, ctx) {
     } else calls.hidden = true;
   };
   await load();
-  const timer = setInterval(() => { if (!document.hidden) load(); }, 10000);
+  const timer = setInterval(() => { if (!document.hidden) load(); }, 3000);
   ctx.cleanup = () => clearInterval(timer);
 }

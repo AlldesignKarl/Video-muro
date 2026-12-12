@@ -1830,3 +1830,8 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .
 .ae-result.err { background: rgba(239, 68, 68, .12); color: #fca5a5; border: 1px solid rgba(239, 68, 68, .35); }
 .ae-line #ae-user { max-width: 190px; }
 .ae-line [hidden] { display: none; }
+
+/* Mapa casi en directo: los puntos se deslizan hasta su nueva posición en lo que tarda el siguiente refresco. */
+.mp-pin, .mp-call { transition: left 1.5s linear, top 1.5s linear; }
+.mp-pin.mp-jump, .mp-call.mp-jump { transition: none; }
+.mp-call.mp-new .mp-ring { animation-duration: .8s; }
