@@ -18,7 +18,7 @@ export async function openFloating() {
   if ('documentPictureInPicture' in window) {
     try {
       const pip = await window.documentPictureInPicture.requestWindow({ width: W, height: H });
-      pip.document.title = 'Tablet · Castelldefels RP';
+      pip.document.title = `${deviceName()} · Castelldefels RP`;
       const st = pip.document.createElement('style');
       st.textContent = 'html,body{margin:0;height:100%;background:#05070b}iframe{border:0;width:100%;height:100%;display:block}';
       pip.document.head.append(st);
@@ -36,7 +36,9 @@ export async function openFloating() {
 
 const TAB_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="2.5" width="16" height="19" rx="2.5"/><path d="M10 18.5h4"/></svg>';
 const X_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>';
-const isService = () => { const p = state.perms || {}; return !!(p.police || p.emergency || p.tow || p.hospital || p.joint || p.admin); };
+export const isService = () => { const p = state.perms || {}; return !!(p.police || p.emergency || p.tow || p.hospital || p.joint || p.admin); };
+/** Los servicios llevan la «Tablet»; los ciudadanos, la «PDA» (DNI, multas, banco...). */
+export const deviceName = () => (isService() ? 'Tablet' : 'PDA');
 
 /** Abre o cierra la tablet a pantalla completa (desde el botón flotante). */
 function toggleFull(from) {
@@ -64,7 +66,8 @@ export async function openBubble() {
   catch { try { pip = await window.documentPictureInPicture.requestWindow({ width: 112, height: 112 }); } catch (e) { toast('No se pudo abrir el botón flotante: pulsa otra vez.', 'error'); return null; } }
   bubble = pip;
   const d = pip.document;
-  d.title = 'Tablet';
+  const NAME = deviceName();
+  d.title = NAME;
   const st = d.createElement('style');
   st.textContent = `
     html,body{margin:0;height:100%;background:#05070b;font-family:system-ui,-apple-system,Segoe UI,sans-serif;overflow:hidden;user-select:none}
@@ -82,7 +85,7 @@ export async function openBubble() {
     #t{position:fixed;bottom:2px;left:0;right:0;text-align:center;font-size:10px;color:#94a3b8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:0 4px}
     @media (max-height:100px){#t{display:none}}`;
   d.head.append(st);
-  d.body.innerHTML = `<button id="b" class="idle" title="Abrir o cerrar la tablet">${TAB_SVG}<span id="n"></span></button><div id="t">Tablet</div>`;
+  d.body.innerHTML = `<button id="b" class="idle" title="Abrir o cerrar la ${NAME}">${TAB_SVG}<span id="n"></span></button><div id="t">${NAME}</div>`;
   const b = d.getElementById('b'), n = d.getElementById('n'), t = d.getElementById('t');
   let team = null, calls = 0, inGame = false;
   const paint = () => {
@@ -90,7 +93,7 @@ export async function openBubble() {
     b.innerHTML = `${open ? X_SVG : TAB_SVG}<span id="n">${!open && calls ? calls : ''}</span>`;
     b.className = open ? 'open' : inGame ? (calls ? 'pulse' : '') : 'idle';
     b.style.setProperty('--c', open ? '#dc2626' : team?.color || '#4f46e5');
-    t.textContent = open ? 'Cerrar tablet' : inGame ? `${team.name}${team.callsign ? ` · ${team.callsign}` : ''}` : 'Tablet';
+    t.textContent = open ? `Cerrar ${NAME}` : inGame && isService() ? `${team.name}${team.callsign ? ` · ${team.callsign}` : ''}` : NAME;
   };
   b.onclick = () => { toggleFull(pip); paint(); };
   const load = async () => {
@@ -106,23 +109,23 @@ export async function openBubble() {
   paint(); load();
   const t1 = setInterval(load, 15000), t2 = setInterval(paint, 1000);
   pip.addEventListener('pagehide', () => { clearInterval(t1); clearInterval(t2); bubble = null; });
-  toast('Botón flotante listo: déjalo en una esquina encima del juego. Púlsalo para abrir o cerrar la tablet.', 'success', { iconName: 'sparkles', duration: 8000 });
+  toast(`Botón flotante listo: déjalo en una esquina encima del juego. Púlsalo para abrir o cerrar la ${NAME}.`, 'success', { iconName: 'sparkles', duration: 8000 });
   return 'pip';
 }
 
-/** Servicios de emergencia: cuando la tablet ve que has entrado en ER:LC, te ofrece el botón flotante. */
+/** Todos (servicios y civiles): cuando la tablet ve que has entrado en ER:LC, te ofrece el botón flotante. */
 let watching = false;
 export function startServiceWatch() {
   if (watching) return; watching = true;
   let wasIn = null;
   const tick = async () => {
-    if (!state.me?.erlc || !isService() || document.hidden || (bubble && !bubble.closed)) return;
+    if (!state.me?.erlc || document.hidden || (bubble && !bubble.closed)) return;
     try {
       const d = await api('/erlc/status');
       const now = !!d.me?.inGame;
       if (now && wasIn === false || now && wasIn === null && !sessionStorage.getItem('crp_bubble_offer')) {
         sessionStorage.setItem('crp_bubble_offer', '1');
-        toast(`Estás en ER:LC${d.me.teamName ? ` (${d.me.teamName})` : ''}. Pulsa aquí para sacar el botón flotante de la tablet encima del juego.`, 'info', { title: 'Tablet de servicio', iconName: 'sparkles', urgent: true, duration: 15000, onClick: () => openBubble() });
+        toast(`Estás en ER:LC${d.me.teamName ? ` (${d.me.teamName})` : ''}. Pulsa aquí para sacar el botón flotante de tu ${deviceName()} encima del juego.`, 'info', { title: isService() ? 'Tablet de servicio' : 'Tu PDA', iconName: 'sparkles', urgent: true, duration: 15000, onClick: () => openBubble() });
       }
       wasIn = now;
     } catch { /* se reintenta */ }
@@ -151,11 +154,11 @@ export async function gameView(el, _p, ctx) {
     <div class="gm">
       <div class="gm-hero">
         <div class="gm-kicker">${icon('sparkles', 'i-sm')} Modo juego</div>
-        <h1>La tablet encima de ER:LC</h1>
-        <p>Un botón pequeño encima del juego: lo pulsas y se abre la tablet a pantalla completa; lo vuelves a pulsar y se cierra.</p>
+        <h1>La ${deviceName()} encima de ER:LC</h1>
+        <p>Un botón pequeño encima del juego: lo pulsas y se abre la ${deviceName()} a pantalla completa (DNI, multas, banco...); lo vuelves a pulsar y se cierra.</p>
         ${embedded ? '' : html`<div class="gm-actions">
           <button class="btn btn-primary btn-lg" id="gm-bubble">${icon('sparkles')} Activar botón flotante</button>
-          <button class="btn btn-lg" id="gm-float">${icon('phone')} Tablet en ventana pequeña</button>
+          <button class="btn btn-lg" id="gm-float">${icon('phone')} ${deviceName()} en ventana pequeña</button>
           <button class="btn btn-lg" id="gm-install">${icon('package')} Instalar como app</button>
         </div>`}
       </div>
@@ -165,7 +168,7 @@ export async function gameView(el, _p, ctx) {
       ${embedded ? '' : html`<div class="card gm-guide">
         <div class="card-head"><h2>${icon('list')} Cómo tenerla encima del juego</h2></div>
         <ol class="cx-steps">
-          <li><span class="cx-n">1</span><div><b>${icon('sparkles', 'i-sm')} Botón flotante (lo mejor)</b><span>Pulsa <b>Activar botón flotante</b> en Chrome o Edge: sale un botón pequeño que se queda <b>siempre encima</b>, también encima de Roblox. Arrástralo a una esquina. Al pulsarlo se abre la tablet a <b>pantalla completa</b>; al pulsarlo otra vez, se cierra y vuelves al juego. Si eres de un servicio, la tablet te lo ofrece sola al entrar en ER:LC.</span></div></li>
+          <li><span class="cx-n">1</span><div><b>${icon('sparkles', 'i-sm')} Botón flotante (lo mejor)</b><span>Pulsa <b>Activar botón flotante</b> en Chrome o Edge: sale un botón pequeño que se queda <b>siempre encima</b>, también encima de Roblox. Arrástralo a una esquina. Al pulsarlo se abre la tablet a <b>pantalla completa</b>; al pulsarlo otra vez, se cierra y vuelves al juego. La tablet te lo ofrece sola al entrar en ER:LC (a los servicios con la Tablet y a los civiles con la PDA).</span></div></li>
           <li><span class="cx-n">2</span><div><b>${icon('gamepad', 'i-sm')} Roblox en ventana</b><span>Si Roblox está en pantalla completa y la tapa, pulsa <b>F11</b> en Roblox para ponerlo en ventana grande.</span></div></li>
           <li><span class="cx-n">3</span><div><b>${icon('package', 'i-sm')} Como app</b><span><b>Instalar como app</b> la deja en el escritorio con su propia ventana. En Windows, con PowerToys, <b>Win + Ctrl + T</b> la deja siempre visible.</span></div></li>
           <li><span class="cx-n">4</span><div><b>${icon('phone', 'i-sm')} En el móvil</b><span>Abre <b>${location.host}</b> en el móvil y ponlo al lado del teclado: va igual.</span></div></li>

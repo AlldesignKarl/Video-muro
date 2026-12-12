@@ -793,6 +793,8 @@ async function boot() {
     if (!data.authenticated) return renderLogin();
     state.me = data.user;
     state.perms = data.perms;
+    if (qs.has('full') || !GAME.isService()) document.title = `${GAME.deviceName()} · ${data.config.serverName}`;
+    if (!GAME.isService()) { const sc = document.querySelector('.sb-center'); if (sc) sc.textContent = 'PDA'; }
     if (!state.me.registered) return renderRegister();
     connectEvents();
     renderShell();
