@@ -19,7 +19,7 @@ for (const m of ['get', 'post']) {
 const fail = (res, e) => {
   if (!(e instanceof ErlcError)) throw e;
   // Las consultas responden 200 con ok:false para que la pantalla muestre el aviso; las órdenes, con su error.
-  res.status(e.code === 'no_key' || res.req.method === 'GET' ? 200 : e.code === 'invalid' ? 400 : e.code === 'rate' ? 429 : 503).json({ configured: erlcConfigured(), ok: false, code: e.code, error: e.message, retryAt: e.retryAt || null });
+  res.status(e.code === 'no_key' || res.req.method === 'GET' ? 200 : e.code === 'invalid' || e.code === 'refused' ? 400 : e.code === 'rate' ? 429 : 503).json({ configured: erlcConfigured(), ok: false, code: e.code, error: e.message, retryAt: e.retryAt || null });
 };
 const need = (test, msg) => (req, _res, next) => (test(req.perms) ? next() : next(new HttpError(403, msg)));
 const serviceOnly = need((p) => p.police || p.emergency || p.tow || p.hospital || p.admin, 'Solo para servicios y administración.');

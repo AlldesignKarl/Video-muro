@@ -60,6 +60,19 @@ const MESSAGES = {
   down: 'No se puede contactar con ER:LC ahora mismo.',
 };
 
+/** Códigos de error de la API de ER:LC → [tipo, mensaje para la tablet]. */
+const API_CODES = {
+  2000: ['bad_key', MESSAGES.bad_key], 2001: ['bad_key', MESSAGES.bad_key], 2002: ['bad_key', MESSAGES.bad_key],
+  2003: ['bad_key', 'ER:LC no acepta la clave global de la API.'], 2004: ['bad_key', 'ER:LC ha bloqueado esta clave del servidor. Genera una nueva.'],
+  3001: ['invalid', 'ER:LC no entiende ese comando. Revisa cómo está escrito (ej: :h Hola a todos).'],
+  3002: ['offline', 'El servidor de ER:LC está vacío o apagado: los comandos solo funcionan con alguien dentro.'],
+  4001: ['rate', MESSAGES.rate],
+  4002: ['refused', 'ER:LC no deja usar ese comando desde fuera del juego.'],
+  4003: ['refused', 'ER:LC ha bloqueado el mensaje por su texto (palabras no permitidas o enlaces).'],
+  9998: ['refused', 'ER:LC no deja usar esto ahora mismo (acceso restringido).'],
+  9999: ['refused', 'El servidor de ER:LC necesita reiniciarse para actualizarse. Reinícialo y vuelve a probar.'],
+};
+
 let baseIdx = 0;
 let blockedUntil = 0;
 const cache = new Map();
@@ -97,7 +110,19 @@ async function call(path, { method = 'GET', body, key: useKey, version = 1 } = {
       blockedUntil = Date.now() + Math.min(Math.max(wait, 1), 120) * 1000;
       throw new ErlcError('rate', MESSAGES.rate, { retryAt: blockedUntil });
     }
-    if (res.status === 401 || res.status === 403) throw new ErlcError('bad_key', MESSAGES.bad_key);
+    // ER:LC dice el motivo con un número (code). Solo los 2000-2004 son de la clave: el resto (comando
+    // restringido, texto prohibido, servidor vacío...) no tienen nada que ver con ella.
+    const ec = Number(data?.code);
+    if (ec && API_CODES[ec]) {
+      const [kind, msg] = API_CODES[ec];
+      if (kind !== 'bad_key') console.warn(`ER:LC ${method} ${path}: ${res.status} code ${ec} ${data?.message || ''}`);
+      throw new ErlcError(kind, msg);
+    }
+    if ((res.status === 401 || res.status === 403) && method === 'GET') throw new ErlcError('bad_key', MESSAGES.bad_key);
+    if (res.status === 401 || res.status === 403) {
+      console.warn(`ER:LC ${method} ${path}: ${res.status} ${typeof data === 'string' ? data.slice(0, 200) : JSON.stringify(data)}`);
+      throw new ErlcError('refused', `ER:LC no ha dejado hacerlo${data?.message ? `: ${data.message}` : ` (error ${res.status})`}.`);
+    }
     if (res.status === 422) throw new ErlcError('offline', MESSAGES.offline);
     if (!res.ok) throw new ErlcError('down', data?.message ? `ER:LC: ${data.message}` : `${MESSAGES.down} (error ${res.status})`);
     lastOk = Date.now(); lastError = null;
