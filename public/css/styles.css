@@ -1668,3 +1668,4 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .
 .app-ico:focus-visible .ai-tile { outline: 2px solid #fff; outline-offset: 3px; }
 .ai-label { font-size: 12px; font-weight: 500; color: #e6eaf1; text-shadow: 0 1px 2px rgba(0, 0, 0, .55); letter-spacing: .005em; max-width: 84px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 @media (max-width: 520px) { .app-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } .ai-tile { width: 58px; height: 58px; border-radius: 14px; } .ai-tile .app-svg { clip-path: inset(0 round 14px); } }
+.cx-key .input.cx-hidden { -webkit-text-security: disc; text-security: disc; }

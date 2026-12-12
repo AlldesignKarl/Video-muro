@@ -255,9 +255,9 @@ export async function connectView(el, _p, ctx) {
           <div class="card-head"><h2>${icon('key')} ${c.source === 'panel' ? 'Clave del servidor' : 'Pega la clave'}</h2>${c.hint ? html`<span class="pill pill-c mono" style="--c:#818cf8">${c.hint}</span>` : ''}</div>
           ${c.source === 'env' ? html`<p class="hint" style="margin-top:0">Ahora mismo la clave viene de Vercel (ERLC_SERVER_KEY). Si pegas una aquí, manda la de la tablet.</p>` : ''}
           ${c.source === 'panel' ? html`<p class="hint" style="margin-top:0">Puesta ${c.updatedBy ? `por ${c.updatedBy}` : ''} ${c.updatedAt ? timeAgo(c.updatedAt) : ''}. Por seguridad nunca se muestra entera.</p>` : ''}
-          <form id="cx-form" class="form" autocomplete="off">
+          <form id="cx-form" class="form" autocomplete="off" data-lpignore="true">
             <label class="field"><span>Server Key de ER:LC</span>
-              <div class="cx-key"><input class="input mono" name="key" type="password" autocomplete="off" spellcheck="false" placeholder="${c.connected ? 'Pega una clave nueva para cambiarla' : 'Pega aquí la clave'}" required><button type="button" class="icon-btn" id="cx-eye" title="Ver u ocultar">${icon('eye')}</button></div>
+              <div class="cx-key"><input class="input mono cx-hidden" name="erlc_server_key" id="cx-key" type="text" inputmode="text" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" data-lpignore="true" data-1p-ignore="true" data-bwignore="true" data-form-type="other" placeholder="${c.connected ? 'Pega una clave nueva para cambiarla' : 'Pega aquí la clave'}" required><button type="button" class="icon-btn" id="cx-eye" title="Ver u ocultar">${icon('eye')}</button></div>
             </label>
             <button class="btn btn-primary btn-lg btn-block" id="cx-go">${icon('plug')} ${c.connected ? 'Cambiar y probar' : 'Conectar y probar'}</button>
           </form>
@@ -283,13 +283,16 @@ export async function connectView(el, _p, ctx) {
       </div>`;
     bindCopy(el);
     const form = el.querySelector('#cx-form'), msg = el.querySelector('#cx-msg');
-    el.querySelector('#cx-eye').onclick = () => { const i = form.key; i.type = i.type === 'password' ? 'text' : 'password'; el.querySelector('#cx-eye').innerHTML = String(icon(i.type === 'password' ? 'eye' : 'eyeoff')); };
+    // Campo de texto normal tapado con CSS (no type="password"): así el gestor de contraseñas del
+    // navegador no lo confunde con un inicio de sesión ni mete la contraseña de Discord u otra web.
+    const keyInput = el.querySelector('#cx-key');
+    el.querySelector('#cx-eye').onclick = () => { const hidden = keyInput.classList.toggle('cx-hidden'); el.querySelector('#cx-eye').innerHTML = String(icon(hidden ? 'eye' : 'eyeoff')); };
     form.onsubmit = async (e) => {
       e.preventDefault();
       const btn = el.querySelector('#cx-go'); btn.disabled = true; btn.innerHTML = String(html`${icon('refresh')} Probando con ER:LC...`);
       msg.innerHTML = '';
       try {
-        const r = await post('/erlc/connection', { key: form.key.value.trim() });
+        const r = await post('/erlc/connection', { key: keyInput.value.trim() });
         form.reset();
         state.me.erlc = true;
         toast(r.server ? `¡Conectada a ${r.server.name}!` : 'Clave guardada.', 'success', { iconName: 'gamepad' });
