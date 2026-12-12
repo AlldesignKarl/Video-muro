@@ -68,6 +68,9 @@ export function tabs(items, active, attr = 'go') {
   </div>`;
 }
 
+/** Pestaña del mapa en directo de ER:LC dentro de cada zona de servicio (si el servidor está conectado). */
+export const mapTab = (key) => (state.me?.erlc || state.perms?.mainOwner ? [{ key, label: 'Mapa en directo', icon: 'map' }] : []);
+
 export function policeTabs(active) {
   const f = state.config.factions[state.me.job.faction];
   return tabs([
@@ -79,6 +82,7 @@ export function policeTabs(active) {
     { key: 'policia/busca-captura', label: 'Busca y captura', icon: 'target' },
     { key: 'policia/vehiculos', label: 'Vehículos buscados', icon: 'car' },
     { key: 'policia/agentes', label: 'Agentes', icon: 'users' },
+    ...mapTab('policia/mapa'),
     { key: 'conjunta', label: 'Radio conjunta', icon: 'radio' },
   ], active);
 }
@@ -86,12 +90,14 @@ export function policeTabs(active) {
 export const emergencyTabs = (active) => tabs([
   { key: 'emergencias', label: 'Avisos 112', icon: 'siren' },
   { key: 'emergencias/personal', label: 'Personal', icon: 'users' },
+  ...mapTab('emergencias/mapa'),
   { key: 'conjunta', label: 'Radio conjunta', icon: 'radio' },
 ], active);
 
 export const towTabs = (active) => tabs([
   { key: 'taller', label: 'Avisos de grúa', icon: 'truck' },
   { key: 'taller/personal', label: 'Gruistas', icon: 'users' },
+  ...mapTab('taller/mapa'),
   { key: 'conjunta', label: 'Radio conjunta', icon: 'radio' },
 ], active);
 

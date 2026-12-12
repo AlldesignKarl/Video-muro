@@ -2,7 +2,7 @@
 // y el panel del personal (citas, pacientes, informes y personal de servicio).
 import { state, api, post } from '../api.js';
 import { html, raw, icon, date, dateTime, timeAgo, toast, emptyState, loading, confirmDialog, modal, debounce, age } from '../ui.js';
-import { tabs, zoneBanner, zoneEnd } from './common.js';
+import { tabs, zoneBanner, zoneEnd, mapTab } from './common.js';
 import { unitsBoard } from './units.js';
 
 const GREEN = '#10b981';
@@ -333,18 +333,19 @@ const canReport = () => state.me.job.rank >= H().reportRank;
 const isChief = () => state.me.job.rank >= H().chiefRank;
 const rankName = (i) => state.config.factions.hospital?.ranks[i]?.name || '';
 
-function hvBanner() {
+export function hvBanner() {
   return zoneBanner({
     color: GREEN, iconName: 'hospital', title: 'Hospital de Viladecans · Personal',
     subtitle: 'Citas, pacientes, informes médicos y personal de servicio.',
     end: zoneEnd(state.me.job.zone === 'hospital'),
   });
 }
-const hvTabs = (active, pending = 0) => tabs([
+export const hvTabs = (active, pending = 0) => tabs([
   { key: 'hv', label: 'Citas', icon: 'calendar', count: pending },
   { key: 'hv/informes', label: 'Informes médicos', icon: 'file' },
   { key: 'hv/pacientes', label: 'Pacientes', icon: 'users' },
   { key: 'hv/personal', label: 'Personal', icon: 'stetho' },
+  ...mapTab('hv/mapa'),
 ], active);
 
 /* Modales del personal */

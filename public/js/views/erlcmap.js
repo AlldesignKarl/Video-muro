@@ -15,6 +15,12 @@ const prefs = () => { try { return { season: 'fall', postals: true, ...JSON.pars
 const savePrefs = (p) => { try { localStorage.setItem(PREF, JSON.stringify(p)); } catch { /* sin almacenamiento */ } };
 
 
+/** El mapa dentro de una zona de servicio (Zona Policial, Emergencias, Grúa, Hospital), bajo sus pestañas. */
+export const zoneMap = (header) => async (el, p, ctx) => {
+  el.innerHTML = html`${header()}<div class="zone-map"></div>`;
+  await mapView(el.querySelector('.zone-map'), p, ctx);
+};
+
 export async function mapView(el, _p, ctx) {
   el.innerHTML = loading();
   let d = await api('/erlc/map');

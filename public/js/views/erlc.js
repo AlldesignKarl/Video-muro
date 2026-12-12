@@ -176,12 +176,18 @@ export async function adminErlcView(el, _p, ctx, adminTabs) {
         <div class="card-head"><h2>${icon('terminal')} Consola del servidor</h2><span class="muted">${owner ? 'Control total' : 'Moderador: :h, :m y :pm'}</span></div>
         <form id="ae-cmd" class="form" autocomplete="off">
           <div class="chips" id="ae-quick">
-            <button type="button" class="chip" data-c=":h ">${icon('megaphone', 'i-sm')} Aviso (:h)</button>
-            <button type="button" class="chip" data-c=":m ">${icon('chat', 'i-sm')} Mensaje grande (:m)</button>
-            <button type="button" class="chip" data-c=":pm ">${icon('send', 'i-sm')} Privado (:pm usuario)</button>
-            ${owner ? html`<button type="button" class="chip" data-c=":kick ">${icon('door', 'i-sm')} Echar (:kick)</button><button type="button" class="chip" data-c=":weather ">${icon('sun', 'i-sm')} Tiempo (:weather)</button>` : ''}
+            <button type="button" class="chip on" data-c=":h">${icon('megaphone', 'i-sm')} Aviso (:h)</button>
+            <button type="button" class="chip" data-c=":m">${icon('chat', 'i-sm')} Mensaje grande (:m)</button>
+            <button type="button" class="chip" data-c=":pm" data-user="1">${icon('send', 'i-sm')} Privado (:pm)</button>
+            ${owner ? html`<button type="button" class="chip" data-c=":kick" data-user="1">${icon('door', 'i-sm')} Echar (:kick)</button><button type="button" class="chip" data-c=":weather">${icon('sun', 'i-sm')} Tiempo (:weather)</button><button type="button" class="chip" data-c="">${icon('terminal', 'i-sm')} Comando libre</button>` : ''}
           </div>
-          <div class="ae-line"><span>${icon('terminal')}</span><input class="input mono" name="command" maxlength="300" placeholder=":h ¡Bienvenidos a Castelldefels RP!" required><button class="btn btn-primary">${icon('send')} Ejecutar</button></div>
+          <div class="ae-line">
+            <span>${icon('terminal')}</span>
+            <input class="input" name="user" id="ae-user" maxlength="40" placeholder="Usuario de Roblox" hidden>
+            <input class="input" name="command" id="ae-text" maxlength="280" placeholder="Escribe aquí el aviso para todo el servidor...">
+            <button class="btn btn-primary">${icon('send')} Ejecutar</button>
+          </div>
+          <div class="ae-result" id="ae-result" hidden></div>
           <p class="hint" style="margin:0">Se ejecuta en el juego como «servidor virtual». ER:LC admite un comando cada 5 segundos.${health.lastError ? ` · Último error: ${health.lastError.message}` : ''}</p>
         </form>
       </div></div>
@@ -190,11 +196,46 @@ export async function adminErlcView(el, _p, ctx, adminTabs) {
   if (!status.configured) return;
   bindCopy(body);
   const form = body.querySelector('#ae-cmd');
-  body.querySelectorAll('#ae-quick [data-c]').forEach((b) => { b.onclick = () => { form.command.value = b.dataset.c; form.command.focus(); }; });
+  // Se elige el tipo (aviso, mensaje, privado...) y se escribe solo el texto: la tablet monta el comando.
+  const PH = { ':h': 'Escribe aquí el aviso para todo el servidor...', ':m': 'Escribe el mensaje grande para todo el servidor...', ':pm': 'Mensaje privado...', ':kick': 'Motivo (opcional)', ':weather': 'clear, rain, snow, storm o fog', '': 'Comando completo, ej: :h Hola a todos' };
+  let mode = ':h';
+  const userIn = form.querySelector('#ae-user'), textIn = form.querySelector('#ae-text'), result = form.querySelector('#ae-result');
+  body.querySelectorAll('#ae-quick [data-c]').forEach((b) => {
+    b.onclick = () => {
+      mode = b.dataset.c;
+      body.querySelectorAll('#ae-quick [data-c]').forEach((x) => x.classList.toggle('on', x === b));
+      userIn.hidden = !b.dataset.user;
+      textIn.placeholder = PH[mode] ?? '';
+      (b.dataset.user ? userIn : textIn).focus();
+    };
+  });
+  const build = () => {
+    const text = textIn.value.trim(), user = userIn.value.trim().replace(/^@/, '');
+    if (text.startsWith(':')) return text; // ya es un comando completo
+    if (!mode) return text ? `:${text}` : '';
+    if (mode === ':pm' || mode === ':kick') {
+      if (!user) { userIn.focus(); throw new Error('Escribe el usuario de Roblox.'); }
+      if (mode === ':pm' && !text) throw new Error('Escribe el mensaje privado.');
+      return `${mode} ${user}${text ? ` ${text}` : ''}`;
+    }
+    if (!text) throw new Error(mode === ':weather' ? 'Escribe el tiempo: clear, rain, snow, storm o fog.' : 'Escribe el mensaje.');
+    return `${mode} ${text}`;
+  };
+  const show = (ok, msg) => { result.hidden = false; result.className = `ae-result ${ok ? 'ok' : 'err'}`; result.innerHTML = String(html`${icon(ok ? 'check' : 'alert', 'i-sm')} ${msg}`); };
   form.onsubmit = async (e) => {
     e.preventDefault();
+    let command;
+    try { command = build(); } catch (ex) { show(false, ex.message); textIn.focus(); return; }
     const btn = form.querySelector('button.btn-primary'); btn.disabled = true;
-    try { await post('/erlc/command', { command: form.command.value }); toast(`Ejecutado: ${form.command.value}`, 'success', { iconName: 'terminal' }); form.command.value = ''; if (kind === 'command') loadLogs(); } catch (ex) { toast(ex.message, 'danger'); } finally { btn.disabled = false; }
+    show(true, 'Enviando al juego...');
+    try {
+      await post('/erlc/command', { command });
+      show(true, `Hecho: «${command}» enviado al servidor.`);
+      toast(`Ejecutado: ${command}`, 'success', { iconName: 'terminal' });
+      textIn.value = ''; if (mode === ':kick') userIn.value = '';
+      if (kind === 'command') loadLogs();
+    } catch (ex) { show(false, ex.message || 'No se pudo enviar.'); }
+    finally { btn.disabled = false; }
   };
   const list = body.querySelector('#ae-list');
   const loadLogs = async () => {

@@ -3,6 +3,7 @@ import { state, api, post, saveNotifications } from './api.js';
 import { html, icon, toast, timeAgo, emptyState, esc } from './ui.js';
 import { dniCard, bindDniFlip } from './dni.js';
 import { SERVICE_ICON, changeDuty } from './views/common.js';
+import * as CM from './views/common.js';
 import * as C from './views/citizen.js';
 import * as P from './views/police.js';
 import * as E from './views/emergency.js';
@@ -558,15 +559,19 @@ const ROUTES = [
   { path: 'policia/busca-captura', title: 'Zona Policial · Busca y captura', view: P.wantedView, perm: 'police', zone: '#2f6bff' },
   { path: 'policia/vehiculos', title: 'Zona Policial · Vehículos buscados', view: P.vehiclesView, perm: 'police', zone: '#2f6bff' },
   { path: 'policia/agentes', title: 'Zona Policial · Agentes', view: P.unitsView, perm: 'police', zone: '#2f6bff' },
+  { path: 'policia/mapa', title: 'Zona Policial · Mapa en directo', view: MAP.zoneMap(() => html`${CM.policeBanner()}${CM.policeTabs('policia/mapa')}`), perm: 'police', zone: '#2f6bff' },
   { path: 'emergencias', title: 'Zona de Emergencias', view: E.alertsView, perm: 'emergency', zone: '#ef4444' },
   { path: 'emergencias/personal', title: 'Zona de Emergencias · Personal', view: E.staffView, perm: 'emergency', zone: '#ef4444' },
+  { path: 'emergencias/mapa', title: 'Zona de Emergencias · Mapa en directo', view: MAP.zoneMap(() => html`${CM.emergencyBanner()}${CM.emergencyTabs('emergencias/mapa')}`), perm: 'emergency', zone: '#ef4444' },
   { path: 'taller', title: 'Zona Grúa', view: E.towAlertsView, perm: 'tow', zone: '#a855f7' },
   { path: 'taller/personal', title: 'Zona Grúa · Gruistas', view: E.towStaffView, perm: 'tow', zone: '#a855f7' },
+  { path: 'taller/mapa', title: 'Zona Grúa · Mapa en directo', view: MAP.zoneMap(() => html`${CM.towBanner()}${CM.towTabs('taller/mapa')}`), perm: 'tow', zone: '#a855f7' },
   { path: 'hv', title: 'Hospital · Citas', view: HV.staffAppointmentsView, perm: 'hospital', zone: '#10b981' },
   { path: 'hv/informes', title: 'Hospital · Informes médicos', view: HV.staffReportsView, perm: 'hospital', zone: '#10b981' },
   { path: 'hv/pacientes', title: 'Hospital · Pacientes', view: HV.staffPatientsView, perm: 'hospital', zone: '#10b981' },
   { path: 'hv/paciente/:id', title: 'Hospital · Ficha del paciente', view: HV.staffPatientView, perm: 'hospital', zone: '#10b981' },
   { path: 'hv/personal', title: 'Hospital · Personal', view: HV.staffUnitsView, perm: 'hospital', zone: '#10b981' },
+  { path: 'hv/mapa', title: 'Hospital · Mapa en directo', view: MAP.zoneMap(() => html`${HV.hvBanner()}${HV.hvTabs('hv/mapa')}`), perm: 'hospital', zone: '#10b981' },
   { path: 'conjunta', title: 'Radio conjunta', view: J.jointView, perm: 'joint', zone: '#14b8a6' },
   { path: 'personajes', title: 'Mis personajes', view: PJ.charactersView, zone: '#e879f9' },
   { path: 'admin', title: 'Panel de Administración', view: A.usersView, perm: 'admin', zone: '#f2b84b' },
