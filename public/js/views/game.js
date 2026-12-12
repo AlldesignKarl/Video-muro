@@ -40,6 +40,8 @@ export async function openFloating() {
 const TAB_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="2.5" width="16" height="19" rx="2.5"/><path d="M10 18.5h4"/></svg>';
 const X_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>';
 export const isService = () => { const p = state.perms || {}; return !!(p.police || p.emergency || p.tow || p.hospital || p.joint || p.admin); };
+/** Ven el MDT con todas las unidades y las llamadas (igual que en el servidor). */
+export const mapService = () => { const p = state.perms || {}; return !!(p.police || p.emergency || p.tow || p.hospital || p.joint || p.admin || p.mainOwner); };
 /** Los servicios llevan la «Tablet»; los ciudadanos, la «PDA» (DNI, multas, banco...). */
 export const deviceName = () => (isService() ? 'Tablet' : 'PDA');
 
@@ -142,7 +144,7 @@ export async function gameView(el, _p, ctx) {
   // Solo se esconden los botones dentro de la ventanita flotante (iframe / Picture-in-Picture) y en el móvil.
   const embedded = window.self !== window.top || matchMedia('(display-mode: picture-in-picture)').matches || (matchMedia('(pointer: coarse)').matches && window.innerWidth <= 820);
   const quick = [
-    ...(me.erlc || p.mainOwner ? [['erlc/mapa', 'Mapa', 'map', '#4ade80']] : []),
+    ...(me.erlc || p.mainOwner ? [mapService() ? ['erlc/mapa', 'MDT', 'map', '#4ade80'] : ['gps', 'GPS', 'map', '#4ade80']] : []),
     ['mensajes', 'Mensajes', 'message', '#34d399'],
     ['112', '112', 'alert', '#f87171'],
     ['dni', 'DNI', 'card', '#7c9bff'],

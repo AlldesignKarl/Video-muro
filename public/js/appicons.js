@@ -147,6 +147,7 @@ const ICONS = {
     <rect x="27.5" y="38" width="5" height="7" fill="#fff"/><path d="M30 45v4a3 3 0 0 0 3 3h6" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round"/>
     <path d="M31.5 24.5 27 31h4l-1.5 5.5L34 30h-4z" fill="#facc15"/>`,
 };
+ICONS.gps = ICONS['erlc/mapa'];
 
 /** Icono dibujado de una app, o null si no tiene (entonces se usa el de línea). */
 export function appIcon(key) {

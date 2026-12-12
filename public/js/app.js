@@ -535,7 +535,8 @@ const ROUTES = [
   { path: 'mensajes/:id', title: 'Mensajes', view: SO.messagesView, zone: '#34d399' },
   { path: 'anuncios', title: 'Anuncios', view: SO.adsView, zone: '#f472b6' },
   { path: 'servidor', title: 'Servidor ER:LC', view: ER.serverView, zone: '#818cf8' },
-  { path: 'erlc/mapa', title: 'MDT · Mapa en directo', view: MAP.mapView, zone: '#818cf8' },
+  { path: 'erlc/mapa', title: 'MDT · Mapa en directo', view: MAP.mapView, zone: '#818cf8', allow: () => GAME.mapService(), other: 'gps' },
+  { path: 'gps', title: 'GPS · Mi ubicación', view: MAP.mapView, zone: '#4ade80', allow: () => !GAME.mapService(), other: 'erlc/mapa' },
   { path: 'juego', title: 'Modo juego', view: GAME.gameView, zone: '#818cf8' },
   { path: 'dni', title: 'Mi DNI', view: C.dniView },
   { path: 'banco', title: 'Banco', view: C.bankView },
@@ -599,6 +600,8 @@ async function route() {
   let m = match(location.hash);
   // Las zonas sin permiso no existen para esa persona: vuelve al inicio.
   if (!m || (m.r.perm && !state.perms[m.r.perm])) { history.replaceState(null, '', '#/inicio'); m = match('#/inicio'); }
+  // El MDT (todas las unidades y llamadas) es de los servicios; los civiles tienen su GPS.
+  if (m.r.allow && !m.r.allow()) { history.replaceState(null, '', `#/${m.r.other}`); m = match(`#/${m.r.other}`); }
   const { r, params } = m;
   current.ctx?.cleanup?.();
   closeDrawer();
@@ -663,7 +666,7 @@ function renderShell() {
           ${navItem('mensajes', 'Mensajes', 'message', '#34d399', { end: html`<span id="nav-msgs"></span>` })}
           ${navItem('anuncios', 'Anuncios', 'megaphone', '#f472b6')}
           ${me.erlc || p.mainOwner ? navItem('servidor', 'Servidor ER:LC', 'gamepad', '#818cf8', { end: html`<span id="nav-erlc"></span>` }) : ''}
-          ${me.erlc || p.mainOwner ? navItem('erlc/mapa', 'MDT · Mapa en directo', 'map', '#818cf8') : ''}
+          ${me.erlc || p.mainOwner ? (GAME.mapService() ? navItem('erlc/mapa', 'MDT · Mapa en directo', 'map', '#818cf8') : navItem('gps', 'GPS · Mi ubicación', 'map', '#4ade80')) : ''}
           ${navItem('juego', 'Modo juego', 'sparkles', '#818cf8')}
           <div class="nav-sec">Ciudadano</div>
           ${navItem('dni', 'DNI', 'id', '#7c9bff')}

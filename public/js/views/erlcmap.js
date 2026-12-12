@@ -1,4 +1,4 @@
-// MDT de ER:LC: el mapa oficial de Liberty County con cada jugador en directo, las llamadas al 911
+// MDT de ER:LC (servicios) y GPS (civiles): el mapa oficial de Liberty County con cada jugador en directo, las llamadas al 911
 // del juego y la lista de unidades. Pensado para tenerlo abierto al lado del juego.
 //
 // Coordenadas: cada jugador va en el píxel (X, Z) de la imagen oficial, contando desde la esquina de
@@ -22,6 +22,9 @@ export async function mapView(el, _p, ctx) {
   let team = '', filter = '', tab = 'units', selected = null;
   let k = 1, tx = 0, ty = 0; // zoom y desplazamiento
   let fitted = false;
+  // Los civiles tienen su GPS: solo se ven a sí mismos (el servidor no les manda a nadie más ni las llamadas).
+  const gps = !d.full;
+  const TITLE = gps ? 'GPS · Mi ubicación' : 'MDT · Mapa en directo';
 
   const MW = () => d.map?.width || 4096, MH = () => d.map?.height || 4096;
   const SH = () => Math.round(STAGE * MH() / MW()); // alto del lienzo
@@ -31,10 +34,10 @@ export async function mapView(el, _p, ctx) {
   const mapUrl = () => `${d.mapsBase}/${P.season}_${P.postals ? 'postals' : 'blank'}.png`;
 
   const shell = () => {
-    if (!d.configured) { el.innerHTML = html`<div class="page-head"><div><h1>MDT · Mapa en directo</h1><p>El servidor de ER:LC en el mapa</p></div></div>${notConnected()}`; return false; }
+    if (!d.configured) { el.innerHTML = html`<div class="page-head"><div><h1>${TITLE}</h1><p>El servidor de ER:LC en el mapa</p></div></div>${notConnected()}`; return false; }
     el.innerHTML = html`
       <div class="mp-head">
-        <div class="mp-title"><span class="mp-ico">${icon('map')}</span><div><h1>MDT · Mapa en directo</h1><p id="mp-sub"></p></div></div>
+        <div class="mp-title"><span class="mp-ico">${icon('map')}</span><div><h1>${TITLE}</h1><p id="mp-sub"></p></div></div>
         <div class="mp-tools">
           <div class="mseg" id="mp-season">${seasons().map((k) => html`<button class="${P.season === k ? 'on' : ''}" data-s="${k}">${icon((SEASONS[k] || ['', 'map'])[1], 'i-sm')} ${(SEASONS[k] || [k])[0]}</button>`)}</div>
           <button class="btn btn-sm ${P.postals ? 'on' : ''}" id="mp-postals">${icon('layers', 'i-sm')} Códigos postales</button>
@@ -59,7 +62,8 @@ export async function mapView(el, _p, ctx) {
           <div class="mp-msg" id="mp-msg" hidden></div>
         </div>
         <aside class="mp-side card">
-          <div class="mseg mseg-full" id="mp-tabs">
+          ${gps ? html`<div id="mp-gps"></div>` : ''}
+          <div class="mseg mseg-full" id="mp-tabs" ${gps ? 'hidden' : ''}>
             <button data-t="units" class="on">${icon('users', 'i-sm')} Unidades</button>
             ${d.full ? html`<button data-t="calls">${icon('bell', 'i-sm')} Llamadas <em id="mp-ncalls"></em></button>` : ''}
           </div>
@@ -168,7 +172,8 @@ export async function mapView(el, _p, ctx) {
 
   const drawSide = () => {
     const sub = el.querySelector('#mp-sub');
-    if (sub) sub.innerHTML = d.ok ? String(html`<span class="live-dot"></span> <b>${d.server.name}</b> · ${d.server.current}/${d.server.max || '—'} jugando · ${d.stale ? 'sin actualizar' : 'actualizado'} ${timeAgo(d.updatedAt)}`) : String(html`${icon('alert', 'i-sm')} ${d.error || 'Sin conexión con ER:LC'}`);
+    if (sub) sub.innerHTML = d.ok ? String(gps ? html`<span class="live-dot"></span> Tu posición en <b>${d.server.name}</b> · ${d.stale ? 'sin actualizar' : 'actualizado'} ${timeAgo(d.updatedAt)}` : html`<span class="live-dot"></span> <b>${d.server.name}</b> · ${d.server.current}/${d.server.max || '—'} jugando · ${d.stale ? 'sin actualizar' : 'actualizado'} ${timeAgo(d.updatedAt)}`) : String(html`${icon('alert', 'i-sm')} ${d.error || 'Sin conexión con ER:LC'}`);
+    if (gps) { drawGps(); return; }
     const nc = el.querySelector('#mp-ncalls'); if (nc) nc.textContent = d.calls?.length ? String(d.calls.length) : '';
     el.querySelectorAll('#mp-tabs [data-t]').forEach((b) => b.classList.toggle('on', b.dataset.t === tab));
     el.querySelector('#mp-search').hidden = tab !== 'units';
@@ -196,6 +201,27 @@ export async function mapView(el, _p, ctx) {
         : html`<div class="mp-none">${icon('users')}<b>${d.full ? 'El servidor está vacío' : 'No estás en el servidor'}</b><span>${d.full ? 'Cuando entre gente aparecerá en el mapa.' : 'Entra en ER:LC con tu usuario de Roblox del DNI para verte en el mapa.'}</span></div>`}`);
     }
     if (d.withoutLocation && tab === 'units') list.insertAdjacentHTML('afterbegin', String(html`<p class="hint mp-hint">${d.withoutLocation} jugador(es) sin posición: ER:LC aún no la manda (cargando o en el menú).</p>`));
+  };
+
+  // GPS de los civiles: dónde estás tú y nada más.
+  const drawGps = () => {
+    ['#mp-search', '#mp-teams', '#mp-list'].forEach((q) => { const n = el.querySelector(q); if (n) n.hidden = true; });
+    el.querySelector('#mp-legend').hidden = true;
+    const box = el.querySelector('#mp-gps');
+    if (!d.ok) { box.innerHTML = String(html`<div class="erlc-off err"><div class="eo-ico">${icon('alert')}</div><div class="grow"><b>${d.code === 'offline' ? 'Servidor apagado' : 'Sin conexión con ER:LC'}</b><span>${d.error || ''}</span></div></div>`); return; }
+    const me = (d.players || []).find((p) => p.me);
+    box.innerHTML = String(html`
+      <div class="gps-me" style="--c:${me?.teamColor || '#4ade80'}">
+        <span class="gps-ico">${icon(me ? (TEAM_ICON[me.team] || 'user') : 'map')}</span>
+        ${me ? html`<div class="grow"><small>Estás en</small>
+            <b>${me.hasLocation ? html`${me.building ? `${me.building} ` : ''}${me.street || 'Sin calle'}` : 'Cargando tu posición...'}</b>
+            <span>${me.postal ? html`Código postal <b>${me.postal}</b> · ` : ''}${me.teamName}</span></div>`
+          : html`<div class="grow"><b>No estás en el servidor</b><span>${state.me.roblox ? `Entra en ER:LC con @${state.me.roblox} y aparecerás aquí.` : 'Pon tu usuario de Roblox en el DNI para verte en el GPS.'}</span></div>`}
+      </div>
+      ${me?.vehicles?.length ? html`<div class="mp-veh mt">${me.vehicles.map((v) => html`<span>${icon('car', 'i-sm')} ${v.name}${v.color ? html` <i style="background:${v.color}" title="${v.colorName || ''}"></i>` : ''}</span>`)}</div>` : ''}
+      ${me?.hasLocation ? html`<button class="btn btn-primary btn-block mt" id="gps-center">${icon('target', 'i-sm')} Centrar en mí</button>` : ''}
+      <p class="hint mt">${icon('lock', 'i-sm')} En tu GPS solo apareces tú. Nadie más ve dónde estás desde aquí.</p>`);
+    box.querySelector('#gps-center')?.addEventListener('click', () => { centerOn(me.x, me.z, Math.max(k, 3)); });
   };
 
   const drawCard = () => {
@@ -258,7 +284,11 @@ export async function mapView(el, _p, ctx) {
   if (!shell()) return;
   setImg(); bindPan(); bindSide();
   drawMarkers(); drawSide();
-  requestAnimationFrame(() => { fit(); fitted = true; });
+  requestAnimationFrame(() => {
+    fit(); fitted = true;
+    const me = gps && (d.players || []).find((p) => p.me && p.hasLocation);
+    if (me) centerOn(me.x, me.z, 3);
+  });
   const onResize = debounce(() => { if (fitted) { clampView(); apply(); } }, 120);
   window.addEventListener('resize', onResize);
 

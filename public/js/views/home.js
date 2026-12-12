@@ -4,6 +4,7 @@ import { html, icon, money, timeAgo, duration } from '../ui.js';
 import { serverCard, bindCopy } from './erlc.js';
 import { factionIcon } from './common.js';
 import { appIcon as drawnIcon } from '../appicons.js';
+import { mapService } from './game.js';
 
 const greeting = () => {
   const h = new Date().getHours();
@@ -18,7 +19,7 @@ export function appsFor(me, p) {
     ['banco', 'Banco', 'bank', '#22c55e', '#15803d', me.salary?.available && me.salary.amount > 0 ? '1' : ''],
     ['mensajes', 'Mensajes', 'message', '#34d399', '#059669', me.unreadMessages || ''],
     ['anuncios', 'Anuncios', 'megaphone', '#f472b6', '#be185d'],
-    ...(me.erlc || p.mainOwner ? [['servidor', 'ER:LC', 'gamepad', '#818cf8', '#3730a3'], ['erlc/mapa', 'Mapa', 'map', '#4ade80', '#15803d']] : []),
+    ...(me.erlc || p.mainOwner ? [['servidor', 'ER:LC', 'gamepad', '#818cf8', '#3730a3'], (mapService() ? ['erlc/mapa', 'MDT', 'map', '#4ade80', '#15803d'] : ['gps', 'GPS', 'map', '#4ade80', '#15803d'])] : []),
     ['juego', 'Modo juego', 'sparkles', '#a5b4fc', '#4338ca'],
     ['empleo', 'Empleo', 'briefcase', '#c084fc', '#7e22ce'],
     ['multas', 'Multas', 'receipt', '#fbbf24', '#b45309', me.unpaid ? '!' : ''],
