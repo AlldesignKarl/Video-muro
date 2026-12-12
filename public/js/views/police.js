@@ -6,6 +6,7 @@ import { licenseCard } from '../licencia.js';
 import { policeBanner, policeTabs, alertCard, personCard, recordsTable, tabs, dutyPill, licenseMeter, pointsList } from './common.js';
 import { unitsBoard } from './units.js';
 import { complaintsAgainstList } from './complaints.js';
+import { personErlcBox } from './erlc.js';
 
 const head = (active) => html`${policeBanner()}${policeTabs(active)}`;
 
@@ -222,6 +223,7 @@ export async function personView(el, { id }, ctx) {
             ? html`<button class="btn btn-ok" id="act-unwant">${icon('check')} Retirar orden de busca</button>`
             : html`<button class="btn btn-solid-danger" id="act-want">${icon('target')} Orden de busca y captura</button>`}
         </div>
+        <div id="erlc-person-box"></div>
       </div>
       <div class="grid grid-4 mt">
         <div class="card stat" style="--c:#f59e0b"><div class="stat-ico">${icon('receipt')}</div><div class="stat-val">${t.fines}</div><div class="stat-lbl">Multas totales</div></div>
@@ -259,6 +261,7 @@ export async function personView(el, { id }, ctx) {
       bindDniFlip(m.form);
     };
     el.querySelector('#act-fine').onclick = () => fineForm(p, load);
+    personErlcBox(el.querySelector('#erlc-person-box'), p);
     el.querySelector('#act-breath').onclick = () => breathForm(p, data.license, () => { tab = 'breath'; load(); }, (reason) => arrestForm(p, load, reason));
     el.querySelector('#act-arrest').onclick = () => arrestForm(p, load);
     el.querySelector('#act-seize').onclick = () => seizureForm(p, load);

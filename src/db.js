@@ -418,6 +418,38 @@ CREATE TABLE IF NOT EXISTS complaint_notes (
 );
 CREATE INDEX IF NOT EXISTS idx_complaint_notes ON complaint_notes(complaint_id, id);
 
+-- Mensajes privados entre ciudadanos (cada PJ tiene su propio teléfono).
+CREATE TABLE IF NOT EXISTS messages (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  from_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  to_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  body TEXT NOT NULL,
+  created_at INTEGER NOT NULL,
+  read_at INTEGER
+);
+CREATE INDEX IF NOT EXISTS idx_msg_to ON messages(to_id, read_at);
+CREATE INDEX IF NOT EXISTS idx_msg_pair ON messages(from_id, to_id, id);
+
+-- Tablón de anuncios de la ciudad (se vende, se busca, empleo, eventos...).
+CREATE TABLE IF NOT EXISTS ads (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  category TEXT NOT NULL,
+  title TEXT NOT NULL,
+  body TEXT NOT NULL,
+  price INTEGER,
+  show_phone INTEGER NOT NULL DEFAULT 1,
+  likes INTEGER NOT NULL DEFAULT 0,
+  created_at INTEGER NOT NULL,
+  expires_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_ads_exp ON ads(expires_at);
+CREATE TABLE IF NOT EXISTS ad_likes (
+  ad_id INTEGER NOT NULL REFERENCES ads(id) ON DELETE CASCADE,
+  user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  PRIMARY KEY (ad_id, user_id)
+);
+
 CREATE TABLE IF NOT EXISTS breath_tests (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   user_id TEXT NOT NULL,
@@ -507,6 +539,15 @@ export function log(actor, action, target, details) {
   db.prepare('INSERT INTO logs (actor_id, actor_label, action, target_id, target_label, details, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)')
     .run(actor?.id || null, actor ? labelOf(actor) : 'Sistema', action, target?.id || null, target ? labelOf(target) : null, details || null, Date.now());
   db.prepare('DELETE FROM logs WHERE id <= (SELECT MAX(id) FROM logs) - 3000').run();
+}
+
+/** Número de teléfono del personaje (siempre el mismo, sacado de su identificador). */
+export function phoneOf(u) {
+  if (!u?.id) return null;
+  let h = 2166136261;
+  for (const ch of String(u.id)) { h ^= ch.charCodeAt(0); h = Math.imul(h, 16777619) >>> 0; }
+  const n = String(h % 100000000).padStart(8, '0');
+  return `6${n.slice(0, 2)} ${n.slice(2, 5)} ${n.slice(5)}`;
 }
 
 export function rpName(u) {

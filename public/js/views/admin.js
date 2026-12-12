@@ -2,6 +2,7 @@
 import { state, api, post, del } from '../api.js';
 import { html, icon, money, dateTime, timeAgo, toast, emptyState, loading, modal, confirmDialog, debounce } from '../ui.js';
 import { zoneBanner, tabs, factionIcon } from './common.js';
+import { adminErlcView } from './erlc.js';
 
 const banner = () => zoneBanner({
   color: '#f2b84b', iconName: 'crown', title: 'Panel de Administración',
@@ -12,6 +13,7 @@ const adminTabs = (active) => tabs([
   { key: 'admin', label: 'Jugadores', icon: 'users' },
   { key: 'admin/equipo', label: 'Moderadores', icon: 'key' },
   { key: 'admin/registro', label: 'Registro de actividad', icon: 'list' },
+  { key: 'admin/erlc', label: 'Servidor ER:LC', icon: 'gamepad' },
   ...(state.perms.owner ? [{ key: 'admin/discord', label: 'Discord', icon: 'discord' }] : []),
 ], active);
 
@@ -565,4 +567,9 @@ export async function discordView(el, _p, ctx) {
   };
   draw();
   ctx.onEvent = () => {};
+}
+
+/** Servidor de ER:LC: consola de comandos y registros. */
+export async function erlcView(el, p, ctx) {
+  await adminErlcView(el, p, ctx, (active) => html`${banner()}${adminTabs(active)}`);
 }

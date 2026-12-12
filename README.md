@@ -5,6 +5,15 @@ Se entra con Discord y cada jugador tiene su DNI con su foto de perfil de Discor
 
 ## Qué incluye
 
+**Novedades 2.0**
+- **Pantalla de Inicio** tipo tablet: saludo, saldo, carnet, multas y mensajes de un vistazo, iconos de apps con avisos, nómina, últimos mensajes, anuncios y avisos.
+- **Servidor ER:LC en directo**: jugadores conectados, equipos (Civil, Policía, Sheriff, Bomberos, DOT, Prisión), cola, código para entrar (se copia con un toque) y si tú estás jugando. Cada jugador sale con su nombre de rol si tiene DNI en la tablet. Policía y servicios ven además los coches de cada uno.
+- **Ficha policial conectada al juego**: dice si la persona está jugando ahora, en qué equipo y con qué coche, y deja mandarle un **mensaje privado dentro de ER:LC**.
+- **Consola de ER:LC** en el Panel de Administración: comandos al servidor (los moderadores solo `:h`, `:m` y `:pm`; el dueño, todos) y registros de entradas, muertes, comandos, llamadas al staff y baneados.
+- **Mensajes** entre ciudadanos: cada uno tiene su número de teléfono, chat en tiempo real con doble check de leído y búsqueda por nombre, DNI o número.
+- **Anuncios**: tablón con categorías (venta, compra, vehículos, inmuebles, empleo, servicios, eventos), precio, me gusta y botón para escribir al anunciante. Duran 7 días; máximo 3 a la vez.
+- **Diseño nuevo**: fondo aurora animado, tarjetas con brillo, iconos de apps y animaciones más suaves.
+
 **Ciudadanos** (menú de 3 rayas)
 - **DNI** con el diseño del DNI español actual (anverso y reverso, zona MRZ, chip, CAN). La foto es el **avatar de Roblox** del jugador (se comprueba que el usuario exista al sacarse el DNI); si no tiene, la de Discord. Se gira al pulsarlo.
 - **Banco**: saldo, IBAN, movimientos, **nómina cada 24 h** según empleo y rango (desempleado: 500 €) más el sueldo del cargo del servidor si lo tiene (Staff 2.500 €, Cofundador 3.500 €, Fundador 5.000 €), y Bizum entre ciudadanos por DNI.
@@ -101,6 +110,14 @@ Variables en *Settings → Environment Variables*: `DISCORD_CLIENT_ID`, `DISCORD
 ### Servidor siempre encendido (Render, gratis)
 
 Si en Vercel se queda corto el plan gratuito (muchas peticiones), el archivo `render.yaml` monta la tablet en [Render](https://render.com) (plan Free): *New → Blueprint* → elige el repositorio y rellena `TURSO_DATABASE_URL`, `TURSO_AUTH_TOKEN`, `CRP_DISCORD_CLIENT_SECRET`, `CRP_BASE_URL` (la dirección `https://...onrender.com`) y `OWNER_DISCORD_IDS`. Los datos siguen en Turso, así que se pueden usar las dos a la vez. Añade en Discord la redirección `https://...onrender.com/auth/discord/callback`. En el plan Free el servidor se duerme tras 15 min sin nadie y tarda unos segundos en despertar.
+
+### Conectar tu servidor privado de ER:LC
+
+1. En ER:LC entra en tu servidor privado → **Ajustes (Settings)** → **API** y copia la **clave del servidor (Server Key)**. Hace falta tener el pack de API del servidor.
+2. En Vercel: proyecto → **Settings → Environment Variables** → añade `ERLC_SERVER_KEY` con esa clave (en el entorno donde está la tablet, *Preview*).
+3. Vuelve a desplegar. En *Panel de Administración → Servidor ER:LC* verás el servidor en directo.
+
+No compartas la clave con nadie: quien la tenga puede mandar comandos a tu servidor. Opcional: `ERLC_API_BASE` cambia la dirección de la API (por defecto `https://api.erlc.gg/v1` y, si falla, `https://api.policeroleplay.community/v1`) y `ERLC_GLOBAL_KEY` si tienes clave global.
 
 ### Avisos en tiempo real
 

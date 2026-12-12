@@ -288,6 +288,22 @@ export const BREATH = {
 };
 
 // Denuncias: las pone cualquier ciudadano y llegan al canal de denuncias de la Zona Policial.
+// Tablón de anuncios de la ciudad.
+export const ADS = {
+  days: 7,
+  maxActive: 3,
+  categories: {
+    venta: { name: 'Se vende', icon: 'coins', color: '#22c55e' },
+    compra: { name: 'Se busca', icon: 'search', color: '#38bdf8' },
+    vehiculos: { name: 'Vehículos', icon: 'car', color: '#f59e0b' },
+    inmuebles: { name: 'Casas y locales', icon: 'door', color: '#a855f7' },
+    empleo: { name: 'Empleo', icon: 'briefcase', color: '#14b8a6' },
+    servicios: { name: 'Servicios', icon: 'wrench', color: '#f97316' },
+    eventos: { name: 'Eventos y quedadas', icon: 'calendar', color: '#ec4899' },
+    otros: { name: 'Otros', icon: 'megaphone', color: '#94a3b8' },
+  },
+};
+
 export const COMPLAINTS = {
   maxOpen: 5,
   categories: {
@@ -421,5 +437,6 @@ export function publicConfig() {
     serverName: SERVER_NAME, rules, factions: FACTIONS, services: SERVICES, penalCode: PENAL_CODE,
     vehicleTypes: VEHICLE_TYPES, weapons: WEAPONS, licenseClasses: LICENSE_CLASSES, jointHelp: JOINT_HELP, staffRoles: STAFF_ROLES, sections: SECTIONS,
     hospital: HOSPITAL, licenseInfractions: LICENSE_INFRACTIONS, breath: BREATH, complaints: COMPLAINTS,
+    ads: ADS,
   };
 }

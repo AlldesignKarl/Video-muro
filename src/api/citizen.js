@@ -2,7 +2,9 @@ import express from 'express';
 import { announceDni } from '../discord.js';
 import { rules, SERVICES, SERVER_NAME, publicConfig } from '../config.js';
 import { licenseOf, pointsHistory, restoreLicense } from '../license.js';
-import { db, q, tx, wantedInfo, addTransaction, log, rpName } from '../db.js';
+import { db, q, tx, wantedInfo, addTransaction, log, rpName, phoneOf } from '../db.js';
+import { erlcConfigured } from '../erlc.js';
+import { unreadMessages } from './social.js';
 import { requireAuth, requireRegistered, authInfo } from '../auth.js';
 import { toService, sendTo } from '../events.js';
 import {
@@ -44,6 +46,9 @@ function meOf(u, perms) {
       chars: charInfo(u),
       dniAuto: !!u.auto_dni,
       license: licenseOf(u),
+      phone: phoneOf(u),
+      unreadMessages: unreadMessages(u.id),
+      erlc: erlcConfigured(),
     },
     perms,
   };

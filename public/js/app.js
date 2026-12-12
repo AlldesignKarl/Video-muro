@@ -14,6 +14,9 @@ import * as S from './views/section.js';
 import * as PJ from './views/characters.js';
 import * as HV from './views/hospital.js';
 import * as DN from './views/complaints.js';
+import * as HM from './views/home.js';
+import * as SO from './views/social.js';
+import * as ER from './views/erlc.js';
 
 const root = document.getElementById('root');
 // Avisos en tiempo real: la tablet pregunta al servidor cada pocos segundos.
@@ -203,6 +206,14 @@ function connectEvents() {
   // Denuncias: a la policía le avisa de cada denuncia nueva; al denunciante, de cada cambio.
   on('complaint:new', (d) => notify({ title: `Nueva denuncia · ${d.number}`, message: `${d.by} denuncia a ${d.against} (${d.category})`, color: '#2f6bff', iconName: 'gavel', sound: 'info', link: 'policia/denuncias' }));
   on('complaint:update');
+  // Mensajes privados: aviso salvo si ya tienes abierta esa conversación.
+  on('msg:new', (d) => {
+    const open = location.hash === `#/mensajes/${d.from?.id}`;
+    if (!open) state.me.unreadMessages = (state.me.unreadMessages || 0) + 1;
+    updateChrome();
+    if (!open) notify({ title: `Mensaje de ${d.from?.name || 'alguien'}`, message: d.body, color: '#34d399', iconName: 'message', sound: 'info', link: `mensajes/${d.from?.id}` });
+  });
+  on('msg:read');
   on('complaint:you', (d) => notify({ title: 'Tu denuncia', message: d.message, kind: d.kind || 'info', color: '#2f6bff', iconName: 'gavel', sound: 'info', link: 'denuncias' }));
   on('hospital:you', (d) => notify({ title: 'Hospital de Viladecans', message: d.message, kind: d.kind || 'info', color: '#10b981', iconName: 'hospital', sound: 'info', link: 'hospital' }));
   // Radio conjunta: suena para el servicio al que se pide ayuda; a quien la pidió le avisa cuando alguien va.
@@ -516,6 +527,11 @@ async function logout() {
    Rutas
    ========================================================= */
 const ROUTES = [
+  { path: 'inicio', title: 'Inicio', view: HM.homeView },
+  { path: 'mensajes', title: 'Mensajes', view: SO.messagesView, zone: '#34d399' },
+  { path: 'mensajes/:id', title: 'Mensajes', view: SO.messagesView, zone: '#34d399' },
+  { path: 'anuncios', title: 'Anuncios', view: SO.adsView, zone: '#f472b6' },
+  { path: 'servidor', title: 'Servidor ER:LC', view: ER.serverView, zone: '#818cf8' },
   { path: 'dni', title: 'Mi DNI', view: C.dniView },
   { path: 'banco', title: 'Banco', view: C.bankView },
   { path: 'empleo', title: 'Mi empleo', view: C.jobView },
@@ -550,6 +566,7 @@ const ROUTES = [
   { path: 'admin', title: 'Panel de Administración', view: A.usersView, perm: 'admin', zone: '#f2b84b' },
   { path: 'admin/equipo', title: 'Administración · Moderadores', view: A.teamView, perm: 'admin', zone: '#f2b84b' },
   { path: 'admin/registro', title: 'Administración · Registro', view: A.logsView, perm: 'admin', zone: '#f2b84b' },
+  { path: 'admin/erlc', title: 'Administración · Servidor ER:LC', view: A.erlcView, perm: 'admin', zone: '#f2b84b' },
   { path: 'admin/discord', title: 'Administración · Discord', view: A.discordView, perm: 'owner', zone: '#f2b84b' },
 ];
 
@@ -575,7 +592,7 @@ async function route() {
   if (!main) return;
   let m = match(location.hash);
   // Las zonas sin permiso no existen para esa persona: vuelve al inicio.
-  if (!m || (m.r.perm && !state.perms[m.r.perm])) { history.replaceState(null, '', '#/dni'); m = match('#/dni'); }
+  if (!m || (m.r.perm && !state.perms[m.r.perm])) { history.replaceState(null, '', '#/inicio'); m = match('#/inicio'); }
   const { r, params } = m;
   current.ctx?.cleanup?.();
   closeDrawer();
@@ -584,7 +601,7 @@ async function route() {
   document.querySelector('.appbar-title .zone-dot').style.setProperty('--zone', r.zone || '#4f7cff');
   root.querySelectorAll('.nav-item[data-go]').forEach((n) => {
     const p = n.dataset.go;
-    n.classList.toggle('active', p === r.path || (p !== 'dni' && r.path.startsWith(p + '/')) );
+    n.classList.toggle('active', p === r.path || (p !== 'dni' && p !== 'inicio' && r.path.startsWith(p + '/')) );
   });
   main.scrollTop = 0;
   const ctx = { params, onEvent: null, cleanup: null, go, notify, me: () => state.me };
@@ -636,6 +653,10 @@ function renderShell() {
             ${/^\d+$/.test(me.id) ? html`<button type="button" class="drawer-id" id="copy-id" title="Copiar">${icon('copy', 'i-sm')} ID de Discord: ${me.id}</button>` : ''}</div>
         </div>
         <nav class="drawer-nav">
+          ${navItem('inicio', 'Inicio', 'home', '#7c9bff')}
+          ${navItem('mensajes', 'Mensajes', 'message', '#34d399', { end: html`<span id="nav-msgs"></span>` })}
+          ${navItem('anuncios', 'Anuncios', 'megaphone', '#f472b6')}
+          ${navItem('servidor', 'Servidor ER:LC', 'gamepad', '#818cf8', { end: html`<span id="nav-erlc"></span>` })}
           <div class="nav-sec">Ciudadano</div>
           ${navItem('dni', 'DNI', 'id', '#7c9bff')}
           ${navItem('banco', 'Banco', 'bank', '#22c55e')}
@@ -692,6 +713,8 @@ function updateChrome() {
   n.textContent = me.name;
   document.getElementById('chip-job').textContent = `${job.rankName} · ${job.short}`;
   document.getElementById('drawer-job').innerHTML = html`<span class="pill pill-c" style="--c:${job.color}">${job.rankName} · ${job.factionName}</span>`;
+  const mb = document.getElementById('nav-msgs');
+  if (mb) mb.innerHTML = me.unreadMessages ? html`<span class="pill pill-ok">${me.unreadMessages}</span>` : '';
   const u = document.getElementById('nav-unpaid');
   if (u) u.innerHTML = me.unpaid ? html`<span class="pill ${me.wanted ? 'pill-danger' : 'pill-warn'}">${me.unpaid.toLocaleString('es-ES')} €</span>` : '';
 }
@@ -726,7 +749,7 @@ function enter(data) {
   if (!state.me.registered) return renderRegister();
   connectEvents();
   renderShell();
-  if (!location.hash) history.replaceState(null, '', '#/dni');
+  if (!location.hash) history.replaceState(null, '', '#/inicio');
   route();
 }
 
@@ -762,7 +785,7 @@ async function boot() {
     if (!state.me.registered) return renderRegister();
     connectEvents();
     renderShell();
-    if (!location.hash) history.replaceState(null, '', '#/dni');
+    if (!location.hash) history.replaceState(null, '', '#/inicio');
     route();
   } catch (err) {
     root.innerHTML = html`<div class="locked-screen"><div class="ls-ico">${icon('alert')}</div><h2>Sin conexión con el servidor</h2><p>${err.message}</p><button class="btn btn-primary mt" id="retry">Reintentar</button></div>`;

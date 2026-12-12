@@ -193,7 +193,7 @@ const MOVE = [
   ['fines', 'user_id'], ['fines', 'officer_id'], ['arrests', 'user_id'], ['arrests', 'officer_id'],
   ['seizures', 'user_id'], ['seizures', 'officer_id'], ['wanted_vehicles', 'officer_id'], ['alerts', 'user_id'],
   ['transactions', 'user_id'], ['vehicles', 'user_id'], ['weapon_licenses', 'user_id'], ['joint_requests', 'from_id'],
-  ['license_points', 'user_id'], ['breath_tests', 'user_id'], ['complaints', 'user_id'], ['complaints', 'accused_id'], ['complaints', 'assigned_id'], ['health_cards', 'user_id'], ['medical_appointments', 'user_id'], ['medical_reports', 'user_id'], ['medical_reports', 'staff_id'], ['medical_appointments', 'staff_id'],
+  ['license_points', 'user_id'], ['breath_tests', 'user_id'], ['messages', 'from_id'], ['messages', 'to_id'], ['ads', 'user_id'], ['complaints', 'user_id'], ['complaints', 'accused_id'], ['complaints', 'assigned_id'], ['health_cards', 'user_id'], ['medical_appointments', 'user_id'], ['medical_reports', 'user_id'], ['medical_reports', 'staff_id'], ['medical_appointments', 'staff_id'],
   ['users', 'admin_by'], ['users', 'owner_by'], ['corps_posts', 'user_id'],
   ['section_members', 'user_id'], ['section_requests', 'user_id'], ['section_messages', 'user_id'],
 ];
