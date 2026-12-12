@@ -262,6 +262,30 @@ export async function liveMap() {
   };
 }
 
+/** TEMPORAL (diagnóstico del mapa nuevo): qué imágenes publica ER:LC y el rango de coordenadas, sin nombres. */
+export async function mapDiag() {
+  const out = { mapsBase: mapsBase() };
+  try {
+    const r = await fetch(mapsBase(), { headers: { Accept: 'application/json' }, signal: AbortSignal.timeout(6000) });
+    out.listStatus = r.status; const t = await r.text(); try { out.list = JSON.parse(t); } catch { out.listText = t.slice(0, 400); }
+  } catch (e) { out.listError = String(e.message || e); }
+  const urls = Array.isArray(out.list?.maps) ? out.list.maps.slice(0, 12) : [];
+  for (const n of ['fall_postals.png', 'fall_blank.png']) urls.push(`${mapsBase()}/${n}`);
+  out.images = await Promise.all(urls.map(async (u) => {
+    try { const r = await fetch(u, { method: 'HEAD', signal: AbortSignal.timeout(6000) }); return { u, s: r.status, type: r.headers.get('content-type'), len: r.headers.get('content-length'), corp: r.headers.get('cross-origin-resource-policy') }; }
+    catch (e) { return { u, err: String(e.message || e) }; }
+  }));
+  if (erlcConfigured()) {
+    try {
+      const m = await liveMap();
+      const pts = m.players.filter((p) => p.hasLocation);
+      const r50 = (v) => Math.round(v / 50) * 50;
+      out.coords = pts.length ? { n: pts.length, minX: r50(Math.min(...pts.map((p) => p.x))), maxX: r50(Math.max(...pts.map((p) => p.x))), minZ: r50(Math.min(...pts.map((p) => p.z))), maxZ: r50(Math.max(...pts.map((p) => p.z))) } : { n: 0 };
+    } catch (e) { out.coordsError = e.message; }
+  }
+  return out;
+}
+
 /** Quita lo que podría romper un comando (saltos de línea y espacios de más). */
 export const clean = (s, max = 200) => String(s || '').replace(/[\r\n\t]+/g, ' ').replace(/\s{2,}/g, ' ').trim().slice(0, max);
 

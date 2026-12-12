@@ -54,6 +54,8 @@ app.get('/img/logo/:name', logo);
 app.get('/api/events', longPoll);
 app.use(['/api', '/auth'], persistence, loadUser);
 app.use(authRouter);
+// TEMPORAL: diagnóstico del mapa de ER:LC (sin datos personales).
+app.get('/api/erlc-map-diag', async (_req, res) => { try { const { mapDiag } = await import('./src/erlc.js'); res.set('Cache-Control', 'no-store').json(await mapDiag()); } catch (e) { res.status(500).json({ error: String(e.message || e) }); } });
 app.use('/api', api);
 // En Vercel la carpeta public/ la sirve directamente su CDN.
 app.use(express.static(path.join(root, 'public'), { index: 'index.html' }));
