@@ -269,9 +269,57 @@ const STEPS = [
   ['plug', 'Pégala aquí abajo', 'Pulsa <b>Conectar</b>: la tablet la prueba con ER:LC al momento y, si es buena, ya está.'],
 ];
 
+/** Tarjeta del puente de comandos: solo le llega al propietario principal. Nunca enseña IPs. */
+const bridgeCard = (b) => html`
+  <div class="card mt br-card">
+    <div class="card-head"><h2>${icon('terminal')} Puente de comandos</h2>
+      <span class="br-state ${b.configured ? (b.online ? 'on' : 'off') : ''}">${b.configured ? (b.online ? html`<span class="live-dot"></span> Encendido` : 'Apagado') : 'Sin poner'}</span></div>
+    <div class="cx-kicker">${icon('lock', 'i-sm')} Solo lo ves tú (propietario principal). Ni los moderadores ni nadie más.</div>
+    <p class="br-intro">ER:LC solo acepta comandos (<b>:h</b>, <b>:pm</b>, <b>:kick</b>...) que lleguen desde una <b>IP de confianza</b>, y la tablet no tiene IP fija.
+      El puente es un programita para tu PC con Windows: recoge los comandos de la tablet y los manda a ER:LC desde tu conexión. No hay que abrir puertos ni instalar nada.</p>
+    <ol class="cx-steps">
+      <li><span class="cx-n">1</span><div><b>${icon('download', 'i-sm')} Descarga el puente</b><span>Pulsa el botón de abajo. Es un archivo <b>puente-erlc.bat</b> con un código secreto: <b>no lo compartas</b>.</span></div></li>
+      <li><span class="cx-n">2</span><div><b>${icon('terminal', 'i-sm')} Ábrelo con doble clic</b><span>Si Windows avisa, pulsa «Más información» → «Ejecutar de todas formas». La ventana te dice tu IP <b>solo a ti, en tu pantalla</b>.</span></div></li>
+      <li><span class="cx-n">3</span><div><b>${icon('shield', 'i-sm')} Pon esa IP como IP de confianza</b><span>En <b>api.erlc.gg/server-owners</b> → tu servidor → IP de confianza (Trusted IP). Se hace una vez (otra vez si tu IP cambia).</span></div></li>
+      <li><span class="cx-n">4</span><div><b>${icon('gamepad', 'i-sm')} Déjalo abierto</b><span>Mientras esté abierto, los comandos de la tablet funcionan. Si lo cierras, la tablet avisa de que el puente está apagado.</span></div></li>
+    </ol>
+    <div class="btn-row mt">
+      <button class="btn btn-primary" id="br-get">${icon('download', 'i-sm')} ${b.configured ? 'Descargar uno nuevo' : 'Descargar el puente'}</button>
+      ${b.configured ? html`<button class="btn" id="br-test">${icon('megaphone', 'i-sm')} Probar (aviso en el juego)</button>
+      <button class="btn btn-danger" id="br-off">${icon('trash', 'i-sm')} Quitar el puente</button>` : ''}
+    </div>
+    ${b.configured ? html`<p class="hint">Descargar uno nuevo invalida el anterior. Si tienes el antiguo abierto, ciérralo y abre el nuevo.</p>` : ''}
+    <div class="cx-safe">${icon('shield')}<div><b>Tu IP no sale de tu PC</b><span>La tablet no guarda ni enseña la IP de tu PC en ningún sitio. Solo guarda una huella del código del puente para saber que es el tuyo.</span></div></div>
+  </div>`;
+
 export async function connectView(el, _p, ctx) {
   el.innerHTML = loading();
   let c = await api('/erlc/connection');
+  const bindBridge = () => {
+    el.querySelector('#br-get')?.addEventListener('click', async () => {
+      if (c.bridge?.configured && !await confirmDialog({ title: '¿Descargar un puente nuevo?', message: 'El que tienes ahora dejará de funcionar. Cierra el antiguo y abre el nuevo.', confirmText: 'Descargar' })) return;
+      try {
+        const r = await post('/erlc/bridge', {});
+        const url = URL.createObjectURL(new Blob([r.content], { type: 'application/octet-stream' }));
+        const a = Object.assign(document.createElement('a'), { href: url, download: r.filename });
+        document.body.append(a); a.click(); a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 5000);
+        c.bridge = r.bridge;
+        toast('Puente descargado. Ábrelo con doble clic y déjalo abierto.', 'success', { iconName: 'download' });
+        draw();
+      } catch (err) { toast(err.message, 'error'); }
+    });
+    el.querySelector('#br-test')?.addEventListener('click', async (e) => {
+      e.target.disabled = true;
+      try { await post('/erlc/connection/ping', {}); toast('Aviso enviado por el puente: míralo dentro del juego.', 'success', { iconName: 'megaphone' }); }
+      catch (err) { toast(err.message, 'error'); }
+      try { c.bridge = await api('/erlc/bridge'); draw(); } catch { e.target.disabled = false; }
+    });
+    el.querySelector('#br-off')?.addEventListener('click', async () => {
+      if (!await confirmDialog({ title: '¿Quitar el puente?', message: 'Los comandos volverán a mandarse directamente desde la tablet (ER:LC los rechazará si no tiene IP de confianza).', confirmText: 'Quitar', danger: true })) return;
+      try { const r = await post('/erlc/bridge/delete', {}); c.bridge = r.bridge; toast('Puente quitado.', 'success'); draw(); } catch (err) { toast(err.message, 'error'); }
+    });
+  };
   const draw = () => {
     const live = c.connected && c.ok && c.server;
     el.innerHTML = html`
@@ -331,6 +379,8 @@ export async function connectView(el, _p, ctx) {
         </div>
       </div>
 
+      ${c.bridge ? bridgeCard(c.bridge) : ''}
+
       <div class="card mt">
         <div class="card-head"><h2>${icon('sparkles')} Qué hace la tablet con tu servidor</h2></div>
         <div class="cx-feats">
@@ -342,6 +392,7 @@ export async function connectView(el, _p, ctx) {
         </div>
       </div>`;
     bindCopy(el);
+    bindBridge();
     const form = el.querySelector('#cx-form'), msg = el.querySelector('#cx-msg');
     // Campo de texto normal tapado con CSS (no type="password"): así el gestor de contraseñas del
     // navegador no lo confunde con un inicio de sesión ni mete la contraseña de Discord u otra web.

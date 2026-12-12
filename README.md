@@ -127,6 +127,10 @@ Lo hace cualquiera de **Moderadores** (moderadores y dueños) desde la propia ta
 
 Desde ahí también puedes probar la conexión, mandar un aviso de prueba al juego, cambiar la clave o desconectar. La clave se guarda en el servidor de la tablet y nunca se envía al navegador (solo se ven sus 4 últimos caracteres). Si prefieres, también vale la variable `ERLC_SERVER_KEY` en Vercel; la que pongas en la tablet manda. Opcional: `ERLC_API_BASE` cambia la dirección de la API (por defecto `https://api.erlc.gg/v1` y, si falla, `https://api.policeroleplay.community/v1`).
 
+### Puente de comandos (IP de confianza)
+
+ER:LC solo acepta comandos (`:h`, `:pm`, `:kick`...) desde una **IP de confianza**, y Vercel no tiene IP fija. En **Conectar ER:LC** el **propietario principal** (solo él ve esa tarjeta) descarga `puente-erlc.bat`: un programa para Windows (PowerShell, sin instalar nada ni abrir puertos) que recoge los comandos de la tablet y los manda a ER:LC desde su PC. La ventana enseña la IP pública solo en ese PC, para ponerla en `api.erlc.gg/server-owners` como IP de confianza. La tablet no guarda ni enseña ninguna IP; del código secreto del puente solo guarda una huella. Mientras el puente está puesto, todos los comandos van por él; si el programa está cerrado, la tablet avisa de que el puente está apagado. Descargar uno nuevo invalida el anterior.
+
 ### Novedades del servidor de ER:LC (staff y servicios)
 
 - **Botón de pánico** (policía, bomberos/sanitarios y hospital): en el MDT y en *Modo juego*. Suena en las tablets de todos los servicios con la calle y el código postal del juego, y sale en rojo en el mapa hasta que alguien lo marca como resuelto.

@@ -9,6 +9,7 @@
 // se sigue mostrando lo último que se supo (marcado como «sin conexión»).
 
 import { db } from './db.js';
+import { bridgeConfigured, sendViaBridge } from './bridge.js';
 
 const env = process.env;
 const SETTING = 'erlc_server_key';
@@ -21,6 +22,8 @@ const BASES = () => (env.ERLC_API_BASE ? [env.ERLC_API_BASE] : ['https://api.erl
   .map((b) => b.replace(/\/+$/, ''));
 
 export const erlcConfigured = () => !!key();
+/** Dirección de la API v1 (para el programa del puente). */
+export const apiBase = () => BASES()[0];
 
 /** De dónde sale la clave en uso: 'panel', 'env' o null. Nunca se devuelve la clave. */
 export function keyInfo() {
@@ -66,6 +69,7 @@ const API_CODES = {
   2003: ['bad_key', 'ER:LC no acepta la clave global de la API.'], 2004: ['bad_key', 'ER:LC ha bloqueado esta clave del servidor. Genera una nueva.'],
   3001: ['invalid', 'ER:LC no entiende ese comando. Revisa cómo está escrito (ej: :h Hola a todos).'],
   3002: ['offline', 'El servidor de ER:LC está vacío o apagado: los comandos solo funcionan con alguien dentro.'],
+  4000: ['ip', 'ER:LC solo acepta comandos desde una IP de confianza. El propietario principal tiene que encender el puente de comandos (Conectar ER:LC).'],
   4001: ['rate', MESSAGES.rate],
   4002: ['refused', 'ER:LC no deja usar ese comando desde fuera del juego.'],
   4003: ['refused', 'ER:LC ha bloqueado el mensaje por su texto (palabras no permitidas o enlaces).'],
@@ -113,6 +117,7 @@ async function call(path, { method = 'GET', body, key: useKey, version = 1 } = {
     const text = await res.text();
     let data = null;
     try { data = text ? JSON.parse(text) : null; } catch { data = text; }
+    if (method !== 'GET') return outcome(res.status, data, `${method} ${path}`, res.headers.get('retry-after'));
     if (res.status === 429) {
       const wait = Number(data?.retry_after ?? res.headers.get('retry-after') ?? 5);
       blockedUntil = Date.now() + Math.min(Math.max(wait, 1), 120) * 1000;
@@ -249,6 +254,33 @@ export async function bans() {
   return Object.entries(d).map(([id, name]) => ({ robloxId: Number(id) || id, name: String(name) }));
 }
 
+/** Lo que contesta ER:LC a una orden (directa o por el puente): devuelve los datos o lanza ErlcError. */
+function outcome(status, data, what, retryAfter) {
+  if (status === 429) {
+    const wait = Number(data?.retry_after ?? retryAfter ?? 5);
+    blockedUntil = Date.now() + Math.min(Math.max(wait, 1), 120) * 1000;
+    throw new ErlcError('rate', MESSAGES.rate, { retryAt: blockedUntil });
+  }
+  let ec = Number(data?.code);
+  if (!API_CODES[ec] && /allowlist|trusted ip/i.test(String(data?.message || ''))) ec = 4000;
+  if (ec && API_CODES[ec]) {
+    const [kind, msg] = API_CODES[ec];
+    if (kind !== 'bad_key') console.warn(`ER:LC ${what}: ${status} code ${ec} ${data?.message || ''}`);
+    if (kind === 'ip' && bridgeConfigured()) throw new ErlcError('ip', 'ER:LC no acepta la IP del PC del puente: el propietario principal tiene que ponerla como IP de confianza en ER:LC.');
+    throw new ErlcError(kind === 'ip' ? 'refused' : kind, msg);
+  }
+  if (status === 401 || status === 403) {
+    console.warn(`ER:LC ${what}: ${status} ${typeof data === 'string' ? data.slice(0, 200) : JSON.stringify(data)}`);
+    throw new ErlcError('refused', `ER:LC no ha dejado hacerlo${data?.message ? `: ${data.message}` : ` (error ${status})`}.`);
+  }
+  if (status === 422) throw new ErlcError('offline', MESSAGES.offline);
+  if (status < 200 || status >= 300) throw new ErlcError('down', data?.message ? `ER:LC: ${data.message}` : `${MESSAGES.down} (error ${status || 'sin conexión'})`);
+  lastOk = Date.now(); lastError = null;
+  return data;
+}
+
+const BRIDGE_OFF = 'El puente de comandos está apagado: el PC del propietario principal tiene que tener el programa del puente abierto.';
+
 // La API admite un comando cada pocos segundos: se espacian solos.
 let lastCommand = 0;
 const COMMAND_GAP = 5200;
@@ -262,7 +294,20 @@ export async function runCommand(command) {
     await new Promise((r) => setTimeout(r, wait));
   }
   lastCommand = Date.now();
-  await call('/server/command', { method: 'POST', body: { command: cmd } });
+  if (bridgeConfigured()) {
+    // ER:LC solo acepta órdenes desde una IP de confianza: van por el PC del propietario.
+    const k = key();
+    if (!k) throw new ErlcError('no_key', MESSAGES.no_key);
+    let r;
+    try { r = await sendViaBridge(cmd, k); } catch { throw new ErlcError('bridge_off', BRIDGE_OFF); }
+    if (r) {
+      let data = null;
+      try { data = r.body ? JSON.parse(r.body) : null; } catch { data = r.body; }
+      outcome(r.status, data, 'POST /server/command (puente)');
+    }
+  } else {
+    await call('/server/command', { method: 'POST', body: { command: cmd } });
+  }
   // Lo que cambia con un comando se vuelve a pedir la próxima vez.
   cache.delete('/server/players'); cache.delete('/server/commandlogs');
   return true;

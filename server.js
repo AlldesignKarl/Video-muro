@@ -9,6 +9,7 @@ import { api } from './src/api/index.js';
 import { robloxAvatar } from './src/roblox.js';
 import { logo } from './src/logos.js';
 import { longPoll } from './src/events.js';
+import { bridgePoll } from './src/bridge.js';
 
 const root = path.dirname(fileURLToPath(import.meta.url));
 const app = express();
@@ -63,6 +64,8 @@ app.get('/erlc-maps/:file', async (req, res) => {
 });
 // Los avisos van aparte: la petición espera a que llegue algo sin bloquear al resto.
 app.get('/api/events', longPoll);
+// El puente de comandos de ER:LC (programa en el PC del propietario) espera aquí sus comandos.
+app.post('/api/bridge/poll', (req, res) => bridgePoll(req, res).catch((err) => { console.error('Puente:', err); if (!res.headersSent) res.status(500).json({ error: 'Error interno' }); }));
 // El mapa en directo se pide cada segundo y medio: se trae de ER:LC antes de entrar en la cola de la base
 // de datos, para no tenerla parada mientras ER:LC contesta (luego la ruta lo coge de la caché).
 app.get('/api/erlc/map', async (req, _res, next) => {

@@ -7,7 +7,9 @@ import { avatarUrl, HttpError, asyncRoute, bad } from '../util.js';
 import { officerLabel, personSummary } from './common.js';
 import { syncWatch, recordPositions, trailOf } from './watch.js';
 import { sendTo, toPanic } from '../events.js';
-import { erlcConfigured, serverStatus, vehicles, logs, bans, runCommand, clean, health, ErlcError, teamOf, TEAMS, keyInfo, setPanelKey, testKey, liveMap, clearCache as _resetCache, mapMeta } from '../erlc.js';
+import { erlcConfigured, serverStatus, vehicles, logs, bans, runCommand, clean, health, ErlcError, teamOf, TEAMS, keyInfo, setPanelKey, testKey, liveMap, clearCache as _resetCache, mapMeta, apiBase } from '../erlc.js';
+import { bridgeInfo, createBridge, deleteBridge, bridgeScript } from '../bridge.js';
+import { settings } from '../config.js';
 
 export const erlc = express.Router();
 erlc.use(requireAuth, requireRegistered);
@@ -27,6 +29,8 @@ const need = (test, msg) => (req, _res, next) => (test(req.perms) ? next() : nex
 const serviceOnly = need((p) => p.police || p.emergency || p.tow || p.hospital || p.admin, 'Solo para servicios y administración.');
 const policeOrAdmin = need((p) => p.police || p.admin, 'Solo para la policía y la administración.');
 const adminOnly = need((p) => p.admin, 'Solo para la administración.');
+// El puente de comandos (va desde el PC de alguien): solo el propietario principal lo ve y lo cambia.
+const realMainOwnerOnly = need((p) => p.mainOwner, 'Solo el propietario principal.');
 // Conectar la tablet con el servidor: los que están en Moderadores (moderadores y dueños).
 const mainOwnerOnly = need((p) => p.admin, 'Solo los moderadores pueden conectar el servidor de ER:LC.');
 
@@ -292,7 +296,30 @@ const connectionInfo = async (probe = true, fresh = false) => {
   return out;
 };
 
-erlc.get('/connection', mainOwnerOnly, async (req, res) => res.json(await connectionInfo(true, req.query.probe === '1')));
+erlc.get('/connection', mainOwnerOnly, async (req, res) => {
+  const out = await connectionInfo(true, req.query.probe === '1');
+  if (req.perms.mainOwner) out.bridge = bridgeInfo();
+  res.json(out);
+});
+
+/* ---------- Puente de comandos (solo el propietario principal) ---------- */
+erlc.get('/bridge', realMainOwnerOnly, (_req, res) => res.json(bridgeInfo()));
+
+// Crea un código nuevo y devuelve el programa para Windows con él dentro (el anterior deja de valer).
+erlc.post('/bridge', realMainOwnerOnly, (req, res) => {
+  const token = createBridge(req.user.id);
+  const tabletUrl = (settings.baseUrl || `${req.protocol}://${req.get('host')}`).replace(/\/+$/, '');
+  log(req.user, 'erlc_puente', null, 'Puente de comandos creado');
+  res.locals.saveNow = true;
+  res.json({ ok: true, filename: 'puente-erlc.bat', content: bridgeScript({ tabletUrl, token, apiBase: apiBase() }), bridge: bridgeInfo() });
+});
+
+erlc.post('/bridge/delete', realMainOwnerOnly, (req, res) => {
+  deleteBridge();
+  log(req.user, 'erlc_puente', null, 'Puente de comandos quitado');
+  res.locals.saveNow = true;
+  res.json({ ok: true, bridge: bridgeInfo() });
+});
 
 erlc.post('/connection', mainOwnerOnly, async (req, res) => {
   const k = String(req.body?.key || '').trim();
