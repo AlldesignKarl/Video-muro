@@ -3,12 +3,18 @@
 import express from 'express';
 import { db, q, log, rpName } from '../db.js';
 import { requireAuth, requireRegistered } from '../auth.js';
-import { avatarUrl, HttpError } from '../util.js';
+import { avatarUrl, HttpError, asyncRoute } from '../util.js';
 import { officerLabel, personSummary } from './common.js';
-import { erlcConfigured, serverStatus, vehicles, logs, bans, runCommand, clean, health, ErlcError, teamOf, TEAMS } from '../erlc.js';
+import { erlcConfigured, serverStatus, vehicles, logs, bans, runCommand, clean, health, ErlcError, teamOf, TEAMS, keyInfo, setPanelKey, testKey } from '../erlc.js';
 
 export const erlc = express.Router();
 erlc.use(requireAuth, requireRegistered);
+// Todas las rutas de aquí esperan a ER:LC: los errores de las asíncronas van al manejador de errores
+// (con Express 4, un error en una función async tumbaría el servidor).
+for (const m of ['get', 'post']) {
+  const orig = erlc[m].bind(erlc);
+  erlc[m] = (path, ...fns) => orig(path, ...fns.map((f) => (f.constructor.name === 'AsyncFunction' ? asyncRoute(f) : f)));
+}
 
 const fail = (res, e) => {
   if (!(e instanceof ErlcError)) throw e;
@@ -19,6 +25,8 @@ const need = (test, msg) => (req, _res, next) => (test(req.perms) ? next() : nex
 const serviceOnly = need((p) => p.police || p.emergency || p.tow || p.hospital || p.admin, 'Solo para servicios y administración.');
 const policeOrAdmin = need((p) => p.police || p.admin, 'Solo para la policía y la administración.');
 const adminOnly = need((p) => p.admin, 'Solo para la administración.');
+// Conectar la tablet con el servidor: solo el propietario principal.
+const mainOwnerOnly = need((p) => p.mainOwner, 'Solo el propietario del servidor puede ver esto.');
 
 /** Une cada jugador del servidor con su ficha de la tablet (por el usuario de Roblox). */
 function linkPlayers(players) {
@@ -106,6 +114,55 @@ erlc.post('/pm', policeOrAdmin, async (req, res) => {
   try {
     await runCommand(`:pm ${u.roblox} ${who} ${msg}`);
     log(req.user, 'erlc_mensaje', u, msg);
+    res.json({ ok: true });
+  } catch (e) { fail(res, e); }
+});
+
+/* ---------- Conexión (solo el propietario principal) ---------- */
+const connectionInfo = async (probe = true) => {
+  const info = keyInfo();
+  const by = info.updatedBy ? q.user(info.updatedBy) : null;
+  const out = { connected: !!info.source, source: info.source, hint: info.hint, updatedAt: info.updatedAt, updatedBy: by ? rpName(by) : null, health: health() };
+  if (probe && info.source) {
+    try { const st = await serverStatus(); out.server = { name: st.name, current: st.current, max: st.max, joinKey: st.joinKey, queue: st.queue, staffOnline: st.staffOnline, stale: st.stale }; out.ok = true; }
+    catch (e) { if (!(e instanceof ErlcError)) throw e; out.ok = false; out.code = e.code; out.error = e.message; }
+  }
+  return out;
+};
+
+erlc.get('/connection', mainOwnerOnly, async (_req, res) => res.json(await connectionInfo()));
+
+erlc.post('/connection', mainOwnerOnly, async (req, res) => {
+  const k = String(req.body?.key || '').trim();
+  if (!k) throw new HttpError(400, 'Pega la clave del servidor (Server Key).');
+  if (k.length < 10 || k.length > 200 || /\s/.test(k)) throw new HttpError(400, 'Esa clave no parece buena: cópiala entera, sin espacios.');
+  let server = null, warning = null;
+  try { server = await testKey(k); }
+  catch (e) {
+    if (!(e instanceof ErlcError)) throw e;
+    if (e.code === 'bad_key') throw new HttpError(400, 'ER:LC dice que esa clave no es válida. Revisa que sea la «Server Key» de tu servidor privado (o genera una nueva) y pégala otra vez.');
+    // Apagado, límite o sin respuesta: la clave se guarda igual y se probará luego.
+    warning = e.code === 'offline' ? 'Clave guardada. Tu servidor está apagado ahora mismo: en cuanto lo enciendas aparecerá en directo.' : `Clave guardada, pero ahora mismo no se ha podido comprobar (${e.message}).`;
+  }
+  setPanelKey(k, req.user.id);
+  log(req.user, 'erlc_conectar', null, server ? `Conectada a ${server.name}` : 'Clave guardada sin comprobar');
+  res.locals.saveNow = true;
+  res.json({ ok: true, server, warning, connection: await connectionInfo(false) });
+});
+
+erlc.post('/connection/delete', mainOwnerOnly, (req, res) => {
+  if (keyInfo().source !== 'panel') throw new HttpError(400, 'No hay ninguna clave puesta desde la tablet.');
+  setPanelKey(null);
+  log(req.user, 'erlc_desconectar', null, '');
+  res.locals.saveNow = true;
+  res.json({ ok: true, connection: keyInfo() });
+});
+
+erlc.post('/connection/ping', mainOwnerOnly, async (req, res) => {
+  if (!erlcConfigured()) throw new HttpError(400, 'Primero conecta la tablet con tu servidor.');
+  try {
+    await runCommand(':h La tablet de Castelldefels RP está conectada al servidor.');
+    log(req.user, 'erlc_comando', null, 'Aviso de prueba');
     res.json({ ok: true });
   } catch (e) { fail(res, e); }
 });

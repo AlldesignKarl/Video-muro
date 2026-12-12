@@ -1,19 +1,18 @@
 // Servidor privado de ER:LC dentro de la tablet: estado en vivo, jugadores, registros y comandos.
 import { state, api, post } from '../api.js';
-import { html, raw, icon, toast, emptyState, loading, modal, timeAgo, dateTime, debounce } from '../ui.js';
+import { html, raw, icon, toast, emptyState, loading, modal, timeAgo, dateTime, debounce, confirmDialog } from '../ui.js';
 
 const TEAM_ICON = { Civilian: 'user', Police: 'shield', Sheriff: 'star', Fire: 'flame', DOT: 'wrench', Jail: 'lock' };
 
-/** Aviso cuando la tablet aún no tiene la clave del servidor. */
+/** Aviso cuando la tablet aún no está conectada. Solo el propietario principal ve cómo conectarla. */
 export function notConnected({ compact = false } = {}) {
-  const admin = state.perms.admin;
-  return html`<div class="erlc-off ${compact ? 'compact' : ''}">
+  const me = state.perms.mainOwner;
+  return html`<div class="erlc-off ${compact ? 'compact' : ''} ${me ? 'clickable' : ''}" ${me ? raw('data-go="erlc/conectar"') : ''}>
     <div class="eo-ico">${icon('gamepad')}</div>
     <div class="grow">
-      <b>Servidor de ER:LC sin conectar</b>
-      <span>${admin
-        ? raw('Para conectarlo, el dueño pone la clave del servidor privado en la variable <code>ERLC_SERVER_KEY</code> (ER:LC → tu servidor → Ajustes → «API key»).')
-        : 'La administración todavía no ha conectado la tablet con el servidor del juego.'}</span>
+      <b>${me ? 'Conecta tu servidor de ER:LC' : 'Servidor de ER:LC sin conectar'}</b>
+      <span>${me ? 'Pega la clave de tu servidor privado y la tablet mostrará quién está jugando, en directo.' : 'El servidor del juego todavía no está conectado con la tablet.'}</span>
+      ${me ? html`<button type="button" class="btn btn-primary btn-sm mt" data-go="erlc/conectar">${icon('plug', 'i-sm')} Conectar mi servidor</button>` : ''}
     </div>
   </div>`;
 }
@@ -171,6 +170,7 @@ export async function adminErlcView(el, _p, ctx, adminTabs) {
   const health = await api('/erlc/health');
   const owner = state.perms.owner;
   body.innerHTML = html`
+    ${state.perms.mainOwner && status.configured ? html`<div class="flex mb" style="justify-content:flex-end"><button class="btn btn-sm" data-go="erlc/conectar">${icon('plug', 'i-sm')} Conexión con ER:LC</button></div>` : ''}
     ${!status.configured ? notConnected() : html`<div class="erlc-hero">${status.ok ? serverCard(status) : errorBox(status)}
       <div class="card">
         <div class="card-head"><h2>${icon('terminal')} Consola del servidor</h2><span class="muted">${owner ? 'Control total' : 'Moderador: :h, :m y :pm'}</span></div>
@@ -215,4 +215,103 @@ export async function adminErlcView(el, _p, ctx, adminTabs) {
   body.querySelectorAll('#ae-logs [data-k]').forEach((b) => { b.onclick = () => { kind = b.dataset.k; body.querySelectorAll('#ae-logs [data-k]').forEach((x) => x.classList.toggle('on', x === b)); loadLogs(); }; });
   await loadLogs();
   ctx.onEvent = null;
+}
+
+/* =========================================================
+   Conectar ER:LC (solo el propietario principal)
+   ========================================================= */
+const STEPS = [
+  ['gamepad', 'Abre ER:LC en Roblox', 'Entra en <b>tu servidor privado</b> (tienes que ser el dueño).'],
+  ['wrench', 'Ve a los ajustes del servidor', 'Abre el menú del servidor privado → <b>Settings</b> (Ajustes) y busca el apartado <b>API</b>.'],
+  ['star', 'Activa la API', 'Si no la tienes, hace falta el pack <b>«ER:LC API»</b> del servidor (se compra una vez dentro del juego).'],
+  ['key', 'Copia la «Server Key»', 'Pulsa para generar o ver la clave y cópiala <b>entera</b>. Si la has compartido sin querer, genera una nueva.'],
+  ['plug', 'Pégala aquí abajo', 'Pulsa <b>Conectar</b>: la tablet la prueba con ER:LC al momento y, si es buena, ya está.'],
+];
+
+export async function connectView(el, _p, ctx) {
+  el.innerHTML = loading();
+  let c = await api('/erlc/connection');
+  const draw = () => {
+    const live = c.connected && c.ok && c.server;
+    el.innerHTML = html`
+      <div class="cx-hero ${c.connected ? (c.ok === false ? 'warn' : 'on') : ''}">
+        <div class="cx-plug">${icon(c.connected ? 'gamepad' : 'plug')}</div>
+        <div class="grow">
+          <div class="cx-kicker">${icon('lock', 'i-sm')} Solo lo ves tú · propietario del servidor</div>
+          <h1>${c.connected ? (live ? 'Conectada a tu servidor' : 'Clave puesta') : 'Conecta la tablet con ER:LC'}</h1>
+          <p>${live ? html`<b>${c.server.name}</b> · ${c.server.current}/${c.server.max || '—'} jugando${c.server.joinKey ? html` · código <b class="mono">${c.server.joinKey}</b>` : ''}`
+            : c.connected ? (c.error || 'Comprobando...') : 'Sigue los pasos, pega la clave de tu servidor privado y listo. Nadie más de la tablet puede ver ni cambiar esto.'}</p>
+        </div>
+        <span class="cx-state">${c.connected ? (live ? html`<span class="live-dot"></span> En directo` : c.ok === false ? 'Sin respuesta' : 'Conectada') : 'Sin conectar'}</span>
+      </div>
+
+      <div class="cx-grid">
+        <div class="card">
+          <div class="card-head"><h2>${icon('list')} Cómo conseguir la clave</h2><span class="muted">2 minutos</span></div>
+          <ol class="cx-steps">${STEPS.map(([ic, t, d], i) => html`<li><span class="cx-n">${i + 1}</span><div><b>${icon(ic, 'i-sm')} ${t}</b><span>${raw(d)}</span></div></li>`)}</ol>
+        </div>
+
+        <div class="card">
+          <div class="card-head"><h2>${icon('key')} ${c.source === 'panel' ? 'Clave del servidor' : 'Pega la clave'}</h2>${c.hint ? html`<span class="pill pill-c mono" style="--c:#818cf8">${c.hint}</span>` : ''}</div>
+          ${c.source === 'env' ? html`<p class="hint" style="margin-top:0">Ahora mismo la clave viene de Vercel (ERLC_SERVER_KEY). Si pegas una aquí, manda la de la tablet.</p>` : ''}
+          ${c.source === 'panel' ? html`<p class="hint" style="margin-top:0">Puesta ${c.updatedBy ? `por ${c.updatedBy}` : ''} ${c.updatedAt ? timeAgo(c.updatedAt) : ''}. Por seguridad nunca se muestra entera.</p>` : ''}
+          <form id="cx-form" class="form" autocomplete="off">
+            <label class="field"><span>Server Key de ER:LC</span>
+              <div class="cx-key"><input class="input mono" name="key" type="password" autocomplete="off" spellcheck="false" placeholder="${c.connected ? 'Pega una clave nueva para cambiarla' : 'Pega aquí la clave'}" required><button type="button" class="icon-btn" id="cx-eye" title="Ver u ocultar">${icon('eye')}</button></div>
+            </label>
+            <button class="btn btn-primary btn-lg btn-block" id="cx-go">${icon('plug')} ${c.connected ? 'Cambiar y probar' : 'Conectar y probar'}</button>
+          </form>
+          <div id="cx-msg"></div>
+          ${c.connected ? html`<div class="btn-row mt">
+            <button class="btn" id="cx-test">${icon('refresh')} Probar conexión</button>
+            <button class="btn" id="cx-ping">${icon('megaphone')} Aviso de prueba en el juego</button>
+            ${c.source === 'panel' ? html`<button class="btn btn-danger" id="cx-off">${icon('trash')} Desconectar</button>` : ''}
+          </div>` : ''}
+          <div class="cx-safe">${icon('shield')}<div><b>Tu clave está a salvo</b><span>Se guarda en el servidor de la tablet y nunca llega al navegador de nadie, ni siquiera al tuyo. No la pegues en Discord ni se la pases a nadie: quien la tenga puede mandar comandos a tu servidor.</span></div></div>
+        </div>
+      </div>
+
+      <div class="card mt">
+        <div class="card-head"><h2>${icon('sparkles')} Qué hace la tablet con tu servidor</h2></div>
+        <div class="cx-feats">
+          ${[['users', 'Jugadores en directo', 'Quién está jugando, en qué equipo y con qué indicativo, con su nombre de rol.'],
+             ['home', 'Tarjeta en Inicio', 'Todos ven cuánta gente hay, la cola y el código para entrar.'],
+             ['shield', 'Ficha policial', 'La policía ve si alguien está jugando y con qué coche, y le puede escribir en el juego.'],
+             ['terminal', 'Consola y registros', 'Comandos (:h, :m, :pm...) y registros de entradas, muertes, comandos, llamadas al staff y baneos.']]
+            .map(([ic, t, d]) => html`<div class="cx-feat"><span>${icon(ic)}</span><b>${t}</b><p>${d}</p></div>`)}
+        </div>
+      </div>`;
+    bindCopy(el);
+    const form = el.querySelector('#cx-form'), msg = el.querySelector('#cx-msg');
+    el.querySelector('#cx-eye').onclick = () => { const i = form.key; i.type = i.type === 'password' ? 'text' : 'password'; el.querySelector('#cx-eye').innerHTML = String(icon(i.type === 'password' ? 'eye' : 'eyeoff')); };
+    form.onsubmit = async (e) => {
+      e.preventDefault();
+      const btn = el.querySelector('#cx-go'); btn.disabled = true; btn.innerHTML = String(html`${icon('refresh')} Probando con ER:LC...`);
+      msg.innerHTML = '';
+      try {
+        const r = await post('/erlc/connection', { key: form.key.value.trim() });
+        form.reset();
+        state.me.erlc = true;
+        toast(r.server ? `¡Conectada a ${r.server.name}!` : 'Clave guardada.', 'success', { iconName: 'gamepad' });
+        c = await api('/erlc/connection');
+        draw();
+        if (r.warning) el.querySelector('#cx-msg').innerHTML = String(html`<div class="form-info mt">${r.warning}</div>`);
+        ctx.onEvent?.('me');
+      } catch (err) {
+        msg.innerHTML = String(html`<div class="form-error mt">${err.message}</div>`);
+        btn.disabled = false; btn.innerHTML = String(html`${icon('plug')} Probar otra vez`);
+      }
+    };
+    el.querySelector('#cx-test')?.addEventListener('click', async () => { el.querySelector('#cx-test').disabled = true; c = await api('/erlc/connection'); draw(); toast(c.ok ? 'ER:LC responde bien.' : (c.error || 'ER:LC no responde.'), c.ok ? 'success' : 'error'); });
+    el.querySelector('#cx-ping')?.addEventListener('click', async (e) => {
+      e.currentTarget.disabled = true;
+      try { await post('/erlc/connection/ping', {}); toast('Aviso enviado: míralo dentro del juego.', 'success', { iconName: 'megaphone' }); } catch (err) { toast(err.message, 'error'); }
+      e.currentTarget.disabled = false;
+    });
+    el.querySelector('#cx-off')?.addEventListener('click', async () => {
+      if (!await confirmDialog({ title: '¿Desconectar ER:LC?', message: 'La tablet dejará de mostrar el servidor hasta que pegues otra clave.', confirmText: 'Desconectar', danger: true })) return;
+      try { await post('/erlc/connection/delete', {}); state.me.erlc = !!(await api('/erlc/connection')).connected; toast('Servidor desconectado.', 'success'); c = await api('/erlc/connection'); draw(); } catch (err) { toast(err.message, 'error'); }
+    });
+  };
+  draw();
 }

@@ -1,15 +1,20 @@
 // Conexión con el servidor privado de ER:LC (API oficial de Police Roleplay Community).
 //
-// Para activarla, el dueño del servidor privado pone su clave en la variable ERLC_SERVER_KEY
-// (en ER:LC: entra en tu servidor privado → Ajustes → busca «API key», hace falta el pack «ERLC API»).
+// Para activarla, el propietario principal pega la clave de su servidor privado en la pantalla
+// «Conectar ER:LC» de la tablet (solo la ve él). También vale la variable ERLC_SERVER_KEY; la del panel manda.
 // Opcional: ERLC_API_BASE para cambiar la dirección de la API y ERLC_GLOBAL_KEY si tienes clave global.
 //
 // La clave nunca sale del servidor: el navegador solo ve los datos ya preparados.
 // Todo va con caché corta para no pasarse de los límites de la API, y si ER:LC no responde
 // se sigue mostrando lo último que se supo (marcado como «sin conexión»).
 
+import { db } from './db.js';
+
 const env = process.env;
-const key = () => (env.ERLC_SERVER_KEY || env.ERLC_API_KEY || '').trim();
+const SETTING = 'erlc_server_key';
+const panelKey = () => { try { return db.prepare('SELECT value FROM app_settings WHERE key = ?').get(SETTING)?.value || ''; } catch { return ''; } };
+const envKey = () => (env.ERLC_SERVER_KEY || env.ERLC_API_KEY || '').trim();
+const key = () => panelKey() || envKey();
 const globalKey = () => (env.ERLC_GLOBAL_KEY || '').trim();
 // La API cambió de dominio (api.erlc.gg); si falla se prueba el antiguo.
 const BASES = () => (env.ERLC_API_BASE ? [env.ERLC_API_BASE] : ['https://api.erlc.gg/v1', 'https://api.policeroleplay.community/v1'])
@@ -17,12 +22,38 @@ const BASES = () => (env.ERLC_API_BASE ? [env.ERLC_API_BASE] : ['https://api.erl
 
 export const erlcConfigured = () => !!key();
 
+/** De dónde sale la clave en uso: 'panel', 'env' o null. Nunca se devuelve la clave. */
+export function keyInfo() {
+  const row = (() => { try { return db.prepare('SELECT value, updated_at, updated_by FROM app_settings WHERE key = ?').get(SETTING); } catch { return null; } })();
+  const k = key();
+  return {
+    source: row?.value ? 'panel' : envKey() ? 'env' : null,
+    hint: k ? `••••${k.slice(-4)}` : null,
+    updatedAt: row?.updated_at || null, updatedBy: row?.updated_by || null,
+  };
+}
+
+/** Guarda (o borra con null) la clave del panel y olvida lo que se sabía del servidor anterior. */
+export function setPanelKey(value, by) {
+  if (value == null) db.prepare('DELETE FROM app_settings WHERE key = ?').run(SETTING);
+  else db.prepare(`INSERT INTO app_settings (key, value, updated_at, updated_by) VALUES (?, ?, ?, ?)
+    ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at, updated_by = excluded.updated_by`)
+    .run(SETTING, value, Date.now(), by || null);
+  cache.clear(); blockedUntil = 0; lastError = null; lastOk = 0;
+}
+
+/** Prueba una clave contra ER:LC sin guardarla. Devuelve el servidor o lanza ErlcError. */
+export async function testKey(k) {
+  const data = await call('/server', { key: k });
+  return { name: clean(data?.Name, 80) || 'Servidor privado', current: Number(data?.CurrentPlayers) || 0, max: Number(data?.MaxPlayers) || 0, joinKey: clean(data?.JoinKey, 20) };
+}
+
 export class ErlcError extends Error {
   constructor(code, message, extra = {}) { super(message); this.code = code; Object.assign(this, extra); }
 }
 
 const MESSAGES = {
-  no_key: 'La tablet todavía no está conectada a tu servidor de ER:LC (falta la clave ERLC_SERVER_KEY).',
+  no_key: 'La tablet todavía no está conectada al servidor de ER:LC.',
   bad_key: 'ER:LC no acepta la clave del servidor. Genera una nueva en los ajustes del servidor privado y cámbiala.',
   offline: 'El servidor privado de ER:LC está apagado o vacío ahora mismo.',
   rate: 'ER:LC pide esperar un momento antes de volver a preguntar.',
@@ -34,8 +65,9 @@ let blockedUntil = 0;
 const cache = new Map();
 let lastOk = 0, lastError = null;
 
-async function call(path, { method = 'GET', body } = {}) {
-  if (!key()) throw new ErlcError('no_key', MESSAGES.no_key);
+async function call(path, { method = 'GET', body, key: useKey } = {}) {
+  const k = useKey || key();
+  if (!k) throw new ErlcError('no_key', MESSAGES.no_key);
   if (Date.now() < blockedUntil) throw new ErlcError('rate', MESSAGES.rate, { retryAt: blockedUntil });
   const bases = BASES();
   let lastNetErr = null;
@@ -46,7 +78,7 @@ async function call(path, { method = 'GET', body } = {}) {
       res = await fetch(`${bases[i]}${path}`, {
         method,
         headers: {
-          'Server-Key': key(), Accept: 'application/json',
+          'Server-Key': k, Accept: 'application/json',
           ...(globalKey() ? { Authorization: globalKey() } : {}),
           ...(body ? { 'Content-Type': 'application/json' } : {}),
         },

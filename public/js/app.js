@@ -566,6 +566,7 @@ const ROUTES = [
   { path: 'admin', title: 'Panel de Administración', view: A.usersView, perm: 'admin', zone: '#f2b84b' },
   { path: 'admin/equipo', title: 'Administración · Moderadores', view: A.teamView, perm: 'admin', zone: '#f2b84b' },
   { path: 'admin/registro', title: 'Administración · Registro', view: A.logsView, perm: 'admin', zone: '#f2b84b' },
+  { path: 'erlc/conectar', title: 'Conectar ER:LC', view: ER.connectView, perm: 'mainOwner', zone: '#818cf8' },
   { path: 'admin/erlc', title: 'Administración · Servidor ER:LC', view: A.erlcView, perm: 'admin', zone: '#f2b84b' },
   { path: 'admin/discord', title: 'Administración · Discord', view: A.discordView, perm: 'owner', zone: '#f2b84b' },
 ];
@@ -656,7 +657,7 @@ function renderShell() {
           ${navItem('inicio', 'Inicio', 'home', '#7c9bff')}
           ${navItem('mensajes', 'Mensajes', 'message', '#34d399', { end: html`<span id="nav-msgs"></span>` })}
           ${navItem('anuncios', 'Anuncios', 'megaphone', '#f472b6')}
-          ${navItem('servidor', 'Servidor ER:LC', 'gamepad', '#818cf8', { end: html`<span id="nav-erlc"></span>` })}
+          ${me.erlc || p.mainOwner ? navItem('servidor', 'Servidor ER:LC', 'gamepad', '#818cf8', { end: html`<span id="nav-erlc"></span>` }) : ''}
           <div class="nav-sec">Ciudadano</div>
           ${navItem('dni', 'DNI', 'id', '#7c9bff')}
           ${navItem('banco', 'Banco', 'bank', '#22c55e')}
@@ -675,6 +676,7 @@ function renderShell() {
           ${p.tow ? navItem('taller', 'Zona Grúa', 'logo:mapfre', '#a855f7') : ''}
           ${p.joint ? navItem('conjunta', 'Radio conjunta', 'radio', '#14b8a6') : ''}
           ${p.admin ? html`<div class="nav-sec">Administración</div>${navItem('admin', 'Panel de Administración', 'crown', '#f2b84b', { end: p.owner ? html`<span class="pill pill-gold">${p.mainOwner ? 'Dueño' : 'Control total'}</span>` : '' })}` : ''}
+          ${p.mainOwner ? navItem('erlc/conectar', 'Conectar ER:LC', 'plug', '#818cf8', { end: me.erlc ? html`<span class="pill pill-ok">Conectado</span>` : html`<span class="pill pill-warn">Sin conectar</span>` }) : ''}
           ${me.chars?.slots > 1 || me.chars?.count > 1 ? html`<div class="nav-sec">Personajes</div>${navItem('personajes', 'Mis personajes', 'users', '#e879f9', { end: html`<span class="pill pill-pj">PJ ${me.chars.slot}/${me.chars.slots}</span>` })}` : ''}
         </nav>
         <div class="drawer-foot"><a class="nav-item" id="logout"><span class="nav-ico" style="--c:#ef4444">${icon('logout')}</span>Cerrar sesión</a></div>

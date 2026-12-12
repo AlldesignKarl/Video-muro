@@ -3,6 +3,7 @@ import { state, api } from '../api.js';
 import { html, icon, money, timeAgo, duration } from '../ui.js';
 import { serverCard, bindCopy } from './erlc.js';
 import { factionIcon } from './common.js';
+import { appIcon as drawnIcon } from '../appicons.js';
 
 const greeting = () => {
   const h = new Date().getHours();
@@ -17,7 +18,7 @@ export function appsFor(me, p) {
     ['banco', 'Banco', 'bank', '#22c55e', '#15803d', me.salary?.available && me.salary.amount > 0 ? '1' : ''],
     ['mensajes', 'Mensajes', 'message', '#34d399', '#059669', me.unreadMessages || ''],
     ['anuncios', 'Anuncios', 'megaphone', '#f472b6', '#be185d'],
-    ['servidor', 'ER:LC', 'gamepad', '#818cf8', '#3730a3'],
+    ...(me.erlc || p.mainOwner ? [['servidor', 'ER:LC', 'gamepad', '#818cf8', '#3730a3']] : []),
     ['empleo', 'Empleo', 'briefcase', '#c084fc', '#7e22ce'],
     ['multas', 'Multas', 'receipt', '#fbbf24', '#b45309', me.unpaid ? '!' : ''],
     ['vehiculos', 'Vehículos', 'car', '#38bdf8', '#0369a1'],
@@ -34,13 +35,18 @@ export function appsFor(me, p) {
   if (p.hospital) service.push(['hv', 'Panel HV', 'stetho', '#34d399', '#065f46']);
   if (p.joint) service.push(['conjunta', 'Radio', 'radio', '#2dd4bf', '#0f766e']);
   if (p.admin) service.push(['admin', 'Admin', 'crown', '#fcd34d', '#a16207']);
+  if (p.mainOwner) service.push(['erlc/conectar', 'Conectar', 'plug', '#818cf8', '#3730a3', me.erlc ? '' : '!']);
   return { apps, service };
 }
 
-const appIcon = ([path, label, ic, c1, c2, badge]) => html`<button class="app-ico" data-go="${path}" style="--a:${c1};--b:${c2}">
-  <span class="ai-tile ${String(ic).startsWith('logo:') ? 'logo' : ''}">${icon(ic)}${badge ? html`<em>${badge}</em>` : ''}</span>
+const appIcon = ([path, label, ic, c1, c2, badge]) => {
+  const logo = String(ic).startsWith('logo:');
+  const drawn = logo ? null : drawnIcon(path);
+  return html`<button class="app-ico" data-go="${path}" style="--a:${c1};--b:${c2}">
+  <span class="ai-tile ${logo ? 'logo' : drawn ? 'drawn' : ''}">${drawn || icon(ic)}${badge ? html`<em>${badge}</em>` : ''}</span>
   <span class="ai-label">${label}</span>
 </button>`;
+};
 
 export async function homeView(el, _p, ctx) {
   const me = state.me, p = state.perms;
@@ -49,7 +55,7 @@ export async function homeView(el, _p, ctx) {
   const s = me.salary;
   const now = new Date();
   el.innerHTML = html`
-    <section class="home-hero">
+    <section class="home-hero ${me.erlc || p.mainOwner ? '' : 'solo'}">
       <div class="hh-main">
         <div class="hh-date">${now.toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long' })}</div>
         <h1>${greeting()}, <span>${me.name.split(' ')[0]}</span></h1>
@@ -62,7 +68,7 @@ export async function homeView(el, _p, ctx) {
         </div>
         ${me.wanted ? html`<div class="hh-alert">${icon('target')} Tienes una orden de busca y captura${me.wantedReason ? `: ${me.wantedReason}` : ''}</div>` : ''}
       </div>
-      <div class="hh-side" id="home-erlc">${me.erlc ? html`<div class="erlc-card skeleton"></div>` : serverCard({ configured: false }, { compact: true })}</div>
+      ${me.erlc || p.mainOwner ? html`<div class="hh-side" id="home-erlc">${me.erlc ? html`<div class="erlc-card skeleton"></div>` : serverCard({ configured: false }, { compact: true })}</div>` : ''}
     </section>
 
     <section class="home-sec">
@@ -108,7 +114,11 @@ export async function homeView(el, _p, ctx) {
   const loadServer = async () => {
     if (!me.erlc) return;
     const box = el.querySelector('#home-erlc'); if (!box) return;
-    try { box.innerHTML = String(serverCard(await api('/erlc/status'), { compact: true })); bindCopy(box); } catch { box.innerHTML = ''; }
+    try {
+      const d = await api('/erlc/status');
+      if (!d.configured && !p.mainOwner) { box.remove(); el.querySelector('.home-hero')?.classList.add('solo'); return; }
+      box.innerHTML = String(serverCard(d, { compact: true })); bindCopy(box);
+    } catch { box.innerHTML = ''; }
   };
   loadServer();
   const timer = setInterval(loadServer, 30000);

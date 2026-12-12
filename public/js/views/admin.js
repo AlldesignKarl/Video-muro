@@ -13,7 +13,7 @@ const adminTabs = (active) => tabs([
   { key: 'admin', label: 'Jugadores', icon: 'users' },
   { key: 'admin/equipo', label: 'Moderadores', icon: 'key' },
   { key: 'admin/registro', label: 'Registro de actividad', icon: 'list' },
-  { key: 'admin/erlc', label: 'Servidor ER:LC', icon: 'gamepad' },
+  ...(state.me.erlc || state.perms.mainOwner ? [{ key: 'admin/erlc', label: 'Servidor ER:LC', icon: 'gamepad' }] : []),
   ...(state.perms.owner ? [{ key: 'admin/discord', label: 'Discord', icon: 'discord' }] : []),
 ], active);
 

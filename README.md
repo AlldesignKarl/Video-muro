@@ -12,7 +12,7 @@ Se entra con Discord y cada jugador tiene su DNI con su foto de perfil de Discor
 - **Consola de ER:LC** en el Panel de Administración: comandos al servidor (los moderadores solo `:h`, `:m` y `:pm`; el dueño, todos) y registros de entradas, muertes, comandos, llamadas al staff y baneados.
 - **Mensajes** entre ciudadanos: cada uno tiene su número de teléfono, chat en tiempo real con doble check de leído y búsqueda por nombre, DNI o número.
 - **Anuncios**: tablón con categorías (venta, compra, vehículos, inmuebles, empleo, servicios, eventos), precio, me gusta y botón para escribir al anunciante. Duran 7 días; máximo 3 a la vez.
-- **Diseño nuevo**: fondo aurora animado, tarjetas con brillo, iconos de apps y animaciones más suaves.
+- **Diseño nuevo**: fondo aurora animado, tarjetas, animaciones suaves e **iconos de apps dibujados a mano** (DNI, banco, mensajes, corcho de anuncios, mando de ER:LC, maletín, recibo, coche, diana, cruz roja, sirena, grúa...).
 
 **Ciudadanos** (menú de 3 rayas)
 - **DNI** con el diseño del DNI español actual (anverso y reverso, zona MRZ, chip, CAN). La foto es el **avatar de Roblox** del jugador (se comprueba que el usuario exista al sacarse el DNI); si no tiene, la de Discord. Se gira al pulsarlo.
@@ -113,11 +113,13 @@ Si en Vercel se queda corto el plan gratuito (muchas peticiones), el archivo `re
 
 ### Conectar tu servidor privado de ER:LC
 
-1. En ER:LC entra en tu servidor privado → **Ajustes (Settings)** → **API** y copia la **clave del servidor (Server Key)**. Hace falta tener el pack de API del servidor.
-2. En Vercel: proyecto → **Settings → Environment Variables** → añade `ERLC_SERVER_KEY` con esa clave (en el entorno donde está la tablet, *Preview*).
-3. Vuelve a desplegar. En *Panel de Administración → Servidor ER:LC* verás el servidor en directo.
+Lo hace el **propietario principal** desde la propia tablet (nadie más ve esta pantalla): menú → **Conectar ER:LC** (o el icono *Conectar* en Inicio).
 
-No compartas la clave con nadie: quien la tenga puede mandar comandos a tu servidor. Opcional: `ERLC_API_BASE` cambia la dirección de la API (por defecto `https://api.erlc.gg/v1` y, si falla, `https://api.policeroleplay.community/v1`) y `ERLC_GLOBAL_KEY` si tienes clave global.
+1. En ER:LC entra en tu servidor privado → **Settings (Ajustes)** → apartado **API** (hace falta el pack «ER:LC API» del servidor).
+2. Copia la **Server Key** entera.
+3. Pégala en la tablet y pulsa **Conectar y probar**: la tablet la comprueba con ER:LC al momento.
+
+Desde ahí también puedes probar la conexión, mandar un aviso de prueba al juego, cambiar la clave o desconectar. La clave se guarda en el servidor de la tablet y nunca se envía al navegador (solo se ven sus 4 últimos caracteres). Si prefieres, también vale la variable `ERLC_SERVER_KEY` en Vercel; la que pongas en la tablet manda. Opcional: `ERLC_API_BASE` cambia la dirección de la API (por defecto `https://api.erlc.gg/v1` y, si falla, `https://api.policeroleplay.community/v1`).
 
 ### Avisos en tiempo real
 
