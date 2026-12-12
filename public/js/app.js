@@ -21,6 +21,7 @@ import * as ER from './views/erlc.js';
 import * as MAP from './views/erlcmap.js';
 import * as GAME from './views/game.js';
 import * as SU from './views/support.js';
+import * as PU from './views/push.js';
 
 const root = document.getElementById('root');
 // Avisos en tiempo real: la tablet pregunta al servidor cada pocos segundos.
@@ -565,6 +566,7 @@ const ROUTES = [
   { path: 'armas', title: 'Licencias de armas', view: V.weaponsView },
   { path: 'carnet', title: 'Carnet de conducir', view: SU.carnetView, zone: '#38bdf8' },
   { path: 'soporte', title: 'Soporte', view: SU.supportView, zone: '#f2b84b' },
+  { path: 'avisos', title: 'Avisos al móvil', view: PU.pushView, zone: '#fb7185' },
   { path: 'soporte/:id', title: 'Soporte · Ticket', view: SU.supportView, zone: '#f2b84b' },
   { path: '112', title: 'Emergencias 112', view: C.emergencyView },
   { path: 'denuncias', title: 'Denuncias', view: DN.complaintsView, zone: '#2f6bff' },
@@ -714,6 +716,7 @@ function renderShell() {
           ${navItem('112', 'Emergencias 112', 'siren', '#ef4444')}
           ${navItem('grua', 'Llamar a la grúa', 'logo:mapfre', '#a855f7')}
           ${navItem('soporte', 'Soporte y sanciones', 'chat', '#f2b84b')}
+          ${navItem('avisos', 'Avisos al móvil', 'bell', '#fb7185')}
           ${p.joint || p.hospital ? html`<div class="nav-sec">Mi servicio</div>` : ''}
           ${p.hospital ? navItem('hv', 'Panel del hospital', 'stetho', '#10b981') : ''}
           ${p.police ? navItem('policia', 'Zona Policial', me.job.zone === 'police' && state.config.factions[me.job.faction]?.logo ? `logo:${state.config.factions[me.job.faction].logo}` : 'logo:cnp', '#2f6bff') : ''}
@@ -845,6 +848,13 @@ async function boot() {
     if (!state.me.registered) return renderRegister();
     connectEvents();
     renderShell();
+    // Avisos al móvil: el service worker los recibe; al tocar uno con la tablet abierta, va a su pantalla.
+    if ('serviceWorker' in navigator) {
+      PU.swRegistration();
+      navigator.serviceWorker.addEventListener('message', (e) => {
+        if (e.data?.type === 'open' && e.data.url) { const u = new URL(e.data.url, location.origin); if (u.hash) location.hash = u.hash; }
+      });
+    }
     const nh = !location.hash && nextHash();
     if (nh) history.replaceState(null, '', nh);
     if (!location.hash) history.replaceState(null, '', qs.has('full') && GAME.isService() && (state.me.erlc || state.perms.admin) ? '#/erlc/mapa' : '#/inicio');

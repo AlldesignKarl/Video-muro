@@ -127,6 +127,10 @@ Lo hace cualquiera de **Moderadores** (moderadores y dueños) desde la propia ta
 
 Desde ahí también puedes probar la conexión, mandar un aviso de prueba al juego, cambiar la clave o desconectar. La clave se guarda en el servidor de la tablet y nunca se envía al navegador (solo se ven sus 4 últimos caracteres). Si prefieres, también vale la variable `ERLC_SERVER_KEY` en Vercel; la que pongas en la tablet manda. Opcional: `ERLC_API_BASE` cambia la dirección de la API (por defecto `https://api.erlc.gg/v1` y, si falla, `https://api.policeroleplay.community/v1`).
 
+### Avisos al móvil
+
+Menú → **Avisos al móvil** (o la app *Avisos* en Inicio): cada persona activa en su móvil u ordenador las notificaciones del navegador (Web Push, gratis) y le llegan aunque tenga la tablet cerrada: **llamadas al 112** de su servicio, **botón de pánico**, **te asignan una llamada**, avisos del trabajo (citas del hospital, denuncias), staff (tickets, suplantaciones, licencias), **mensajes privados** y avisos personales (respuestas del staff, sanciones...). Cada tipo se puede apagar. Las claves VAPID se crean solas y se guardan en la base de datos; solo se aceptan direcciones de los servicios de avisos reales (Google, Apple, Mozilla, Microsoft). En iPhone hay que añadir la tablet a la pantalla de inicio (iOS 16.4 o más nuevo) y activarlos desde el icono.
+
 ### Puente de comandos (IP de confianza)
 
 ER:LC solo acepta comandos (`:h`, `:pm`, `:kick`...) desde una **IP de confianza**, y Vercel no tiene IP fija. En **Conectar ER:LC** el **propietario principal** (solo él ve esa tarjeta) descarga `puente-erlc.bat`: un programa para Windows (PowerShell, sin instalar nada ni abrir puertos) que recoge los comandos de la tablet y los manda a ER:LC desde su PC. La ventana enseña la IP pública solo en ese PC, para ponerla en `api.erlc.gg/server-owners` como IP de confianza. La tablet no guarda ni enseña ninguna IP; del código secreto del puente solo guarda una huella. Mientras el puente está puesto, todos los comandos van por él; si el programa está cerrado, la tablet avisa de que el puente está apagado. Descargar uno nuevo invalida el anterior.

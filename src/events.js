@@ -4,6 +4,7 @@ import { db } from './db.js';
 import { permsOf } from './perms.js';
 import { readOnly } from './store.js';
 import { sessionUser } from './auth.js';
+import { queuePush } from './push.js';
 
 const KEEP_MS = 15 * 60 * 1000;
 // Igual que COMMAND_RANK de los canales de cuerpo: desde el 4.º rango se es mando.
@@ -27,6 +28,8 @@ function push(type, data, audience) {
   db.prepare('INSERT INTO events (type, audience, data, created_at) VALUES (?, ?, ?, ?)')
     .run(type, audience, JSON.stringify(data ?? {}), now);
   db.prepare('DELETE FROM events WHERE created_at < ?').run(now - KEEP_MS);
+  // Y al móvil, a quien tenga activados los avisos (aunque tenga la tablet cerrada).
+  queuePush(type, data, audience);
 }
 
 /** Envía a un usuario concreto. */
@@ -52,7 +55,7 @@ export function disconnect(userId) {
   seen.delete(userId);
 }
 
-function canSee(audience, user, perms) {
+export function canSee(audience, user, perms) {
   if (audience === 'all') return true;
   if (audience === 'police') return perms.police;
   if (audience === 'joint') return perms.joint;

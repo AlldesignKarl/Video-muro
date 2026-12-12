@@ -1,6 +1,7 @@
 import { weapons, weaponRequests } from './weapons.js';
 import { support, staff } from './staff.js';
 import { driving } from './driving.js';
+import { push } from './push.js';
 import express from 'express';
 import { requireAuth } from '../auth.js';
 import { q } from '../db.js';
@@ -44,6 +45,7 @@ api.use(async (req, res, next) => {
 });
 
 api.get('/events', requireAuth, poll);
+api.use('/push', push);
 api.use('/', citizen);
 api.use('/', weapons);
 api.use('/', support);

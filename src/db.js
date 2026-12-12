@@ -267,6 +267,18 @@ CREATE TABLE IF NOT EXISTS section_state (
   updated_at INTEGER,
   PRIMARY KEY (corps, section)
 );
+CREATE TABLE IF NOT EXISTS push_subs (
+  endpoint TEXT PRIMARY KEY,
+  account_id TEXT NOT NULL,
+  p256dh TEXT NOT NULL,
+  auth TEXT NOT NULL,
+  prefs TEXT,
+  device TEXT,
+  created_at INTEGER NOT NULL,
+  last_ok INTEGER
+);
+CREATE INDEX IF NOT EXISTS push_subs_account ON push_subs(account_id);
+
 CREATE TABLE IF NOT EXISTS app_settings (
   key TEXT PRIMARY KEY,
   value TEXT,
