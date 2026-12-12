@@ -45,6 +45,8 @@ export const toSection = (corps, section, type, data) => push(type, data, `secti
 export const toJoint = (type, data) => push(type, data, 'joint');
 /** A la administración (staff/moderadores y propietarios). */
 export const toStaff = (type, data) => push(type, data, 'staff');
+/** Botón de pánico: policía, bomberos/sanitarios, hospital y administración. */
+export const toPanic = (type, data) => push(type, data, 'panic');
 /** Al expulsar a alguien: su tablet lo detecta en la siguiente consulta (sesión cerrada). */
 export function disconnect(userId) {
   seen.delete(userId);
@@ -55,6 +57,7 @@ function canSee(audience, user, perms) {
   if (audience === 'police') return perms.police;
   if (audience === 'joint') return perms.joint;
   if (audience === 'staff') return perms.admin;
+  if (audience === 'panic') return perms.police || perms.emergency || perms.hospital || perms.admin;
   if (audience.startsWith('user:')) return audience.slice(5) === user.id;
   if (audience.startsWith('service:')) return perms.services.includes(audience.slice(8));
   if (audience.startsWith('zone:')) return !!perms[audience.slice(5)];

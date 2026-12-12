@@ -76,6 +76,8 @@ function migrate() {
   if (!cols.has('char_slots')) conn.exec('ALTER TABLE users ADD COLUMN char_slots INTEGER NOT NULL DEFAULT 1');
   if (!cols.has('active_char')) conn.exec('ALTER TABLE users ADD COLUMN active_char TEXT');
   // auto_dni = 1: DNI creado solo al entrar con Discord; el jugador puede completar sus datos una vez.
+  // Carnet de conducir: cuándo aprobó el examen. Los personajes de antes del examen lo tienen convalidado.
+  if (!cols.has('license_since')) conn.exec('ALTER TABLE users ADD COLUMN license_since INTEGER');
   if (!cols.has('auto_dni')) conn.exec('ALTER TABLE users ADD COLUMN auto_dni INTEGER NOT NULL DEFAULT 0');
   conn.exec('CREATE INDEX IF NOT EXISTS users_account ON users(account_id)');
   // La Guardia Civil ya no existe en el servidor: sus agentes pasan a civiles y se borran sus secciones,
@@ -343,6 +345,100 @@ CREATE TABLE IF NOT EXISTS weapon_requests (
   license_id INTEGER, discord_message TEXT
 );
 
+-- Horas jugadas en el servidor de ER:LC (por usuario de Roblox), sacadas de las entradas y salidas.
+CREATE TABLE IF NOT EXISTS playtime (
+  name TEXT PRIMARY KEY,
+  display TEXT NOT NULL,
+  roblox_id INTEGER,
+  seconds INTEGER NOT NULL DEFAULT 0,
+  duty_seconds INTEGER NOT NULL DEFAULT 0,
+  sessions INTEGER NOT NULL DEFAULT 0,
+  online_since INTEGER,
+  last_seen INTEGER,
+  last_team TEXT
+);
+
+-- Alguien en un equipo de servicio del juego (policía, bomberos, grúa) sin ese puesto en la tablet.
+CREATE TABLE IF NOT EXISTS impersonations (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  name TEXT NOT NULL,
+  roblox_id INTEGER,
+  team TEXT NOT NULL,
+  user_id TEXT,
+  reason TEXT NOT NULL,
+  first_at INTEGER NOT NULL,
+  last_at INTEGER NOT NULL,
+  alerted_at INTEGER NOT NULL,
+  handled_at INTEGER, handled_by TEXT, handled_label TEXT
+);
+
+-- Botón de pánico de policía y sanitarios.
+CREATE TABLE IF NOT EXISTS panics (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  user_id TEXT NOT NULL,
+  label TEXT NOT NULL,
+  service TEXT,
+  x REAL, z REAL, street TEXT, postal TEXT,
+  created_at INTEGER NOT NULL,
+  resolved_at INTEGER, resolved_by TEXT, resolved_label TEXT
+);
+
+-- Unidades asignadas a las llamadas al 112 del juego (call_key = número + hora de la llamada).
+CREATE TABLE IF NOT EXISTS call_assignments (
+  call_key TEXT PRIMARY KEY,
+  call_number INTEGER NOT NULL,
+  units TEXT NOT NULL,
+  assigned_by TEXT NOT NULL,
+  assigned_label TEXT NOT NULL,
+  updated_at INTEGER NOT NULL
+);
+
+-- Examen teórico del carnet de conducir.
+CREATE TABLE IF NOT EXISTS driving_exams (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  questions TEXT NOT NULL,
+  started_at INTEGER NOT NULL,
+  finished_at INTEGER,
+  score INTEGER,
+  passed INTEGER
+);
+
+-- Sanciones del staff (avisos y warns) a una cuenta.
+CREATE TABLE IF NOT EXISTS sanctions (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  user_id TEXT NOT NULL,
+  char_id TEXT,
+  target_label TEXT,
+  type TEXT NOT NULL,
+  reason TEXT NOT NULL,
+  by_id TEXT NOT NULL,
+  by_label TEXT NOT NULL,
+  created_at INTEGER NOT NULL,
+  revoked_at INTEGER, revoked_by TEXT, revoked_label TEXT
+);
+
+-- Tickets de soporte: el jugador escribe y el staff contesta.
+CREATE TABLE IF NOT EXISTS tickets (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  user_id TEXT NOT NULL,
+  subject TEXT NOT NULL,
+  category TEXT NOT NULL,
+  status TEXT NOT NULL DEFAULT 'abierto',
+  created_at INTEGER NOT NULL,
+  updated_at INTEGER NOT NULL,
+  closed_at INTEGER, closed_by TEXT
+);
+CREATE TABLE IF NOT EXISTS ticket_messages (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  ticket_id INTEGER NOT NULL REFERENCES tickets(id) ON DELETE CASCADE,
+  user_id TEXT NOT NULL,
+  label TEXT NOT NULL,
+  staff INTEGER NOT NULL DEFAULT 0,
+  body TEXT NOT NULL,
+  created_at INTEGER NOT NULL
+);
+
 -- Operaciones gastadas en el almacén externo por mes (modo ahorro con Vercel Blob).
 CREATE TABLE IF NOT EXISTS store_usage (
   month TEXT PRIMARY KEY,
@@ -502,6 +598,12 @@ CREATE INDEX IF NOT EXISTS idx_vehicles_user ON vehicles(user_id);
 CREATE INDEX IF NOT EXISTS idx_weapons_user ON weapon_licenses(user_id);
 CREATE INDEX IF NOT EXISTS idx_weapon_req_user ON weapon_requests(user_id);
 CREATE INDEX IF NOT EXISTS idx_weapon_req_status ON weapon_requests(status);
+CREATE INDEX IF NOT EXISTS idx_imp_name ON impersonations(name, team);
+CREATE INDEX IF NOT EXISTS idx_panics_open ON panics(resolved_at);
+CREATE INDEX IF NOT EXISTS idx_exams_user ON driving_exams(user_id);
+CREATE INDEX IF NOT EXISTS idx_sanctions_user ON sanctions(user_id);
+CREATE INDEX IF NOT EXISTS idx_tickets_user ON tickets(user_id);
+CREATE INDEX IF NOT EXISTS idx_ticket_msgs ON ticket_messages(ticket_id);
 `;
 
 if (snapshot) removeFiles();

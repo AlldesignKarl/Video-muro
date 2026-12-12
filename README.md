@@ -25,6 +25,8 @@ Se entra con Discord y cada jugador tiene su DNI con su foto de perfil de Discor
 - **Multas y antecedentes**: ver y pagar multas, arrestos e incautaciones.
 - **Mis vehículos** (DGT): matricular hasta 6 vehículos con matrícula española aleatoria (250 €) o personalizada (1.500 €). La policía ve de quién es cada matrícula.
 - **Licencias de armas**: cada licencia autoriza **un arma concreta** del catálogo (Glock 17, Beretta M9, Remington 870...) y solo esa, con su número de licencia y número de serie. Edad mínima del personaje 21 años; no se puede sacar estando en busca y captura. **No se compran directamente**: se piden con el arma y el motivo, se reserva el precio y la solicitud sale en el canal de Discord de licencias con botones **Aceptar / Rechazar** (abren la tablet, donde el staff confirma con su cuenta; también en *Administración → Licencias de armas*). Al decidirse, el mensaje de Discord cambia de color y al ciudadano le llega el aviso; si se rechaza o la retira, se le devuelve el dinero.
+- **Carnet de conducir con examen**: los personajes nuevos se lo sacan en la PDA (app *Carnet*) con un examen tipo test de 10 preguntas al azar (aprueban con 8, 10 minutos, tasa de 150 €; si suspenden, esperan 15 min). Sin carnet no se pueden matricular vehículos y la policía lo ve como «Sin carnet». Los que ya tenían DNI antes del examen lo tienen convalidado.
+- **Soporte**: tickets al staff desde la PDA (dudas, reportar a un jugador, apelar una sanción, fallos) y *Mis sanciones* con los avisos y warns que le ha puesto el staff.
 - **Emergencias 112**: avisos a Policía, Bomberos o Sanitarios con ubicación y descripción.
 - **Llamar a la grúa**: aviso al Taller y Grúa eligiendo uno de tus vehículos, el motivo y la ubicación.
 - **Hospital de Viladecans**: tarjeta sanitaria (grupo sanguíneo, alergias, contacto de emergencia, donante), pedir cita por especialidad y ver el historial de informes médicos.
@@ -124,6 +126,15 @@ Lo hace cualquiera de **Moderadores** (moderadores y dueños) desde la propia ta
 3. Pégala en la tablet y pulsa **Conectar y probar**: la tablet la comprueba con ER:LC al momento.
 
 Desde ahí también puedes probar la conexión, mandar un aviso de prueba al juego, cambiar la clave o desconectar. La clave se guarda en el servidor de la tablet y nunca se envía al navegador (solo se ven sus 4 últimos caracteres). Si prefieres, también vale la variable `ERLC_SERVER_KEY` en Vercel; la que pongas en la tablet manda. Opcional: `ERLC_API_BASE` cambia la dirección de la API (por defecto `https://api.erlc.gg/v1` y, si falla, `https://api.policeroleplay.community/v1`).
+
+### Novedades del servidor de ER:LC (staff y servicios)
+
+- **Botón de pánico** (policía, bomberos/sanitarios y hospital): en el MDT y en *Modo juego*. Suena en las tablets de todos los servicios con la calle y el código postal del juego, y sale en rojo en el mapa hasta que alguien lo marca como resuelto.
+- **Asignar unidades a una llamada al 112 del juego** desde el mapa: se eligen (ordenadas por cercanía) y les llega un `:pm` en el juego y un aviso en la tablet.
+- **Rastro en el mapa**: en la ficha de un jugador del MDT, *Ver rastro* dibuja por dónde ha pasado los últimos 10 minutos.
+- **Horas jugadas** y **aviso de suplantación** (*Administración → Horas y suplantaciones*): horas de cada jugador en el servidor (y de servicio), y aviso al momento a los moderadores si alguien entra en Policía, Guardia Civil, Bomberos y SEM o Grúa sin ese puesto en la tablet (con botón para avisarle por privado en el juego).
+- **Sanciones y tickets** (*Administración → Sanciones / Tickets*): avisos, warns y sanciones graves en la ficha del jugador (le llega a la PDA, opcionalmente también un `:pm`), y contestar los tickets de soporte.
+- **Roles de Discord automáticos** (*Administración → Discord*, solo dueños): con un bot, la tablet pone y quita roles según el empleo de cada uno, si tiene DNI y si es moderador. El token del bot solo se escribe en la tablet y nunca se vuelve a mostrar.
 
 ### Avisos en tiempo real
 

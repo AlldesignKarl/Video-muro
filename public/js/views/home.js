@@ -23,12 +23,14 @@ export function appsFor(me, p) {
     ['juego', 'Modo juego', 'sparkles', '#a5b4fc', '#4338ca'],
     ['empleo', 'Empleo', 'briefcase', '#c084fc', '#7e22ce'],
     ['multas', 'Multas', 'receipt', '#fbbf24', '#b45309', me.unpaid ? '!' : ''],
+    ['carnet', 'Carnet', 'id', '#7dd3fc', '#0e7490', me.license?.has ? '' : '!'],
     ['vehiculos', 'Vehículos', 'car', '#38bdf8', '#0369a1'],
     ['armas', 'Armas', 'gun', '#60a5fa', '#1d4ed8'],
     ['hospital', 'Hospital', 'logo:cruzroja', '#34d399', '#047857'],
     ['denuncias', 'Denuncias', 'gavel', '#93c5fd', '#1e40af'],
     ['112', '112', 'siren', '#f87171', '#b91c1c'],
     ['grua', 'Grúa', 'logo:mapfre', '#c4b5fd', '#6d28d9'],
+    ['soporte', 'Soporte', 'chat', '#fcd34d', '#b45309'],
   ];
   const service = [];
   if (p.police) service.push(['policia', 'Policía', f?.logo ? `logo:${f.logo}` : 'shield', '#3b82f6', '#1e3a8a']);

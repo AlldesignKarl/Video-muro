@@ -6,7 +6,7 @@ import { state, api, post } from '../api.js';
 
 export const DOWNLOAD = '/descargas/CastelldefelsRP-Boton.cmd';  // general, para compartir
 export const MY_DOWNLOAD = '/auth/boton';                         // personal, entra ya con tu cuenta
-import { html, icon, toast, timeAgo } from '../ui.js';
+import { html, icon, toast, timeAgo, confirmDialog } from '../ui.js';
 
 const TEAM_ICON = { Civilian: 'user', Police: 'shield', Sheriff: 'star', Fire: 'flame', DOT: 'wrench', Jail: 'lock' };
 const W = 420, H = 760;
@@ -139,6 +139,16 @@ export function startServiceWatch() {
   setInterval(tick, 30000);
 }
 
+/** Botón de pánico de policía y sanitarios (pide confirmación). */
+export async function pressPanic() {
+  if (!(await confirmDialog({ title: '¿Pulsar el botón de pánico?', message: 'Suena al momento en las tablets de policía, sanitarios y hospital con tu posición del juego. Úsalo solo si necesitas ayuda urgente.', confirmText: '¡PÁNICO!', danger: true, iconName: 'alert' }))) return null;
+  try {
+    const r = await post('/erlc/panic', {});
+    toast(r.located ? 'Aviso enviado con tu posición. Ya vienen.' : 'Aviso enviado (sin posición: no estás en el servidor o aún no carga).', 'danger', { title: 'BOTÓN DE PÁNICO', iconName: 'alert', urgent: true });
+    return r;
+  } catch (e) { toast(e.message, 'danger'); return null; }
+}
+
 export async function gameView(el, _p, ctx) {
   const me = state.me, p = state.perms;
   // Solo se esconden los botones dentro de la ventanita flotante (iframe / Picture-in-Picture) y en el móvil.
@@ -183,6 +193,7 @@ export async function gameView(el, _p, ctx) {
         </div>` : ''}
       </div>`}
       <div class="gm-me card" id="gm-me"><div class="skeleton-line"></div></div>
+      ${p.police || p.emergency || p.hospital ? html`<button class="btn-panic-big" id="gm-panic">${icon('alert')}<span><b>BOTÓN DE PÁNICO</b><small>Avisa al momento a policía, sanitarios y hospital con tu posición</small></span></button>` : ''}
       <div class="gm-apps">${quick.map(([path, label, ic, c]) => html`<button class="gm-app" data-go="${path}" style="--c:${c}"><span>${icon(ic)}</span>${label}</button>`)}</div>
       <div class="card gm-calls" id="gm-calls" hidden></div>
       ${embedded ? '' : html`<div class="card gm-guide">
@@ -197,6 +208,7 @@ export async function gameView(el, _p, ctx) {
       </div>`}
     </div>`;
 
+  el.querySelector('#gm-panic')?.addEventListener('click', () => pressPanic());
   el.querySelector('#gm-float')?.addEventListener('click', () => openFloating());
   el.querySelector('#gm-bubble')?.addEventListener('click', () => openBubble());
   el.querySelector('#gm-dl')?.addEventListener('click', () => toast('Ábrelo con doble clic. Si Windows avisa: «Más información» → «Ejecutar de todas formas».', 'info', { iconName: 'download', duration: 9000 }));

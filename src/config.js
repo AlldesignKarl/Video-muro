@@ -79,7 +79,14 @@ export const rules = {
   weaponMinAge: 21,            // edad mínima del personaje para una licencia de armas
   licensePoints: 12,           // puntos del carnet de conducir (los tiene cada personaje al empezar)
   licenseRecoveryFine: 1000,   // multa al quedarse sin puntos: al pagarla se recuperan todos
+  examFee: 150,                // tasa del examen teórico del carnet (€)
+  examQuestions: 10,           // preguntas por examen
+  examPass: 8,                 // aciertos para aprobar
+  examMinutes: 10,             // tiempo para contestar
+  examRetryMinutes: 15,        // espera tras suspender
 };
+// Los personajes con DNI de antes del examen tienen el carnet convalidado.
+export const DRIVING_EXAM_FROM = Number(process.env.DRIVING_EXAM_FROM) || Date.parse('2026-12-12T20:30:00Z');
 
 // zone: 'police' da acceso a la Zona Policial, 'emergency' a la Zona de Emergencias, 'tow' a la Zona Grúa
 // y 'hospital' al panel del Hospital de Viladecans (citas, pacientes e informes).

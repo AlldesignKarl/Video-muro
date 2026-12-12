@@ -1,6 +1,7 @@
 // Vehículos (matrículas), licencias de armas y grúa.
 import crypto from 'node:crypto';
 import express from 'express';
+import { hasCarnet } from '../license.js';
 import { rules, VEHICLE_TYPES, WEAPONS, LICENSE_CLASSES } from '../config.js';
 import { db, q, tx, wantedInfo, addTransaction, log, rpName } from '../db.js';
 import { requireAuth, requireRegistered, requirePolice } from '../auth.js';
@@ -118,6 +119,7 @@ assets.post('/my/vehicles', requireAuth, requireRegistered, (req, res) => {
   const fee = wantsCustom ? rules.customPlateFee : rules.plateFee;
   const vehicle = tx(() => {
     const u = q.user(req.user.id);
+    if (!hasCarnet(u)) throw bad('Primero necesitas el carnet de conducir: apruébalo en la app Carnet (examen tipo test).');
     const count = db.prepare('SELECT COUNT(*) AS n FROM vehicles WHERE user_id = ?').get(u.id).n;
     if (count >= rules.maxVehicles) throw bad(`Puedes tener como máximo ${rules.maxVehicles} vehículos. Da de baja alguno primero.`);
     const plate = wantsCustom ? customPlate(b.plate) : randomPlate();

@@ -1,7 +1,7 @@
 // Carnet de conducir por puntos. Cada personaje empieza con rules.licensePoints (12).
 // La policía quita puntos; al llegar a 0 el carnet queda retirado y se pone una multa de
 // rules.licenseRecoveryFine (1.000 €). Al pagarla (o si la administración la anula) se recuperan todos.
-import { rules } from './config.js';
+import { rules, DRIVING_EXAM_FROM } from './config.js';
 import { db, q, log, tx } from './db.js';
 import { sendTo, toPolice } from './events.js';
 
@@ -11,11 +11,17 @@ export const RECOVERY_REASON = 'Pérdida total de puntos del carnet de conducir'
 /** Multa pendiente para recuperar el carnet (si la hay). */
 const recoveryFine = (userId) => db.prepare("SELECT * FROM fines WHERE user_id = ? AND kind = 'carnet' AND status = 'pendiente' ORDER BY id DESC LIMIT 1").get(userId);
 
+/** ¿Tiene carnet? Aprobó el examen teórico, o su DNI es de antes de que existiera (convalidado). */
+export const hasCarnet = (u) => !!u && (!!u.license_since || (!!u.registered && !!u.issued_at && u.issued_at < DRIVING_EXAM_FROM));
+
 /** Estado del carnet de una persona. */
 export function licenseOf(u) {
   const points = Math.max(0, Math.min(rules.licensePoints, Number(u.license_points ?? rules.licensePoints)));
   const fine = points <= 0 ? recoveryFine(u.id) : null;
   return {
+    has: hasCarnet(u),
+    since: u.license_since || (hasCarnet(u) ? u.issued_at : null),
+    convalidated: hasCarnet(u) && !u.license_since,
     points,
     max: rules.licensePoints,
     suspended: points <= 0,

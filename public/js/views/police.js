@@ -188,6 +188,7 @@ export async function personView(el, { id }, ctx) {
     el.innerHTML = html`
       ${head('policia/buscar')}
       <button class="btn btn-sm btn-ghost mb" data-go="policia/buscar">${icon('back')} Volver a la búsqueda</button>
+      ${data.license.has === false ? html`<div class="wanted-banner lic-banner">${icon('car')}<div><b>SIN CARNET DE CONDUCIR</b><span>No ha aprobado el examen teórico: no puede conducir.</span></div></div>` : ''}
       ${data.license.suspended ? html`<div class="wanted-banner lic-banner">${icon('car')}<div><b>CARNET RETIRADO · SIN PUNTOS</b><span>No puede conducir.${data.license.fineId ? ` Tiene pendiente la multa de ${money(data.license.fineAmount)} para recuperarlo.` : ''}</span></div></div>` : ''}
       ${p.wanted ? html`<div class="wanted-banner pulse-red">${icon('target')}<div><b>BUSCA Y CAPTURA</b><span>${p.wantedManual ? `${p.wantedReason}${p.wantedBy ? ` · Orden de ${p.wantedBy}` : ''}` : ''}${p.wantedManual && p.wantedByFines ? ' · ' : ''}${p.wantedByFines ? `Multas sin pagar: ${money(p.unpaid)}` : ''}</span></div></div>` : ''}
       <div class="card">

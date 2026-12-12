@@ -219,6 +219,10 @@ export function recordsTable(kind, rows, { admin = false } = {}) {
 /** Medidor de puntos (12 casillas) con el estado del carnet. */
 export function licenseMeter(lic, { compact = false } = {}) {
   if (!lic) return '';
+  if (lic.has === false) return html`<div class="lic-meter ${compact ? 'compact' : ''} is-void" style="--c:#94a3b8">
+    <div class="lm-top"><span class="lm-ico">${icon('car')}</span>
+      <div class="lm-title"><b>Permiso de conducir</b><span>SIN CARNET · no ha aprobado el examen</span></div>
+      <div class="lm-points"><b>—</b><span>sin carnet</span></div></div></div>`;
   const color = lic.suspended ? '#ef4444' : lic.points <= 4 ? '#f59e0b' : '#22c55e';
   return html`<div class="lic-meter ${compact ? 'compact' : ''} ${lic.suspended ? 'is-void' : ''}" style="--c:${color}">
     <div class="lm-top">

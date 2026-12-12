@@ -20,6 +20,7 @@ import * as SO from './views/social.js';
 import * as ER from './views/erlc.js';
 import * as MAP from './views/erlcmap.js';
 import * as GAME from './views/game.js';
+import * as SU from './views/support.js';
 
 const root = document.getElementById('root');
 // Avisos en tiempo real: la tablet pregunta al servidor cada pocos segundos.
@@ -206,6 +207,21 @@ function connectEvents() {
   // Hospital de Viladecans: al personal le avisa de cada cita nueva; al paciente, de su cita o informe.
   on('weapons:request', (d) => notify({ title: 'Licencias de armas · Nueva solicitud', message: `${d.who} pide la licencia de la ${d.weapon}`, color: '#f2b84b', iconName: 'gun', sound: 'info', link: `admin/licencias/${d.id}` }));
   on('weapons:decided', () => {});
+  // Botón de pánico: suena fuerte para policía, sanitarios y hospital (menos a quien lo pulsó).
+  on('panic:new', (d) => {
+    if (d.userId === state.me.id) return;
+    notify({ title: '¡BOTÓN DE PÁNICO!', message: `${d.label} necesita ayuda urgente${d.street ? ` · ${d.street}${d.postal ? ` (CP ${d.postal})` : ''}` : ''}`, color: '#ef4444', iconName: 'alert', urgent: true, sound: 'alert', link: `${GAME.mapService() ? 'erlc/mapa' : 'inicio'}?panic=${d.id}` });
+  });
+  on('panic:resolved', (d) => { if (d.userId !== state.me.id) toast(`Aviso de pánico de ${d.label} resuelto por ${d.resolvedLabel}.`, 'success', { title: 'Pánico resuelto', iconName: 'check' }); });
+  on('erlc:assigned', (d) => notify({ title: `Te asignan la llamada 112 · ${d.number}`, message: `${d.description || 'Sin descripción'}${d.where ? ` · ${d.where}` : ''} (${d.by})`, color: '#ef4444', iconName: 'bell', urgent: true, sound: 'alert', link: `erlc/mapa?call=${d.number}` }));
+  // Staff: suplantaciones en el juego, tickets de soporte.
+  on('erlc:impostor', (d) => notify({ title: 'Posible suplantación en ER:LC', message: `@${d.name} está en ${d.team}. ${d.reason}`, color: '#f59e0b', iconName: 'alert', urgent: true, sound: 'police', link: 'admin/vigilancia' }));
+  on('erlc:impostor-update');
+  on('ticket:new', (d) => notify({ title: `Ticket de soporte #${d.id}`, message: `${d.who} · ${d.category}: ${d.subject}`, color: '#f2b84b', iconName: 'chat', sound: 'info', link: `admin/tickets/${d.id}` }));
+  on('ticket:msg', (d) => { if (location.hash !== `#/admin/tickets/${d.id}`) notify({ title: `Ticket #${d.id} · ${d.subject}`, message: d.closed ? `${d.who} ha cerrado el ticket.` : `${d.who} ha contestado.`, color: '#f2b84b', iconName: 'chat', sound: 'info', link: `admin/tickets/${d.id}` }); });
+  on('ticket:update');
+  on('ticket:reply', (d) => { if (location.hash !== `#/soporte/${d.id}`) notify({ title: `Soporte · ${d.subject}`, message: d.closed ? `${d.by} ha cerrado tu ticket.` : `${d.by}: ${d.text}`, color: '#f2b84b', iconName: 'chat', sound: 'info', link: `soporte/${d.id}` }); });
+  on('sanction:new', (d) => notify({ title: d.revoked ? 'Sanción retirada' : `Has recibido un ${d.typeName.toLowerCase()} del staff`, message: d.revoked ? `${d.by} ha retirado tu ${d.typeName.toLowerCase()}: «${d.reason}»` : `«${d.reason}» · ${d.by}`, kind: d.revoked ? 'success' : 'danger', color: '#ef4444', iconName: 'gavel', urgent: !d.revoked, sound: d.revoked ? 'info' : 'alert', link: 'soporte' }));
   on('hospital:new', (d) => notify({ title: 'Hospital · Nueva cita', message: `${d.patient} pide cita de ${d.specialty}`, color: '#10b981', iconName: 'calendar', sound: 'info', link: 'hv' }));
   on('hospital:update');
   // Denuncias: a la policía le avisa de cada denuncia nueva; al denunciante, de cada cambio.
@@ -547,6 +563,9 @@ const ROUTES = [
   { path: 'multas', title: 'Multas y antecedentes', view: C.recordView },
   { path: 'vehiculos', title: 'Mis vehículos', view: V.vehiclesView },
   { path: 'armas', title: 'Licencias de armas', view: V.weaponsView },
+  { path: 'carnet', title: 'Carnet de conducir', view: SU.carnetView, zone: '#38bdf8' },
+  { path: 'soporte', title: 'Soporte', view: SU.supportView, zone: '#f2b84b' },
+  { path: 'soporte/:id', title: 'Soporte · Ticket', view: SU.supportView, zone: '#f2b84b' },
   { path: '112', title: 'Emergencias 112', view: C.emergencyView },
   { path: 'denuncias', title: 'Denuncias', view: DN.complaintsView, zone: '#2f6bff' },
   { path: 'grua', title: 'Llamar a la grúa', view: V.towView },
@@ -584,6 +603,10 @@ const ROUTES = [
   { path: 'admin/licencias', title: 'Administración · Licencias de armas', view: A.weaponRequestsView, perm: 'admin', zone: '#f2b84b' },
   { path: 'admin/licencias/:id', title: 'Administración · Licencias de armas', view: A.weaponRequestsView, perm: 'admin', zone: '#f2b84b' },
   { path: 'admin/licencias/:id/:action', title: 'Administración · Licencias de armas', view: A.weaponRequestsView, perm: 'admin', zone: '#f2b84b' },
+  { path: 'admin/vigilancia', title: 'Administración · Horas y suplantaciones', view: A.watchView, perm: 'admin', zone: '#f2b84b' },
+  { path: 'admin/sanciones', title: 'Administración · Sanciones', view: A.sanctionsView, perm: 'admin', zone: '#f2b84b' },
+  { path: 'admin/tickets', title: 'Administración · Tickets', view: A.ticketsView, perm: 'admin', zone: '#f2b84b' },
+  { path: 'admin/tickets/:id', title: 'Administración · Ticket', view: A.ticketsView, perm: 'admin', zone: '#f2b84b' },
   { path: 'admin/discord', title: 'Administración · Discord', view: A.discordView, perm: 'owner', zone: '#f2b84b' },
 ];
 
@@ -683,12 +706,14 @@ function renderShell() {
           ${navItem('banco', 'Banco', 'bank', '#22c55e')}
           ${navItem('empleo', 'Empleo', 'briefcase', '#a855f7')}
           ${navItem('multas', 'Multas y antecedentes', 'receipt', '#f59e0b', { end: html`<span id="nav-unpaid"></span>` })}
+          ${navItem('carnet', 'Carnet de conducir', 'id', '#38bdf8', { end: me.license?.has ? '' : html`<span class="pill pill-warn">Sin carnet</span>` })}
           ${navItem('vehiculos', 'Mis vehículos', 'car', '#38bdf8')}
           ${navItem('armas', 'Licencias de armas', 'gun', '#0ea5e9')}
           ${navItem('hospital', 'Hospital de Viladecans', 'logo:cruzroja', '#10b981')}
           ${navItem('denuncias', 'Poner una denuncia', 'gavel', '#2f6bff')}
           ${navItem('112', 'Emergencias 112', 'siren', '#ef4444')}
           ${navItem('grua', 'Llamar a la grúa', 'logo:mapfre', '#a855f7')}
+          ${navItem('soporte', 'Soporte y sanciones', 'chat', '#f2b84b')}
           ${p.joint || p.hospital ? html`<div class="nav-sec">Mi servicio</div>` : ''}
           ${p.hospital ? navItem('hv', 'Panel del hospital', 'stetho', '#10b981') : ''}
           ${p.police ? navItem('policia', 'Zona Policial', me.job.zone === 'police' && state.config.factions[me.job.faction]?.logo ? `logo:${state.config.factions[me.job.faction].logo}` : 'logo:cnp', '#2f6bff') : ''}

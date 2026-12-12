@@ -1,4 +1,7 @@
 import { weapons, weaponRequests } from './weapons.js';
+import { support, staff } from './staff.js';
+import { driving } from './driving.js';
+import { discordRoles } from './roles.js';
 import express from 'express';
 import { requireAuth } from '../auth.js';
 import { q } from '../db.js';
@@ -44,6 +47,8 @@ api.use(async (req, res, next) => {
 api.get('/events', requireAuth, poll);
 api.use('/', citizen);
 api.use('/', weapons);
+api.use('/', support);
+api.use('/', driving);
 api.use('/', assets);
 api.use('/', units);
 api.use('/police', policeAssets);
@@ -58,6 +63,8 @@ api.use('/corps/sections', sections);
 api.use('/corps', corps);
 api.use('/police', police);
 api.use('/admin/weapon-requests', weaponRequests);
+api.use('/admin/staff', staff);
+api.use('/admin/discord-roles', discordRoles);
 api.use('/admin', admin);
 
 api.use((_req, res) => res.status(404).json({ error: 'No encontrado' }));

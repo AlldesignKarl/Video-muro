@@ -3,6 +3,7 @@ import { state, api, post, del } from '../api.js';
 import { html, icon, money, dateTime, timeAgo, toast, emptyState, loading, modal, confirmDialog, debounce } from '../ui.js';
 import { zoneBanner, tabs, factionIcon } from './common.js';
 import { adminErlcView } from './erlc.js';
+import { thread } from './support.js';
 
 const banner = () => zoneBanner({
   color: '#f2b84b', iconName: 'crown', title: 'Panel de Administración',
@@ -14,6 +15,9 @@ const adminTabs = (active) => tabs([
   { key: 'admin/equipo', label: 'Moderadores', icon: 'key' },
   { key: 'admin/registro', label: 'Registro de actividad', icon: 'list' },
   { key: 'admin/licencias', label: 'Licencias de armas', icon: 'gun' },
+  { key: 'admin/tickets', label: 'Tickets', icon: 'chat' },
+  { key: 'admin/sanciones', label: 'Sanciones', icon: 'gavel' },
+  { key: 'admin/vigilancia', label: 'Horas y suplantaciones', icon: 'clock' },
   ...(state.me.erlc || state.perms.admin ? [{ key: 'admin/erlc', label: 'Servidor ER:LC', icon: 'gamepad' }] : []),
   ...(state.perms.owner ? [{ key: 'admin/discord', label: 'Discord', icon: 'discord' }] : []),
 ], active);
@@ -183,6 +187,12 @@ function manage(u, reload, ctx, all = []) {
         <p class="hint" style="margin:10px 0 0">Queda apuntado en el registro de actividad quién lo hizo y por qué.</p>
       </div>
 
+      ${u.registered ? html`<div class="card" style="padding:16px">
+        <div class="card-head" style="margin-bottom:10px"><h2>${icon('gavel')} Sanciones del staff</h2><span class="card-sub" id="sanc-sum">Cargando...</span></div>
+        <div id="sanc-list"></div>
+        ${!self && !u.mainOwner ? html`<div class="flex wrap mt"><button type="button" class="btn btn-danger" id="sanc-add">${icon('gavel')} Sancionar</button></div>` : ''}
+      </div>` : ''}
+
       ${isOwner && !self && !isChar && (u.charCount || 1) <= 1 && (!u.mainOwner || mainOwner) ? html`<div class="card" style="padding:16px">
         <div class="card-head" style="margin-bottom:10px"><h2>${icon('refresh')} Recuperar cuenta</h2><span class="card-sub">Si entró con otra cuenta de Discord: pasa todo lo de esta cuenta a la nueva</span></div>
         <p class="hint" style="margin:0 0 10px">Se pasan el DNI, el dinero, el empleo, los vehículos, las licencias, las multas y los permisos. Esta cuenta (${u.name}, @${u.username}) se borra después.</p>
@@ -220,6 +230,17 @@ function manage(u, reload, ctx, all = []) {
       </div>`,
     onOpen: (form, close) => {
       const after = async (msg) => { toast(msg, 'success'); close(); await reload(); };
+      const loadSanc = async () => {
+        const box = form.querySelector('#sanc-list'); if (!box) return;
+        try {
+          const d = await api(`/admin/staff/sanctions/user/${encodeURIComponent(u.id)}`);
+          form.querySelector('#sanc-sum').textContent = d.summary.active ? `${d.summary.warns} warn · ${d.summary.avisos} aviso${d.summary.graves ? ` · ${d.summary.graves} grave` : ''} activos` : 'Sin sanciones activas';
+          box.innerHTML = String(d.sanctions.length ? sanctionList(d.sanctions.slice(0, 6), { who: false }) : html`<p class="hint" style="margin:0">Nunca ha sido sancionado.</p>`);
+          bindRevoke(box, loadSanc);
+        } catch (e) { box.textContent = e.message; }
+      };
+      loadSanc();
+      form.querySelector('#sanc-add')?.addEventListener('click', () => sanctionModal(u, loadSanc));
       form.querySelectorAll('input[name=faction]').forEach((r) => {
         r.onchange = () => { form.rank.innerHTML = rankOptions(r.value, 0).map(String).join(''); };
       });
@@ -529,7 +550,7 @@ export async function discordView(el, _p, ctx) {
       ${banner()}
       ${adminTabs('admin/discord')}
       <div class="grid grid-2">
-        <div class="grid">${card('armas')}${card('dni')}${card('pj')}</div>
+        <div class="grid">${card('armas')}${card('dni')}${card('pj')}<div id="roles-card"></div></div>
         <div class="card">
           <div class="card-head"><h2>${icon('info')} Cómo sacar el enlace del webhook</h2></div>
           <ol class="steps">
@@ -542,6 +563,7 @@ export async function discordView(el, _p, ctx) {
         </div>
       </div>`;
     bind();
+    rolesCard(el.querySelector('#roles-card')).catch((e) => { el.querySelector('#roles-card').textContent = e.message; });
   };
   const bind = () => {
     el.querySelectorAll('[data-form]').forEach((form) => {
@@ -679,4 +701,254 @@ export async function weaponRequestsView(el, params, ctx) {
   if (focused?.status === 'pendiente' && (params.action === 'aceptar' || params.action === 'rechazar')) decide(focused.id, params.action === 'aceptar');
   else if (focused && params.action && focused.status !== 'pendiente') toast(focused.status === 'cancelada' ? 'El ciudadano retiró esta solicitud.' : `Esta solicitud ya está ${focused.status} (${focused.decidedLabel || 'staff'}).`, 'info');
   ctx.onEvent = (type) => { if (type.startsWith('weapons:') && !document.querySelector('.modal-backdrop')) reload(); };
+}
+
+/* =========================================================
+   Sanciones del staff (avisos y warns en la ficha del jugador)
+   ========================================================= */
+const SANC_C = { aviso: '#d97706', warn: '#ef4444', grave: '#991b1b' };
+function sanctionList(list, { who = true } = {}) {
+  return html`<div class="sn-list">${list.map((s) => html`<div class="sn-row ${s.revoked ? 'revoked' : ''}" style="--c:${SANC_C[s.type] || '#ef4444'}">
+    <span class="sn-type">${s.typeName}</span>
+    <div class="grow">${who ? html`<b class="sn-who">${s.person?.avatar ? html`<img src="${s.person.avatar}" alt="" referrerpolicy="no-referrer">` : ''}${s.target || s.person?.name}</b>` : ''}
+      <b>${s.reason}</b><span>${s.by} · ${dateTime(s.createdAt)}${s.revoked ? ` · retirada por ${s.revokedBy}` : ''}</span></div>
+    ${s.revoked ? '' : html`<button type="button" class="btn btn-sm btn-ghost" data-revoke="${s.id}" title="Retirar">${icon('x', 'i-sm')} Retirar</button>`}</div>`)}</div>`;
+}
+function bindRevoke(box, reload) {
+  box.querySelectorAll('[data-revoke]').forEach((b) => {
+    b.onclick = async () => {
+      if (!await confirmDialog({ title: 'Retirar sanción', message: 'La sanción quedará como retirada (se sigue viendo en el historial) y se le avisa al jugador.', confirmText: 'Retirar' })) return;
+      try { await post(`/admin/staff/sanctions/${b.dataset.revoke}/revoke`, {}); toast('Sanción retirada.', 'success'); await reload(); } catch (e) { toast(e.message, 'danger'); }
+    };
+  });
+}
+function sanctionModal(u, done) {
+  modal({
+    title: `Sancionar a ${u.name}`, iconName: 'gavel', color: '#ef4444', submitText: 'Poner sanción', submitClass: 'btn-danger',
+    body: html`<p class="muted" style="margin-top:0">Le llega un aviso a la tablet y lo verá en Soporte → Mis sanciones. Queda en su ficha para todo el staff.</p>
+      <div class="faction-pick">${Object.entries({ aviso: 'Aviso', warn: 'Warn', grave: 'Sanción grave' }).map(([k, v], i) => html`<label><input type="radio" name="type" value="${k}" ${i === 0 ? 'checked' : ''}><span style="--c:${SANC_C[k]}">${icon('gavel', 'i-sm')} ${v}</span></label>`)}</div>
+      <label class="field mt"><span>Motivo</span><textarea class="input" name="reason" rows="3" maxlength="500" required placeholder="Ej.: Matar sin rol (RDM) en la plaza a las 21:30"></textarea></label>
+      ${u.roblox || u.dni ? html`<label class="check"><input type="checkbox" name="pm" value="1" checked> Mandarle también un mensaje privado dentro de ER:LC (si está jugando)</label>` : ''}`,
+    onSubmit: async (f) => {
+      const r = await post('/admin/staff/sanctions', { userId: u.id, type: f.type, reason: f.reason, pm: !!f.pm });
+      toast(`${r.sanction.typeName} puesto a ${u.name}.${r.pm === true ? ' También se le ha avisado en el juego.' : typeof r.pm === 'string' ? ` (En el juego no: ${r.pm})` : ''}`, 'success', { iconName: 'gavel' });
+      await done?.();
+    },
+  });
+}
+
+export async function sanctionsView(el, _p, ctx) {
+  el.innerHTML = loading();
+  let data = await api('/admin/staff/sanctions');
+  let users = null;
+  let q = '';
+  const draw = () => {
+    const found = users && q.length >= 2 ? users.filter((u) => u.registered && `${u.name} ${u.username} ${u.dni || ''} ${u.roblox || ''}`.toLowerCase().includes(q)).slice(0, 8) : [];
+    el.innerHTML = html`
+      ${banner()}
+      ${adminTabs('admin/sanciones')}
+      <div class="grid grid-2">
+        <div class="card">
+          <div class="card-head"><h2>${icon('gavel')} Poner una sanción</h2></div>
+          <div class="input-icon">${icon('search')}<input class="input" id="sn-q" placeholder="Busca al jugador: nombre, @usuario, DNI o Roblox" value="${q}"></div>
+          <div class="sn-found">${found.map((u) => html`<button class="tk-row" data-sanc="${u.id}"><img class="avatar" src="${u.avatar}" alt="" referrerpolicy="no-referrer"><div class="grow"><b>${u.name}</b><span>@${u.username}${u.dni ? ` · DNI ${u.dni}` : ''} · ${u.job.factionName}</span></div><span class="btn btn-sm btn-danger">${icon('gavel', 'i-sm')} Sancionar</span></button>`)}</div>
+          <p class="hint mt">Tipos: <b>Aviso</b> (toque de atención), <b>Warn</b> (sanción formal) y <b>Sanción grave</b>. El jugador las ve en su PDA y puede apelarlas con un ticket. También puedes sancionar desde Jugadores → Gestionar.</p>
+        </div>
+        <div class="card">
+          <div class="card-head"><h2>${icon('list')} Últimas sanciones</h2><span class="pill">${data.sanctions.filter((s) => !s.revoked).length} activas</span></div>
+          ${data.sanctions.length ? sanctionList(data.sanctions) : emptyState('check', 'Sin sanciones', 'Aquí saldrán los avisos y warns que ponga el staff.')}
+        </div>
+      </div>`;
+    const input = el.querySelector('#sn-q');
+    input.oninput = debounce(async () => {
+      q = input.value.trim().toLowerCase();
+      if (!users && q.length >= 2) users = await api('/admin/users');
+      draw(); const i = el.querySelector('#sn-q'); i.focus(); i.setSelectionRange(i.value.length, i.value.length);
+    }, 200);
+    el.querySelectorAll('[data-sanc]').forEach((b) => { b.onclick = () => sanctionModal(users.find((u) => u.id === b.dataset.sanc), reload); });
+    bindRevoke(el, reload);
+  };
+  const reload = async () => { data = await api('/admin/staff/sanctions'); draw(); };
+  draw();
+  ctx.onEvent = () => {};
+}
+
+/* =========================================================
+   Tickets de soporte
+   ========================================================= */
+export async function ticketsView(el, params, ctx) {
+  el.innerHTML = loading();
+  let data = await api('/admin/staff/tickets');
+  const id = params.id ? Number(params.id) : null;
+  let t = null;
+  if (id) { try { t = await api(`/admin/staff/tickets/${id}`); } catch (e) { toast(e.message, 'danger'); } }
+  let filter = 'abierto';
+  const ST = { abierto: ['pill-warn', 'Abierto'], cerrado: ['', 'Cerrado'] };
+
+  const drawOne = () => {
+    el.innerHTML = html`
+      ${banner()}
+      ${adminTabs('admin/tickets')}
+      <div class="card">
+        <div class="card-head"><div><button class="btn btn-sm btn-ghost" data-go="admin/tickets">${icon('back', 'i-sm')} Todos los tickets</button>
+          <h2 style="margin-top:8px">#${t.id} · ${t.subject}</h2>
+          <span class="card-sub">${t.categoryName} · ${t.person?.name || '—'} (@${t.person?.username || '—'}${t.person?.roblox ? ` · Roblox @${t.person.roblox}` : ''}) · ${dateTime(t.createdAt)}${t.sanctions?.active ? ` · ${t.sanctions.active} sanción(es) activa(s)` : ''}</span></div>
+          <span class="pill ${ST[t.status][0]}">${ST[t.status][1]}</span></div>
+        ${thread(t.messages, { staffView: true })}
+        <form class="tk-reply" id="tk-reply"><textarea class="input" name="body" rows="3" maxlength="1500" required placeholder="Contesta al jugador (le llega un aviso a la tablet)..."></textarea>
+          <div class="btn-row" style="margin:8px 0 0"><button class="btn btn-primary">${icon('send', 'i-sm')} Contestar</button>
+          ${t.status === 'abierto' ? html`<button type="button" class="btn" id="tk-close">${icon('check', 'i-sm')} Cerrar ticket</button>` : html`<button type="button" class="btn" id="tk-reopen">${icon('refresh', 'i-sm')} Reabrir</button>`}</div></form>
+      </div>`;
+    el.querySelector('#tk-reply').onsubmit = async (e) => {
+      e.preventDefault();
+      const body = e.target.body.value.trim(); if (!body) return;
+      try { t = { ...t, ...(await post(`/admin/staff/tickets/${t.id}/messages`, { body })) }; toast('Respuesta enviada.', 'success'); drawOne(); } catch (ex) { toast(ex.message, 'danger'); }
+    };
+    el.querySelector('#tk-close')?.addEventListener('click', async () => { t = { ...t, ...(await post(`/admin/staff/tickets/${t.id}/close`, {})) }; toast('Ticket cerrado: se le ha avisado.', 'success'); drawOne(); });
+    el.querySelector('#tk-reopen')?.addEventListener('click', async () => { t = { ...t, ...(await post(`/admin/staff/tickets/${t.id}/close`, { reopen: true })) }; drawOne(); });
+    el.querySelector('.tk-thread')?.lastElementChild?.scrollIntoView({ block: 'nearest' });
+  };
+  const drawList = () => {
+    const list = filter === 'abierto' ? data.tickets.filter((x) => x.status === 'abierto') : data.tickets;
+    el.innerHTML = html`
+      ${banner()}
+      ${adminTabs('admin/tickets')}
+      <div class="card-head"><h2>${icon('chat')} Tickets de soporte</h2>
+        <div class="btn-row" style="margin:0"><button class="chip ${filter === 'abierto' ? 'on' : ''}" data-f="abierto">Abiertos <em>${data.open}</em></button><button class="chip ${filter === 'todos' ? 'on' : ''}" data-f="todos">Todos</button></div></div>
+      <p class="muted" style="margin-top:0">Los jugadores abren tickets desde la app Soporte de su PDA (dudas, reportes, apelaciones, fallos).</p>
+      ${list.length ? html`<div class="card tk-list">${list.map((x) => html`<button class="tk-row" data-go="admin/tickets/${x.id}">
+          ${x.person?.avatar ? html`<img class="avatar" src="${x.person.avatar}" alt="" referrerpolicy="no-referrer">` : ''}
+          <div class="grow"><b>#${x.id} · ${x.subject}</b><span>${x.person?.name || '—'} · ${x.categoryName} · ${timeAgo(x.updatedAt)} · ${x.lastText}</span></div>
+          ${x.status === 'abierto' && !x.lastFromStaff ? html`<span class="pill pill-gold">Sin contestar</span>` : ''}<span class="pill ${ST[x.status][0]}">${ST[x.status][1]}</span></button>`)}</div>`
+        : emptyState('check', 'No hay tickets abiertos', 'Cuando un jugador abra un ticket aparecerá aquí.')}`;
+    el.querySelectorAll('[data-f]').forEach((b) => { b.onclick = () => { filter = b.dataset.f; drawList(); }; });
+  };
+  const draw = () => (t ? drawOne() : drawList());
+  draw();
+  ctx.onEvent = async (type, d) => {
+    if (!type.startsWith('ticket:')) return;
+    if (t && d.id === t.id && type === 'ticket:msg') { t = await api(`/admin/staff/tickets/${t.id}`); drawOne(); }
+    else if (!t) { data = await api('/admin/staff/tickets'); drawList(); }
+  };
+}
+
+/* =========================================================
+   ER:LC: horas jugadas y avisos de suplantación
+   ========================================================= */
+const hrs = (s) => { const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60); return h ? `${h} h ${m} min` : `${m} min`; };
+export async function watchView(el, _p, ctx) {
+  el.innerHTML = loading();
+  let d = await api('/admin/staff/watch');
+  let q = '';
+  const draw = () => {
+    const open = d.impostors.filter((i) => !i.handled);
+    const pt = d.playtime.filter((r) => !q || `${r.name} ${r.person?.name || ''}`.toLowerCase().includes(q));
+    el.innerHTML = html`
+      ${banner()}
+      ${adminTabs('admin/vigilancia')}
+      ${!d.configured ? html`<div class="form-error mb">${icon('plug')} <span>El servidor de ER:LC no está conectado: sin él no se pueden contar horas ni detectar suplantaciones.</span></div>` : ''}
+      <div class="grid grid-2">
+        <div class="card">
+          <div class="card-head"><h2>${icon('alert')} Suplantaciones</h2>${open.length ? html`<span class="pill pill-danger">${open.length} sin revisar</span>` : html`<span class="pill pill-ok">Todo en orden</span>`}</div>
+          <p class="muted" style="margin-top:0">Gente que entra en un equipo de servicio del juego (Policía, Guardia Civil, Bomberos y SEM, Grúa) sin tener ese puesto en la tablet. Avisa a los moderadores al momento.</p>
+          ${d.impostors.length ? html`<div class="imp-list">${d.impostors.map((i) => html`<div class="imp-row ${i.handled ? 'handled' : ''} ${i.active ? 'live' : ''}" style="--c:${i.teamColor}">
+              <div class="grow"><b>@${i.name} <span class="pill pill-c" style="--c:${i.teamColor}">${i.teamName}</span>${i.active ? html` <span class="pill pill-danger">Ahora</span>` : ''}</b>
+                <span>${i.reason}</span><small>${i.person ? `Tablet: ${i.person.name} · ` : ''}Visto ${timeAgo(i.lastAt)} (desde ${dateTime(i.firstAt)})${i.handled ? ` · Revisado por ${i.handledBy}` : ''}</small></div>
+              ${i.handled ? '' : html`<div class="btn-col"><button class="btn btn-sm btn-danger" data-imp-warn="${i.id}">${icon('send', 'i-sm')} Avisarle en el juego</button><button class="btn btn-sm btn-ghost" data-imp-ok="${i.id}">${icon('check', 'i-sm')} Revisado</button></div>`}</div>`)}</div>`
+            : emptyState('check', 'Nada raro', 'Si alguien se pone de policía sin serlo en la tablet, saldrá aquí.')}
+        </div>
+        <div class="card">
+          <div class="card-head"><h2>${icon('clock')} Horas jugadas</h2><span class="card-sub">En el servidor de ER:LC</span></div>
+          <div class="input-icon">${icon('search')}<input class="input" id="pt-q" placeholder="Buscar por Roblox o nombre de rol" value="${q}"></div>
+          ${pt.length ? html`<div class="pt-list">${pt.slice(0, 120).map((r, n) => html`<div class="pt-row">
+              <span class="pt-n">${n + 1}</span>
+              <div class="grow"><b>${r.person?.name || `@${r.name}`}${r.online ? html` <span class="live-dot" title="Jugando"></span>` : ''}</b>
+                <span>@${r.name}${r.person ? ` · ${r.person.job?.factionName || ''}` : ' · sin cuenta en la tablet'} · ${r.sessions} sesión(es) · ${r.online ? 'jugando ahora' : r.lastSeen ? `visto ${timeAgo(r.lastSeen)}` : 'sin datos'}</span></div>
+              <div class="pt-h"><b>${hrs(r.seconds)}</b>${r.dutySeconds ? html`<small>${hrs(r.dutySeconds)} de servicio</small>` : ''}</div></div>`)}</div>`
+            : emptyState('clock', 'Aún no hay horas', 'Se empiezan a contar desde ahora, mientras alguien tenga la tablet abierta en el servidor o el mapa.')}
+          <p class="hint mt">Se cuentan con las entradas y salidas del servidor. «De servicio»: tiempo en un equipo de servicio del juego.</p>
+        </div>
+      </div>`;
+    const input = el.querySelector('#pt-q');
+    input.oninput = debounce(() => { q = input.value.trim().toLowerCase(); draw(); const i = el.querySelector('#pt-q'); i.focus(); i.setSelectionRange(i.value.length, i.value.length); }, 200);
+    el.querySelectorAll('[data-imp-ok],[data-imp-warn]').forEach((b) => {
+      b.onclick = async () => {
+        const warn = !!b.dataset.impWarn; b.disabled = true;
+        try { await post(`/admin/staff/watch/impostors/${b.dataset.impWarn || b.dataset.impOk}`, { action: warn ? 'warn' : 'ok' }); toast(warn ? 'Se le ha mandado un privado en el juego.' : 'Marcado como revisado.', 'success'); await reload(); } catch (e) { toast(e.message, 'danger'); b.disabled = false; }
+      };
+    });
+  };
+  const reload = async () => { d = await api('/admin/staff/watch'); draw(); };
+  draw();
+  const timer = setInterval(() => { if (!document.hidden && !document.activeElement?.matches('input')) reload().catch(() => {}); }, 30000);
+  ctx.cleanup = () => clearInterval(timer);
+  ctx.onEvent = (type) => { if (type.startsWith('erlc:impostor')) reload(); };
+}
+
+/* =========================================================
+   Discord · roles automáticos (bot)
+   ========================================================= */
+async function rolesCard(box) {
+  let st = await api('/admin/discord-roles');
+  let roles = null;
+  let editing = !st.hasToken || !st.guildId;
+  const loadRoles = async () => { try { roles = (await api('/admin/discord-roles/guild-roles')).roles; } catch (e) { roles = []; toast(e.message, 'danger'); } };
+  if (!editing) await loadRoles();
+  const draw = () => {
+    box.innerHTML = String(html`<div class="card" style="--c:#5865f2">
+      <div class="card-head"><h2>${icon('star')} Roles automáticos</h2><span class="pill ${st.configured ? 'pill-ok' : ''}">${st.configured ? 'Activos' : 'Sin configurar'}</span></div>
+      <p class="muted" style="margin-top:0">Un bot pone y quita roles en tu Discord según el empleo de cada uno en la tablet (Policía Nacional, Bomberos, Grúa...), si tiene DNI y si es moderador. Se actualiza solo al cambiar de empleo, de personaje o al sacarse el DNI.</p>
+      ${editing ? html`<form class="form" id="rl-cfg">
+          <label class="field"><span>Token del bot ${st.hasToken ? '(ya hay uno guardado: déjalo vacío para mantenerlo)' : ''}</span><input class="input" name="token" type="password" autocomplete="off" spellcheck="false" placeholder="${st.hasToken ? '••••••••••••' : 'Token del bot (Developer Portal → Bot → Reset Token)'}"></label>
+          <label class="field"><span>ID del servidor de Discord</span><input class="input" name="guildId" inputmode="numeric" autocomplete="off" value="${st.guildId || ''}" placeholder="Clic derecho en el servidor → Copiar ID del servidor"></label>
+          <div class="btn-row" style="margin:0"><button class="btn btn-primary">${icon('discord')} Conectar bot</button>${st.hasToken && st.guildId ? html`<button type="button" class="btn btn-ghost" id="rl-cancel">Cancelar</button>` : ''}</div>
+          <ol class="steps mt">
+            <li>Entra en <b>discord.com/developers/applications</b> → <b>New Application</b> (o usa la de tu bot) → <b>Bot</b> → <b>Reset Token</b> y cópialo.</li>
+            <li>En <b>OAuth2 → URL Generator</b> marca <b>bot</b> y el permiso <b>Manage Roles</b>; abre el enlace y añade el bot a tu servidor.</li>
+            <li>En Discord, en <b>Ajustes del servidor → Roles</b>, arrastra el rol del bot <b>por encima</b> de los roles que tiene que dar.</li>
+            <li>Activa el <b>Modo desarrollador</b> (Ajustes → Avanzado), clic derecho en tu servidor → <b>Copiar ID del servidor</b>.</li>
+          </ol>
+          <p class="hint" style="margin:0">El token es como la contraseña del bot: se guarda en el servidor de la tablet y nunca se vuelve a mostrar.</p></form>`
+        : html`<div class="form-info">${icon('check')} Bot conectado al servidor <code>${st.guildId}</code>${st.tokenFrom === 'env' ? ' (token puesto en Vercel)' : ''}. <a id="rl-edit"><b>Cambiar</b></a></div>
+          <form id="rl-map" class="rl-map mt">${st.keys.map((k) => html`<label class="rl-row" style="--c:${k.color}"><span><b>${k.label}</b><small>${k.hint}</small></span>
+              <select class="input" name="${k.key}"><option value="">— Ningún rol —</option>${(roles || []).map((r) => html`<option value="${r.id}" ${st.map[k.key] === r.id ? 'selected' : ''}>${r.name}</option>`)}</select></label>`)}
+            <div class="btn-row"><button class="btn btn-primary">${icon('check')} Guardar roles</button><button type="button" class="btn" id="rl-sync" ${st.configured ? '' : 'disabled'}>${icon('refresh')} Sincronizar a todos</button><button type="button" class="btn btn-ghost" id="rl-reload">${icon('refresh', 'i-sm')} Recargar roles</button></div></form>`}
+    </div>`);
+    box.querySelector('#rl-cfg')?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const f = e.target; const b = f.querySelector('button'); b.disabled = true;
+      try {
+        const body = { guildId: f.guildId.value.trim() };
+        if (f.token.value.trim()) body.token = f.token.value.trim();
+        st = await post('/admin/discord-roles/config', body);
+        if (st.check && !st.check.ok) { toast(st.check.error, 'danger'); b.disabled = false; return; }
+        toast(st.check?.ok ? `Bot conectado a ${st.check.name}. Ahora elige qué rol va con cada cosa.` : 'Guardado.', 'success');
+        editing = false; await loadRoles(); draw();
+      } catch (ex) { toast(ex.message, 'danger'); b.disabled = false; }
+    });
+    box.querySelector('#rl-cancel')?.addEventListener('click', async () => { editing = false; await loadRoles(); draw(); });
+    box.querySelector('#rl-edit')?.addEventListener('click', () => { editing = true; draw(); });
+    box.querySelector('#rl-reload')?.addEventListener('click', async () => { await loadRoles(); draw(); });
+    box.querySelector('#rl-map')?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const map = Object.fromEntries(new FormData(e.target).entries());
+      try { st = await post('/admin/discord-roles/map', { map }); toast('Roles guardados. Pulsa «Sincronizar a todos» para aplicarlos ya.', 'success'); draw(); } catch (ex) { toast(ex.message, 'danger'); }
+    });
+    box.querySelector('#rl-sync')?.addEventListener('click', async (e) => {
+      const b = e.currentTarget; b.disabled = true;
+      let after = '', ok = 0, missing = 0, errors = 0, lastError = null;
+      try {
+        for (let i = 0; i < 100; i++) {
+          b.textContent = `Sincronizando... ${ok + missing + errors}`;
+          const r = await post('/admin/discord-roles/sync', { after });
+          ok += r.ok; missing += r.missing; errors += r.errors; lastError = r.lastError || lastError;
+          if (!r.next || (r.errors && /token|permiso|esperar/.test(r.lastError || ''))) break;
+          after = r.next;
+        }
+        toast(`Roles al día: ${ok} cuentas${missing ? ` · ${missing} no están en el Discord` : ''}${errors ? ` · ${errors} con error (${lastError})` : ''}.`, errors ? 'warning' : 'success', { iconName: 'discord' });
+      } catch (ex) { toast(ex.message, 'danger'); }
+      draw();
+    });
+  };
+  draw();
 }
