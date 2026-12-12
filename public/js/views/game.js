@@ -173,7 +173,7 @@ export async function gameView(el, _p, ctx) {
           <li><span class="cx-n">2</span><div><b>Ábrelo con doble clic</b><span>Si Windows avisa («Windows protegió su PC»), pulsa <b>Más información</b> → <b>Ejecutar de todas formas</b>. Solo hace falta una vez: después arranca solo con Windows.</span></div></li>
           <li><span class="cx-n">3</span><div><b>Entra en ER:LC</b><span>Sale un botón redondo encima del juego. Clic: se abre tu ${deviceName()} a pantalla completa. Otro clic: se cierra y vuelves a jugar. Arrástralo donde quieras; clic derecho para opciones.</span></div></li>
         </ol>
-        <p class="hint">La primera vez que se abra, entra con Discord. Funciona en PC con Windows 10/11 (usa Edge o Chrome). En el móvil, abre la web al lado.</p>
+        <p class="hint">Se abre en tu navegador de siempre (Chrome, Edge o Brave) con tu sesión: tu DNI, banco y todo lo demás siguen ahí, sin volver a entrar. Si ya tenías el botón, descárgalo otra vez y ábrelo: sustituye al anterior. Funciona en PC con Windows 10/11; en el móvil, abre la web al lado.</p>
         ${p.admin || p.owner || p.mainOwner ? html`<div class="gm-actions">
           <button class="btn" id="gm-copy">${icon('copy')} Copiar enlace de descarga (para Discord)</button>
           ${me.erlc ? html`<button class="btn" id="gm-announce">${icon('megaphone')} Avisar a todos en ER:LC</button>` : ''}
