@@ -138,7 +138,8 @@ export function startServiceWatch() {
 
 export async function gameView(el, _p, ctx) {
   const me = state.me, p = state.perms;
-  const embedded = window.self !== window.top || window.opener || matchMedia('(display-mode: standalone), (display-mode: picture-in-picture)').matches || window.innerWidth <= 520;
+  // Solo se esconden los botones dentro de la ventanita flotante (iframe / Picture-in-Picture) y en el móvil.
+  const embedded = window.self !== window.top || matchMedia('(display-mode: picture-in-picture)').matches || (matchMedia('(pointer: coarse)').matches && window.innerWidth <= 820);
   const quick = [
     ...(me.erlc || p.mainOwner ? [['erlc/mapa', 'Mapa', 'map', '#4ade80']] : []),
     ['mensajes', 'Mensajes', 'message', '#34d399'],
