@@ -173,8 +173,8 @@ export const TEAMS = {
   Civilian: { name: 'Civil', color: '#94a3b8', icon: 'user' },
   Police: { name: 'Policía', color: '#2f6bff', icon: 'shield' },
   Sheriff: { name: 'Sheriff', color: '#ca8a04', icon: 'star' },
-  Fire: { name: 'Bomberos', color: '#ef4444', icon: 'flame' },
-  DOT: { name: 'DOT', color: '#f97316', icon: 'wrench' },
+  Fire: { name: 'Bomberos y SEM', color: '#ef4444', icon: 'flame' },
+  DOT: { name: 'Grúa (DOT)', color: '#f97316', icon: 'wrench' },
   Jail: { name: 'Prisión', color: '#64748b', icon: 'lock' },
 };
 const PERMS = {

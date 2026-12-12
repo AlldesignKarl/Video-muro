@@ -172,7 +172,7 @@ export async function gameView(el, _p, ctx) {
       ${embedded ? '' : html`<div class="card gm-dlcard">
         <div class="card-head"><h2>${icon('gamepad')} El botón dentro de ER:LC, para todos</h2></div>
         <ol class="cx-steps">
-          <li><span class="cx-n">1</span><div><b>Descarga el botón</b><span>Pulsa <b>Descargar el botón para ER:LC</b>. Es un archivo pequeño de Castelldefels RP, hecho para tu cuenta: la tablet se abre ya con tu sesión, sin volver a entrar con Discord. No hay que instalar nada. <b>Es solo tuyo: no lo pases a nadie</b> (cada uno lo descarga desde su tablet).</span></div></li>
+          <li><span class="cx-n">1</span><div><b>Descarga el botón</b><span>Pulsa <b>Descargar el botón para ER:LC</b>. Es un archivo pequeño de Castelldefels RP, hecho para tu cuenta: la ${deviceName()} se abre ya con tu sesión, sin volver a entrar con Discord. No hay que instalar nada. <b>Es solo tuyo: no lo pases a nadie</b> (cada uno lo descarga desde su ${deviceName()}).</span></div></li>
           <li><span class="cx-n">2</span><div><b>Ábrelo con doble clic</b><span>Si Windows avisa («Windows protegió su PC»), pulsa <b>Más información</b> → <b>Ejecutar de todas formas</b>. Solo hace falta una vez: después arranca solo con Windows.</span></div></li>
           <li><span class="cx-n">3</span><div><b>Entra en ER:LC</b><span>Sale un botón redondo encima del juego. Clic: se abre tu ${deviceName()} a pantalla completa. Otro clic: se cierra y vuelves a jugar. Arrástralo donde quieras; clic derecho para opciones.</span></div></li>
         </ol>
@@ -188,7 +188,7 @@ export async function gameView(el, _p, ctx) {
       ${embedded ? '' : html`<div class="card gm-guide">
         <div class="card-head"><h2>${icon('list')} Cómo tenerla encima del juego</h2></div>
         <ol class="cx-steps">
-          <li><span class="cx-n">1</span><div><b>${icon('sparkles', 'i-sm')} Botón en el navegador (sin descargar)</b><span>Pulsa <b>Botón en el navegador</b> en Chrome o Edge: sale un botón pequeño que se queda <b>siempre encima</b>, también encima de Roblox. Arrástralo a una esquina. Al pulsarlo se abre la tablet a <b>pantalla completa</b>; al pulsarlo otra vez, se cierra y vuelves al juego. La tablet te lo ofrece sola al entrar en ER:LC (a los servicios con la Tablet y a los civiles con la PDA).</span></div></li>
+          <li><span class="cx-n">1</span><div><b>${icon('sparkles', 'i-sm')} Botón en el navegador (sin descargar)</b><span>Pulsa <b>Botón en el navegador</b> en Chrome o Edge: sale un botón pequeño que se queda <b>siempre encima</b>, también encima de Roblox. Arrástralo a una esquina. Al pulsarlo se abre la ${deviceName()} a <b>pantalla completa</b>; al pulsarlo otra vez, se cierra y vuelves al juego. La tablet te lo ofrece sola al entrar en ER:LC (a los servicios con la Tablet y a los civiles con la PDA).</span></div></li>
           <li><span class="cx-n">2</span><div><b>${icon('gamepad', 'i-sm')} Roblox en ventana</b><span>Si Roblox está en pantalla completa y la tapa, pulsa <b>F11</b> en Roblox para ponerlo en ventana grande.</span></div></li>
           <li><span class="cx-n">3</span><div><b>${icon('package', 'i-sm')} Como app</b><span><b>Instalar como app</b> la deja en el escritorio con su propia ventana. En Windows, con PowerToys, <b>Win + Ctrl + T</b> la deja siempre visible.</span></div></li>
           <li><span class="cx-n">4</span><div><b>${icon('phone', 'i-sm')} En el móvil</b><span>Abre <b>${location.host}</b> en el móvil y ponlo al lado del teclado: va igual.</span></div></li>
@@ -233,7 +233,7 @@ export async function gameView(el, _p, ctx) {
       : html`<div class="gm-status off">${icon('gamepad')}<div><b>No estás en el servidor</b><span>${me.roblox ? `Entra en ER:LC con @${me.roblox}: el código del servidor está en Inicio.` : 'Pon tu usuario de Roblox en el DNI para que la tablet te encuentre.'}</span></div></div>`);
     if (d.full && d.calls.length) {
       calls.hidden = false;
-      calls.innerHTML = String(html`<div class="card-head"><h2>${icon('bell')} Llamadas al 911 del juego</h2><button class="btn btn-sm" data-go="erlc/mapa">${icon('map', 'i-sm')} Ver en el mapa</button></div>
+      calls.innerHTML = String(html`<div class="card-head"><h2>${icon('bell')} Llamadas al 112 del juego</h2><button class="btn btn-sm" data-go="erlc/mapa">${icon('map', 'i-sm')} Ver en el mapa</button></div>
         ${d.calls.slice(0, 4).map((c) => html`<div class="gm-call" style="--c:${c.teamColor}"><b>${c.number ?? ''}</b><div class="grow"><span>${c.description || 'Sin descripción'}</span><small>${c.where || ''}${c.at ? ` · ${timeAgo(c.at)}` : ''}${c.teamName ? ` · ${c.teamName}` : ''}</small></div></div>`)}`);
     } else calls.hidden = true;
   };

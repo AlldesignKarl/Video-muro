@@ -1,4 +1,4 @@
-// MDT de ER:LC (servicios) y GPS (civiles): el mapa oficial de Liberty County con cada jugador en directo, las llamadas al 911
+// MDT de ER:LC (servicios) y GPS (civiles): el mapa oficial de Liberty County con cada jugador en directo, las llamadas al 112
 // del juego y la lista de unidades. Pensado para tenerlo abierto al lado del juego.
 //
 // Coordenadas: cada jugador va en el píxel (X, Z) de la imagen oficial, contando desde la esquina de
@@ -220,7 +220,7 @@ export async function mapView(el, _p, ctx) {
       list.innerHTML = String(html`${d.calls?.length ? d.calls.map((c) => html`<button class="mp-row ${selected?.type === 'call' && String(selected.id) === String(c.number) ? 'sel' : ''}" data-call="${c.number}" style="--c:${c.teamColor}">
         <span class="mp-row-ico call">${icon('bell', 'i-sm')}</span>
         <div class="grow"><b>Llamada ${c.number ?? ''}${c.teamName ? ` · ${c.teamName}` : ''}</b><span>${c.description || 'Sin descripción'}</span><small>${c.where || ''}${c.at ? ` · ${timeAgo(c.at)}` : ''}${c.units ? ` · ${c.units} en camino` : ' · sin unidades'}</small></div></button>`)
-        : html`<div class="mp-none">${icon('bell')}<b>Sin llamadas al 911</b><span>Cuando alguien llame dentro del juego aparecerá aquí y en el mapa.</span></div>`}`);
+        : html`<div class="mp-none">${icon('bell')}<b>Sin llamadas al 112</b><span>Cuando alguien llame dentro del juego aparecerá aquí y en el mapa.</span></div>`}`);
     } else {
       const ps = visible();
       list.innerHTML = String(html`${ps.length ? ps.map((p) => html`<button class="mp-row ${p.hasLocation ? '' : 'noloc'} ${selected?.type === 'pl' && selected.id === p.name ? 'sel' : ''}" data-pl="${p.name}" style="--c:${p.teamColor}">
@@ -331,11 +331,11 @@ export async function mapView(el, _p, ctx) {
     busy = true;
     try { d = await api('/erlc/map'); } catch { return; } finally { busy = false; }
     if (!d.configured) { shell(); return; }
-    // Llamada nueva al 911 del juego: aviso al momento a quien está mirando el mapa.
+    // Llamada nueva al 112 del juego: aviso al momento a quien está mirando el mapa.
     const nums = new Set((d.calls || []).map((c) => String(c.number)));
     const nuevas = (d.calls || []).filter((c) => !seenCalls.has(String(c.number)));
     seenCalls = nums;
-    if (!gps && nuevas.length) toast(`${nuevas[0].description || 'Sin descripción'}${nuevas[0].where ? ` · ${nuevas[0].where}` : ''}`, 'danger', { title: `Llamada al 911 · ${nuevas[0].number ?? ''}`, iconName: 'bell', urgent: true, duration: 8000, onClick: () => select({ type: 'call', id: String(nuevas[0].number) }) });
+    if (!gps && nuevas.length) toast(`${nuevas[0].description || 'Sin descripción'}${nuevas[0].where ? ` · ${nuevas[0].where}` : ''}`, 'danger', { title: `Llamada al 112 · ${nuevas[0].number ?? ''}`, iconName: 'bell', urgent: true, duration: 8000, onClick: () => select({ type: 'call', id: String(nuevas[0].number) }) });
     drawMarkers(); drawSide(); drawCard();
   };
   const timer = setInterval(refresh, LIVE_MS);
