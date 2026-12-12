@@ -8,6 +8,8 @@ import { html, icon, toast, timeAgo } from '../ui.js';
 const TEAM_ICON = { Civilian: 'user', Police: 'shield', Sheriff: 'star', Fire: 'flame', DOT: 'wrench', Jail: 'lock' };
 const W = 420, H = 760;
 let installEvt = null;
+let bubble = null;   // ventana del botón flotante
+let fullWin = null;  // ventana de la tablet a pantalla completa
 window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); installEvt = e; });
 
 /** Abre la tablet en una ventana flotante que se queda encima de todo (o en una ventana pequeña). */
@@ -32,6 +34,103 @@ export async function openFloating() {
   return 'popup';
 }
 
+const TAB_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="2.5" width="16" height="19" rx="2.5"/><path d="M10 18.5h4"/></svg>';
+const X_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>';
+const isService = () => { const p = state.perms || {}; return !!(p.police || p.emergency || p.tow || p.hospital || p.joint || p.admin); };
+
+/** Abre o cierra la tablet a pantalla completa (desde el botón flotante). */
+function toggleFull(from) {
+  if (fullWin && !fullWin.closed) { fullWin.close(); fullWin = null; return false; }
+  const feat = `popup=yes,left=0,top=0,width=${screen.availWidth},height=${screen.availHeight}`;
+  const url = `${location.origin}/?full=1#/${isService() ? 'erlc/mapa' : 'inicio'}`;
+  fullWin = (from && from.open(url, 'crp-tablet-full', feat)) || window.open(url, 'crp-tablet-full', feat);
+  try { fullWin?.focus(); } catch { /* nada */ }
+  return !!fullWin;
+}
+
+/** Botón flotante pequeño, siempre encima del juego (Chrome/Edge). Al pulsarlo abre la tablet a
+ *  pantalla completa; al pulsarlo otra vez la cierra. Muestra si estás en el juego y las llamadas. */
+export async function openBubble() {
+  if (bubble && !bubble.closed) { try { bubble.focus(); } catch { /* nada */ } return 'open'; }
+  if (!('documentPictureInPicture' in window)) {
+    // Sin ventana flotante (Firefox, Safari): ventanita normal con el botón.
+    const w = window.open(`${location.origin}/?full=1#/juego`, 'crp-bubble', 'popup=yes,width=180,height=180');
+    if (!w) toast('Permite las ventanas emergentes para esta web.', 'error');
+    else toast('Tu navegador no deja ventanas siempre encima: usa Chrome o Edge para el botón flotante.', 'info', { duration: 8000 });
+    return w ? 'popup' : null;
+  }
+  let pip;
+  try { pip = await window.documentPictureInPicture.requestWindow({ width: 112, height: 112, disallowReturnToOpener: true }); }
+  catch { try { pip = await window.documentPictureInPicture.requestWindow({ width: 112, height: 112 }); } catch (e) { toast('No se pudo abrir el botón flotante: pulsa otra vez.', 'error'); return null; } }
+  bubble = pip;
+  const d = pip.document;
+  d.title = 'Tablet';
+  const st = d.createElement('style');
+  st.textContent = `
+    html,body{margin:0;height:100%;background:#05070b;font-family:system-ui,-apple-system,Segoe UI,sans-serif;overflow:hidden;user-select:none}
+    body{display:flex;align-items:center;justify-content:center}
+    #b{position:relative;width:min(78vw,78vh,92px);height:min(78vw,78vh,92px);border-radius:50%;border:3px solid #fff;cursor:pointer;color:#fff;
+       display:grid;place-items:center;background:var(--c,#4f46e5);box-shadow:0 6px 20px rgba(0,0,0,.6);transition:transform .15s}
+    #b:hover{transform:scale(1.06)} #b:active{transform:scale(.95)}
+    #b svg{width:46%;height:46%}
+    #b.idle{--c:#334155;border-color:#64748b}
+    #b.open{--c:#dc2626}
+    #b.pulse::after{content:"";position:absolute;inset:-6px;border-radius:50%;border:3px solid var(--c,#4f46e5);animation:p 1.4s ease-out infinite}
+    @keyframes p{from{transform:scale(.9);opacity:1}to{transform:scale(1.35);opacity:0}}
+    #n{position:absolute;top:-4px;right:-4px;min-width:22px;height:22px;border-radius:11px;background:#ef4444;border:2px solid #fff;font:700 12px/18px system-ui;text-align:center;padding:0 4px;box-sizing:border-box}
+    #n:empty{display:none}
+    #t{position:fixed;bottom:2px;left:0;right:0;text-align:center;font-size:10px;color:#94a3b8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:0 4px}
+    @media (max-height:100px){#t{display:none}}`;
+  d.head.append(st);
+  d.body.innerHTML = `<button id="b" class="idle" title="Abrir o cerrar la tablet">${TAB_SVG}<span id="n"></span></button><div id="t">Tablet</div>`;
+  const b = d.getElementById('b'), n = d.getElementById('n'), t = d.getElementById('t');
+  let team = null, calls = 0, inGame = false;
+  const paint = () => {
+    const open = fullWin && !fullWin.closed;
+    b.innerHTML = `${open ? X_SVG : TAB_SVG}<span id="n">${!open && calls ? calls : ''}</span>`;
+    b.className = open ? 'open' : inGame ? (calls ? 'pulse' : '') : 'idle';
+    b.style.setProperty('--c', open ? '#dc2626' : team?.color || '#4f46e5');
+    t.textContent = open ? 'Cerrar tablet' : inGame ? `${team.name}${team.callsign ? ` · ${team.callsign}` : ''}` : 'Tablet';
+  };
+  b.onclick = () => { toggleFull(pip); paint(); };
+  const load = async () => {
+    if (!state.me?.erlc) { paint(); return; }
+    try {
+      const m = await api('/erlc/map');
+      const mine = m.ok && m.players.find((x) => x.me);
+      inGame = !!mine; team = mine ? { name: mine.teamName, color: mine.teamColor, callsign: mine.callsign } : null;
+      calls = m.full ? (m.calls || []).length : 0;
+    } catch { /* se reintenta */ }
+    paint();
+  };
+  paint(); load();
+  const t1 = setInterval(load, 15000), t2 = setInterval(paint, 1000);
+  pip.addEventListener('pagehide', () => { clearInterval(t1); clearInterval(t2); bubble = null; });
+  toast('Botón flotante listo: déjalo en una esquina encima del juego. Púlsalo para abrir o cerrar la tablet.', 'success', { iconName: 'sparkles', duration: 8000 });
+  return 'pip';
+}
+
+/** Servicios de emergencia: cuando la tablet ve que has entrado en ER:LC, te ofrece el botón flotante. */
+let watching = false;
+export function startServiceWatch() {
+  if (watching) return; watching = true;
+  let wasIn = null;
+  const tick = async () => {
+    if (!state.me?.erlc || !isService() || document.hidden || (bubble && !bubble.closed)) return;
+    try {
+      const d = await api('/erlc/status');
+      const now = !!d.me?.inGame;
+      if (now && wasIn === false || now && wasIn === null && !sessionStorage.getItem('crp_bubble_offer')) {
+        sessionStorage.setItem('crp_bubble_offer', '1');
+        toast(`Estás en ER:LC${d.me.teamName ? ` (${d.me.teamName})` : ''}. Pulsa aquí para sacar el botón flotante de la tablet encima del juego.`, 'info', { title: 'Tablet de servicio', iconName: 'sparkles', urgent: true, duration: 15000, onClick: () => openBubble() });
+      }
+      wasIn = now;
+    } catch { /* se reintenta */ }
+  };
+  setTimeout(tick, 4000);
+  setInterval(tick, 30000);
+}
+
 export async function gameView(el, _p, ctx) {
   const me = state.me, p = state.perms;
   const embedded = window.self !== window.top || window.opener || matchMedia('(display-mode: standalone), (display-mode: picture-in-picture)').matches || window.innerWidth <= 520;
@@ -53,9 +152,10 @@ export async function gameView(el, _p, ctx) {
       <div class="gm-hero">
         <div class="gm-kicker">${icon('sparkles', 'i-sm')} Modo juego</div>
         <h1>La tablet encima de ER:LC</h1>
-        <p>Ábrela flotante y juega con ella siempre a mano: mapa, avisos, mensajes y tu servicio.</p>
+        <p>Un botón pequeño encima del juego: lo pulsas y se abre la tablet a pantalla completa; lo vuelves a pulsar y se cierra.</p>
         ${embedded ? '' : html`<div class="gm-actions">
-          <button class="btn btn-primary btn-lg" id="gm-float">${icon('sparkles')} Abrir tablet flotante</button>
+          <button class="btn btn-primary btn-lg" id="gm-bubble">${icon('sparkles')} Activar botón flotante</button>
+          <button class="btn btn-lg" id="gm-float">${icon('phone')} Tablet en ventana pequeña</button>
           <button class="btn btn-lg" id="gm-install">${icon('package')} Instalar como app</button>
         </div>`}
       </div>
@@ -65,7 +165,7 @@ export async function gameView(el, _p, ctx) {
       ${embedded ? '' : html`<div class="card gm-guide">
         <div class="card-head"><h2>${icon('list')} Cómo tenerla encima del juego</h2></div>
         <ol class="cx-steps">
-          <li><span class="cx-n">1</span><div><b>${icon('sparkles', 'i-sm')} Tablet flotante (lo mejor)</b><span>Pulsa <b>Abrir tablet flotante</b> en Chrome o Edge: sale una ventanita que se queda <b>siempre encima</b>, también encima de Roblox. Arrástrala a una esquina.</span></div></li>
+          <li><span class="cx-n">1</span><div><b>${icon('sparkles', 'i-sm')} Botón flotante (lo mejor)</b><span>Pulsa <b>Activar botón flotante</b> en Chrome o Edge: sale un botón pequeño que se queda <b>siempre encima</b>, también encima de Roblox. Arrástralo a una esquina. Al pulsarlo se abre la tablet a <b>pantalla completa</b>; al pulsarlo otra vez, se cierra y vuelves al juego. Si eres de un servicio, la tablet te lo ofrece sola al entrar en ER:LC.</span></div></li>
           <li><span class="cx-n">2</span><div><b>${icon('gamepad', 'i-sm')} Roblox en ventana</b><span>Si Roblox está en pantalla completa y la tapa, pulsa <b>F11</b> en Roblox para ponerlo en ventana grande.</span></div></li>
           <li><span class="cx-n">3</span><div><b>${icon('package', 'i-sm')} Como app</b><span><b>Instalar como app</b> la deja en el escritorio con su propia ventana. En Windows, con PowerToys, <b>Win + Ctrl + T</b> la deja siempre visible.</span></div></li>
           <li><span class="cx-n">4</span><div><b>${icon('phone', 'i-sm')} En el móvil</b><span>Abre <b>${location.host}</b> en el móvil y ponlo al lado del teclado: va igual.</span></div></li>
@@ -75,6 +175,7 @@ export async function gameView(el, _p, ctx) {
     </div>`;
 
   el.querySelector('#gm-float')?.addEventListener('click', () => openFloating());
+  el.querySelector('#gm-bubble')?.addEventListener('click', () => openBubble());
   el.querySelector('#gm-install')?.addEventListener('click', async () => {
     if (installEvt) { installEvt.prompt(); const r = await installEvt.userChoice.catch(() => null); if (r?.outcome === 'accepted') toast('¡Tablet instalada!', 'success'); installEvt = null; return; }
     toast('En Chrome o Edge: menú ⋮ → «Enviar, guardar y compartir» → «Instalar página como aplicación». En el móvil: «Añadir a pantalla de inicio».', 'info', { duration: 9000 });

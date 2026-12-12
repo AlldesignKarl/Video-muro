@@ -16,8 +16,6 @@ const app = express();
 app.set('trust proxy', 1);
 app.disable('x-powered-by');
 
-// Las imágenes del mapa oficial de ER:LC se cargan directamente desde su web.
-const MAPS_ORIGIN = (() => { try { return new URL(process.env.ERLC_MAPS_BASE || 'https://api.erlc.gg/maps').origin; } catch { return 'https://api.erlc.gg'; } })();
 app.use((req, res, next) => {
   res.set({
     'X-Content-Type-Options': 'nosniff',
@@ -25,7 +23,7 @@ app.use((req, res, next) => {
     'X-Frame-Options': 'SAMEORIGIN',
     'Content-Security-Policy': [
       "default-src 'self'",
-      `img-src 'self' data: https://cdn.discordapp.com ${MAPS_ORIGIN}`,
+      "img-src 'self' data: https://cdn.discordapp.com",
       "style-src 'self' 'unsafe-inline'",
       "script-src 'self'",
       "connect-src 'self'",
@@ -50,12 +48,23 @@ app.use((req, res, next) => {
 app.use(express.json({ limit: '32kb' }));
 app.get('/avatar/roblox/:id', robloxAvatar);
 app.get('/img/logo/:name', logo);
+// Imágenes oficiales del mapa de ER:LC servidas desde aquí (ER:LC no deja cargarlas desde otra web).
+// En Vercel lo hace una reescritura de vercel.json; esto es para el resto (y las pruebas).
+app.get('/erlc-maps/:file', async (req, res) => {
+  const { MAP_FILE, mapsBase } = await import('./src/erlc.js');
+  if (!MAP_FILE.test(req.params.file)) return res.status(404).end();
+  try {
+    const r = await fetch(`${mapsBase()}/${req.params.file}`, { signal: AbortSignal.timeout(30000) });
+    if (!r.ok) return res.status(r.status === 404 ? 404 : 502).end();
+    res.set({ 'Content-Type': 'image/png', 'Cache-Control': 'public, max-age=604800, s-maxage=604800' });
+    const { Readable } = await import('node:stream');
+    Readable.fromWeb(r.body).pipe(res);
+  } catch { res.status(502).end(); }
+});
 // Los avisos van aparte: la petición espera a que llegue algo sin bloquear al resto.
 app.get('/api/events', longPoll);
 app.use(['/api', '/auth'], persistence, loadUser);
 app.use(authRouter);
-// TEMPORAL: diagnóstico del mapa de ER:LC (sin datos personales).
-app.get('/api/erlc-map-diag', async (_req, res) => { try { const { mapDiag } = await import('./src/erlc.js'); res.set('Cache-Control', 'no-store').json(await mapDiag()); } catch (e) { res.status(500).json({ error: String(e.message || e) }); } });
 app.use('/api', api);
 // En Vercel la carpeta public/ la sirve directamente su CDN.
 app.use(express.static(path.join(root, 'public'), { index: 'index.html' }));

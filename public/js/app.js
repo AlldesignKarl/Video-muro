@@ -785,7 +785,10 @@ async function boot() {
     document.title = `Tablet · ${data.config.serverName}`;
     // Al abrir la tablet sale primero el logo con «Entrar» (una vez por pestaña; si vuelve de Discord
     // con un error se enseña directamente la pantalla de inicio de sesión).
-    const hasError = new URLSearchParams(location.search).has('error');
+    const qs = new URLSearchParams(location.search);
+    const hasError = qs.has('error');
+    // Abierta desde el botón flotante: a pantalla completa, sin marco de tablet y sin la pantalla de «Entrar».
+    if (qs.has('full')) { document.documentElement.classList.add('tab-full'); sessionStorage.setItem('crp_entered', '1'); }
     if (!hasError && sessionStorage.getItem('crp_entered') !== '1') return renderSplash(data);
     if (!data.authenticated) return renderLogin();
     state.me = data.user;
@@ -795,6 +798,7 @@ async function boot() {
     renderShell();
     if (!location.hash) history.replaceState(null, '', '#/inicio');
     route();
+    if (!qs.has('full')) GAME.startServiceWatch();
   } catch (err) {
     root.innerHTML = html`<div class="locked-screen"><div class="ls-ico">${icon('alert')}</div><h2>Sin conexión con el servidor</h2><p>${err.message}</p><button class="btn btn-primary mt" id="retry">Reintentar</button></div>`;
     document.getElementById('retry').onclick = boot;

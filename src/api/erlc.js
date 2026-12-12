@@ -5,7 +5,7 @@ import { db, q, log, rpName } from '../db.js';
 import { requireAuth, requireRegistered } from '../auth.js';
 import { avatarUrl, HttpError, asyncRoute } from '../util.js';
 import { officerLabel, personSummary } from './common.js';
-import { erlcConfigured, serverStatus, vehicles, logs, bans, runCommand, clean, health, ErlcError, teamOf, TEAMS, keyInfo, setPanelKey, testKey, liveMap, clearCache as _resetCache, mapsBase, MAP_SIZE } from '../erlc.js';
+import { erlcConfigured, serverStatus, vehicles, logs, bans, runCommand, clean, health, ErlcError, teamOf, TEAMS, keyInfo, setPanelKey, testKey, liveMap, clearCache as _resetCache, mapMeta } from '../erlc.js';
 
 export const erlc = express.Router();
 erlc.use(requireAuth, requireRegistered);
@@ -73,7 +73,8 @@ erlc.get('/status', async (req, res) => {
 erlc.get('/map', async (req, res) => {
   const p = req.perms;
   const all = !!(p.police || p.emergency || p.tow || p.hospital || p.joint || p.admin || p.mainOwner);
-  const base = { configured: erlcConfigured(), mapsBase: mapsBase(), size: MAP_SIZE, full: all };
+  const meta = await mapMeta();
+  const base = { configured: erlcConfigured(), mapsBase: '/erlc-maps', map: meta, full: all };
   if (!erlcConfigured()) return res.json({ ...base, ok: false, code: 'no_key' });
   try {
     const m = await liveMap();

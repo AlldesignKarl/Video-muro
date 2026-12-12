@@ -235,10 +235,35 @@ export async function runCommand(command) {
 }
 
 /* ---------- Mapa en directo (API v2) ----------
-   El mapa oficial de Liberty County mide 3121×3121 px y el punto (0,0) del juego es el centro:
-   1 unidad del juego = 1 píxel. Las imágenes oficiales están en api.erlc.gg/maps. */
-export const MAP_SIZE = 3121;
+   Las imágenes oficiales del mapa están en api.erlc.gg/maps (una por estación, con o sin códigos
+   postales). Cada jugador va en el píxel (LocationX, LocationZ) de la imagen, contando desde la
+   esquina de arriba a la izquierda (1 unidad del juego = 1 píxel), igual que las herramientas oficiales.
+   ER:LC no deja usar esas imágenes desde otra web (Cross-Origin-Resource-Policy), así que la tablet
+   las sirve desde su propia dirección: /erlc-maps/... */
+export const MAP_FILE = /^(fall|snow|spring|summer)_(blank|postals)\.png$/;
 export const mapsBase = () => (env.ERLC_MAPS_BASE || 'https://api.erlc.gg/maps').replace(/\/+$/, '');
+let mapMetaCache = null;
+/** Estaciones publicadas y tamaño real de la imagen (leído de la cabecera del PNG). Se guarda 6 h. */
+export async function mapMeta() {
+  if (mapMetaCache && Date.now() - mapMetaCache.at < 6 * 3600e3) return mapMetaCache.data;
+  const data = { seasons: ['fall', 'snow', 'spring', 'summer'], width: 4096, height: 4096, known: false };
+  try {
+    const r = await fetch(mapsBase(), { headers: { Accept: 'application/json' }, signal: AbortSignal.timeout(5000) });
+    const j = await r.json();
+    const found = [...new Set((j?.maps || []).map((u) => String(u).split('/').pop().match(MAP_FILE)?.[1]).filter(Boolean))];
+    if (found.length) data.seasons = ['fall', 'snow', 'spring', 'summer'].filter((x) => found.includes(x));
+  } catch { /* lista por defecto */ }
+  try {
+    const r = await fetch(`${mapsBase()}/${data.seasons[0]}_blank.png`, { headers: { Range: 'bytes=0-63' }, signal: AbortSignal.timeout(8000) });
+    const reader = r.body.getReader(); let buf = new Uint8Array(0);
+    while (buf.length < 24) { const { done, value } = await reader.read(); if (done) break; const n = new Uint8Array(buf.length + value.length); n.set(buf); n.set(value, buf.length); buf = n; }
+    reader.cancel().catch(() => {});
+    const dv = new DataView(buf.buffer);
+    if (buf.length >= 24 && dv.getUint32(12) === 0x49484452) { data.width = dv.getUint32(16); data.height = dv.getUint32(20); data.known = true; }
+  } catch { /* tamaño por defecto */ }
+  mapMetaCache = { at: Date.now(), data };
+  return data;
+}
 const num = (v) => (v == null || v === '' || Number.isNaN(Number(v)) ? null : Number(v));
 
 export async function liveMap() {
@@ -260,30 +285,6 @@ export async function liveMap() {
     name: d.Name || 'Servidor privado', current: Number(d.CurrentPlayers ?? ps.length) || 0, max: Number(d.MaxPlayers) || 0,
     players: ps, calls, vehicles: vs, updatedAt: r.at, stale: !!r.stale,
   };
-}
-
-/** TEMPORAL (diagnóstico del mapa nuevo): qué imágenes publica ER:LC y el rango de coordenadas, sin nombres. */
-export async function mapDiag() {
-  const out = { mapsBase: mapsBase() };
-  try {
-    const r = await fetch(mapsBase(), { headers: { Accept: 'application/json' }, signal: AbortSignal.timeout(6000) });
-    out.listStatus = r.status; const t = await r.text(); try { out.list = JSON.parse(t); } catch { out.listText = t.slice(0, 400); }
-  } catch (e) { out.listError = String(e.message || e); }
-  const urls = Array.isArray(out.list?.maps) ? out.list.maps.slice(0, 12) : [];
-  for (const n of ['fall_postals.png', 'fall_blank.png']) urls.push(`${mapsBase()}/${n}`);
-  out.images = await Promise.all(urls.map(async (u) => {
-    try { const r = await fetch(u, { method: 'HEAD', signal: AbortSignal.timeout(6000) }); return { u, s: r.status, type: r.headers.get('content-type'), len: r.headers.get('content-length'), corp: r.headers.get('cross-origin-resource-policy') }; }
-    catch (e) { return { u, err: String(e.message || e) }; }
-  }));
-  if (erlcConfigured()) {
-    try {
-      const m = await liveMap();
-      const pts = m.players.filter((p) => p.hasLocation);
-      const r50 = (v) => Math.round(v / 50) * 50;
-      out.coords = pts.length ? { n: pts.length, minX: r50(Math.min(...pts.map((p) => p.x))), maxX: r50(Math.max(...pts.map((p) => p.x))), minZ: r50(Math.min(...pts.map((p) => p.z))), maxZ: r50(Math.max(...pts.map((p) => p.z))) } : { n: 0 };
-    } catch (e) { out.coordsError = e.message; }
-  }
-  return out;
 }
 
 /** Quita lo que podría romper un comando (saltos de línea y espacios de más). */

@@ -1,18 +1,19 @@
 // MDT de ER:LC: el mapa oficial de Liberty County con cada jugador en directo, las llamadas al 911
 // del juego y la lista de unidades. Pensado para tenerlo abierto al lado del juego.
 //
-// Coordenadas: el mapa oficial mide 3121×3121 y el (0,0) del juego es el centro (1 unidad = 1 píxel),
-// así que cada punto se coloca en porcentaje y vale para cualquier tamaño de imagen.
+// Coordenadas: cada jugador va en el píxel (X, Z) de la imagen oficial, contando desde la esquina de
+// arriba a la izquierda (1 unidad = 1 píxel). Se coloca en porcentaje del tamaño real de la imagen.
 import { state, api } from '../api.js';
 import { html, icon, emptyState, loading, timeAgo, debounce } from '../ui.js';
 import { notConnected } from './erlc.js';
 
 const TEAM_ICON = { Civilian: 'user', Police: 'shield', Sheriff: 'star', Fire: 'flame', DOT: 'wrench', Jail: 'lock' };
-const STAGE = 1000; // tamaño interno del lienzo (px CSS) antes del zoom
+const STAGE = 1000; // ancho interno del lienzo (px CSS) antes del zoom
+const SEASONS = { fall: ['Otoño', 'sun'], snow: ['Invierno', 'sparkles'], spring: ['Primavera', 'heart'], summer: ['Verano', 'sun'] };
 const PREF = 'crp_map_prefs';
 const prefs = () => { try { return { season: 'fall', postals: true, ...JSON.parse(localStorage.getItem(PREF) || '{}') }; } catch { return { season: 'fall', postals: true }; } };
 const savePrefs = (p) => { try { localStorage.setItem(PREF, JSON.stringify(p)); } catch { /* sin almacenamiento */ } };
-const pct = (v, size) => ((size / 2 + Number(v)) / size) * 100;
+
 
 export async function mapView(el, _p, ctx) {
   el.innerHTML = loading();
@@ -22,7 +23,12 @@ export async function mapView(el, _p, ctx) {
   let k = 1, tx = 0, ty = 0; // zoom y desplazamiento
   let fitted = false;
 
-  const mapUrl = () => `${d.mapsBase}/${P.season === 'snow' ? 'snow' : 'fall'}_${P.postals ? 'postals' : 'blank'}.png`;
+  const MW = () => d.map?.width || 4096, MH = () => d.map?.height || 4096;
+  const SH = () => Math.round(STAGE * MH() / MW()); // alto del lienzo
+  const px = (x) => (Number(x) / MW()) * 100, py = (z) => (Number(z) / MH()) * 100;
+  const seasons = () => (d.map?.seasons?.length ? d.map.seasons : ['fall', 'snow']);
+  if (!seasons().includes(P.season)) P.season = seasons()[0];
+  const mapUrl = () => `${d.mapsBase}/${P.season}_${P.postals ? 'postals' : 'blank'}.png`;
 
   const shell = () => {
     if (!d.configured) { el.innerHTML = html`<div class="page-head"><div><h1>MDT · Mapa en directo</h1><p>El servidor de ER:LC en el mapa</p></div></div>${notConnected()}`; return false; }
@@ -30,18 +36,16 @@ export async function mapView(el, _p, ctx) {
       <div class="mp-head">
         <div class="mp-title"><span class="mp-ico">${icon('map')}</span><div><h1>MDT · Mapa en directo</h1><p id="mp-sub"></p></div></div>
         <div class="mp-tools">
-          <div class="mseg" id="mp-season">
-            <button class="${P.season !== 'snow' ? 'on' : ''}" data-s="fall">${icon('sun', 'i-sm')} Otoño</button>
-            <button class="${P.season === 'snow' ? 'on' : ''}" data-s="snow">${icon('sparkles', 'i-sm')} Invierno</button>
-          </div>
+          <div class="mseg" id="mp-season">${seasons().map((k) => html`<button class="${P.season === k ? 'on' : ''}" data-s="${k}">${icon((SEASONS[k] || ['', 'map'])[1], 'i-sm')} ${(SEASONS[k] || [k])[0]}</button>`)}</div>
           <button class="btn btn-sm ${P.postals ? 'on' : ''}" id="mp-postals">${icon('layers', 'i-sm')} Códigos postales</button>
         </div>
       </div>
       <div class="mp-layout">
         <div class="mp-wrap" id="mp-wrap">
-          <div class="mp-stage" id="mp-stage" style="width:${STAGE}px;height:${STAGE}px">
+          <div class="mp-stage loadimg" id="mp-stage" style="width:${STAGE}px;height:${SH()}px">
             <img class="mp-img" id="mp-img" alt="Mapa de Liberty County" draggable="false" src="${mapUrl()}">
             <div class="mp-noimg">${icon('map')}<b>No se pudo cargar el mapa oficial</b><span>Los puntos siguen siendo correctos.</span></div>
+            <div class="mp-loading"><span class="mp-spin"></span><b>Cargando el mapa oficial...</b><span>La primera vez tarda un poco (es muy grande).</span></div>
             <div class="mp-layer" id="mp-layer"></div>
           </div>
           <div class="mp-zoom">
@@ -76,23 +80,23 @@ export async function mapView(el, _p, ctx) {
   };
   const clampView = () => {
     const w = wrap(); if (!w) return;
-    const W = w.clientWidth, H = w.clientHeight, S = STAGE * k;
+    const W = w.clientWidth, H = w.clientHeight, SW = STAGE * k, SHh = SH() * k;
     const m = 80;
-    tx = S < W ? (W - S) / 2 : Math.min(m, Math.max(W - S - m, tx));
-    ty = S < H ? (H - S) / 2 : Math.min(m, Math.max(H - S - m, ty));
+    tx = SW < W ? (W - SW) / 2 : Math.min(m, Math.max(W - SW - m, tx));
+    ty = SHh < H ? (H - SHh) / 2 : Math.min(m, Math.max(H - SHh - m, ty));
   };
-  const fit = () => { const w = wrap(); if (!w) return; k = Math.min(w.clientWidth, w.clientHeight) / STAGE; tx = 0; ty = 0; clampView(); apply(); };
+  const fit = () => { const w = wrap(); if (!w) return; k = Math.min(w.clientWidth / STAGE, w.clientHeight / SH()); tx = 0; ty = 0; clampView(); apply(); };
   const zoomAt = (factor, cx, cy) => {
-    const w = wrap(); const min = Math.min(w.clientWidth, w.clientHeight) / STAGE * 0.9;
-    const nk = Math.min(8, Math.max(min, k * factor));
+    const w = wrap(); const min = Math.min(w.clientWidth / STAGE, w.clientHeight / SH()) * 0.9;
+    const nk = Math.min(12, Math.max(min, k * factor));
     tx = cx - (cx - tx) * (nk / k); ty = cy - (cy - ty) * (nk / k); k = nk;
     clampView(); apply();
   };
   const centerOn = (x, z, zoom = Math.max(k, 2.2)) => {
-    const w = wrap(); const size = d.size || 3121;
+    const w = wrap();
     k = zoom;
-    const px = (pct(x, size) / 100) * STAGE * k, py = (pct(z, size) / 100) * STAGE * k;
-    tx = w.clientWidth / 2 - px; ty = w.clientHeight / 2 - py;
+    const cx = (px(x) / 100) * STAGE * k, cy = (py(z) / 100) * SH() * k;
+    tx = w.clientWidth / 2 - cx; ty = w.clientHeight / 2 - cy;
     clampView(); apply();
   };
   const bindPan = () => {
@@ -142,13 +146,12 @@ export async function mapView(el, _p, ctx) {
 
   const drawMarkers = () => {
     const layer = el.querySelector('#mp-layer'); if (!layer) return;
-    const size = d.size || 3121;
     const ps = visible().filter((p) => p.hasLocation);
     const calls = (d.calls || []);
     layer.innerHTML = String(html`
-      ${calls.map((c) => html`<button class="mp-call ${selected?.type === 'call' && String(selected.id) === String(c.number) ? 'sel' : ''}" data-call="${c.number}" style="left:${pct(c.x, size)}%;top:${pct(c.z, size)}%;--c:${c.teamColor}" title="Llamada ${c.number}">
+      ${calls.map((c) => html`<button class="mp-call ${selected?.type === 'call' && String(selected.id) === String(c.number) ? 'sel' : ''}" data-call="${c.number}" style="left:${px(c.x)}%;top:${py(c.z)}%;--c:${c.teamColor}" title="Llamada ${c.number}">
         <span class="mp-ring"></span><span class="mp-call-dot">${icon('bell', 'i-sm')}</span></button>`)}
-      ${ps.map((p) => html`<button class="mp-pin ${p.me ? 'me' : ''} ${p.wantedStars ? 'wanted' : ''} ${selected?.type === 'pl' && selected.id === p.name ? 'sel' : ''}" data-pl="${p.name}" style="left:${pct(p.x, size)}%;top:${pct(p.z, size)}%;--c:${p.teamColor}">
+      ${ps.map((p) => html`<button class="mp-pin ${p.me ? 'me' : ''} ${p.wantedStars ? 'wanted' : ''} ${selected?.type === 'pl' && selected.id === p.name ? 'sel' : ''}" data-pl="${p.name}" style="left:${px(p.x)}%;top:${py(p.z)}%;--c:${p.teamColor}">
         <span class="mp-dot">${icon(TEAM_ICON[p.team] || 'user', 'i-sm')}</span>
         <span class="mp-tag">${p.callsign || p.rpName || p.name}</span></button>`)}`);
   };
@@ -242,9 +245,9 @@ export async function mapView(el, _p, ctx) {
   };
   const setImg = () => {
     const img = el.querySelector('#mp-img'), st = el.querySelector('#mp-stage');
-    st.classList.remove('noimg');
-    img.onerror = () => st.classList.add('noimg');
-    img.onload = () => st.classList.remove('noimg');
+    st.classList.remove('noimg'); st.classList.add('loadimg');
+    img.onerror = () => { st.classList.remove('loadimg'); st.classList.add('noimg'); };
+    img.onload = () => { st.classList.remove('noimg', 'loadimg'); };
     img.src = mapUrl();
   };
 
