@@ -16,6 +16,8 @@ const app = express();
 app.set('trust proxy', 1);
 app.disable('x-powered-by');
 
+// Las imágenes del mapa oficial de ER:LC se cargan directamente desde su web.
+const MAPS_ORIGIN = (() => { try { return new URL(process.env.ERLC_MAPS_BASE || 'https://api.erlc.gg/maps').origin; } catch { return 'https://api.erlc.gg'; } })();
 app.use((req, res, next) => {
   res.set({
     'X-Content-Type-Options': 'nosniff',
@@ -23,7 +25,7 @@ app.use((req, res, next) => {
     'X-Frame-Options': 'SAMEORIGIN',
     'Content-Security-Policy': [
       "default-src 'self'",
-      "img-src 'self' data: https://cdn.discordapp.com",
+      `img-src 'self' data: https://cdn.discordapp.com ${MAPS_ORIGIN}`,
       "style-src 'self' 'unsafe-inline'",
       "script-src 'self'",
       "connect-src 'self'",

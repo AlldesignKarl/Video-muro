@@ -17,6 +17,8 @@ import * as DN from './views/complaints.js';
 import * as HM from './views/home.js';
 import * as SO from './views/social.js';
 import * as ER from './views/erlc.js';
+import * as MAP from './views/erlcmap.js';
+import * as GAME from './views/game.js';
 
 const root = document.getElementById('root');
 // Avisos en tiempo real: la tablet pregunta al servidor cada pocos segundos.
@@ -532,6 +534,8 @@ const ROUTES = [
   { path: 'mensajes/:id', title: 'Mensajes', view: SO.messagesView, zone: '#34d399' },
   { path: 'anuncios', title: 'Anuncios', view: SO.adsView, zone: '#f472b6' },
   { path: 'servidor', title: 'Servidor ER:LC', view: ER.serverView, zone: '#818cf8' },
+  { path: 'erlc/mapa', title: 'MDT · Mapa en directo', view: MAP.mapView, zone: '#818cf8' },
+  { path: 'juego', title: 'Modo juego', view: GAME.gameView, zone: '#818cf8' },
   { path: 'dni', title: 'Mi DNI', view: C.dniView },
   { path: 'banco', title: 'Banco', view: C.bankView },
   { path: 'empleo', title: 'Mi empleo', view: C.jobView },
@@ -658,6 +662,8 @@ function renderShell() {
           ${navItem('mensajes', 'Mensajes', 'message', '#34d399', { end: html`<span id="nav-msgs"></span>` })}
           ${navItem('anuncios', 'Anuncios', 'megaphone', '#f472b6')}
           ${me.erlc || p.mainOwner ? navItem('servidor', 'Servidor ER:LC', 'gamepad', '#818cf8', { end: html`<span id="nav-erlc"></span>` }) : ''}
+          ${me.erlc || p.mainOwner ? navItem('erlc/mapa', 'MDT · Mapa en directo', 'map', '#818cf8') : ''}
+          ${navItem('juego', 'Modo juego', 'sparkles', '#818cf8')}
           <div class="nav-sec">Ciudadano</div>
           ${navItem('dni', 'DNI', 'id', '#7c9bff')}
           ${navItem('banco', 'Banco', 'bank', '#22c55e')}

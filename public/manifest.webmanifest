@@ -1,0 +1,14 @@
+{
+  "name": "Tablet · Castelldefels RP",
+  "short_name": "Tablet CRP",
+  "description": "Tablet del servidor de rol Castelldefels RP (ER:LC).",
+  "start_url": "/#/juego",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#05070b",
+  "theme_color": "#05070b",
+  "icons": [
+    { "src": "/img/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/img/castelldefels-rp.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}

@@ -126,6 +126,21 @@ const ICONS = {
     <circle cx="30" cy="33" r="2.5" fill="#ef4444"/><circle cx="21" cy="35.5" r="1.7" fill="#3b82f6"/><circle cx="39" cy="35.5" r="1.7" fill="#22c55e"/>`,
 
   // Conectar ER:LC (solo el propietario): enchufe.
+  // Mapa: plano doblado con carreteras y una chincheta.
+  'erlc/mapa': bg('map', '#4ade80', '#15803d') + `
+    <path d="M10 17l12-5 16 5 12-5v31l-12 5-16-5-12 5z" fill="#ecfdf5"/>
+    <path d="M22 12v31M38 17v31" stroke="#a7f3d0" stroke-width="1.6"/>
+    <path d="M10 33c8-1 12-7 20-6s10 7 20 5" fill="none" stroke="#fbbf24" stroke-width="3"/>
+    <path d="M37 13.5c-4.4 0-8 3.4-8 7.7 0 5.6 8 13.3 8 13.3s8-7.7 8-13.3c0-4.3-3.6-7.7-8-7.7z" fill="#ef4444"/><circle cx="37" cy="21.2" r="3" fill="#fff"/>`,
+
+  // Modo juego: la tablet pequeña encima de un mando.
+  juego: bg('game', '#7c83ff', '#4338ca') + `
+    <rect x="14" y="9" width="32" height="24" rx="4" fill="#fff"/><rect x="17.5" y="12.5" width="25" height="17" rx="2" fill="#c7d2fe"/>
+    <circle cx="25" cy="21" r="3" fill="#4f46e5"/><rect x="30" y="18" width="10" height="2.4" rx="1.2" fill="#6366f1"/><rect x="30" y="22.2" width="7" height="2.4" rx="1.2" fill="#818cf8"/>
+    <path d="M20 36h20c4 0 6.8 3 7.5 7.3l.9 5.4c.4 2.7-1.7 5-4.4 5-1.7 0-3.2-1-4-2.4L39 50H21l-1 1.3c-.8 1.4-2.3 2.4-4 2.4-2.7 0-4.8-2.3-4.4-5l.9-5.4C13.2 39 16 36 20 36z" fill="#e0e7ff"/>
+    <rect x="16.5" y="42" width="7" height="2.4" rx="1" fill="#4338ca"/><rect x="18.8" y="39.7" width="2.4" height="7" rx="1" fill="#4338ca"/>
+    <circle cx="39" cy="41" r="1.7" fill="#22c55e"/><circle cx="42.5" cy="44" r="1.7" fill="#ef4444"/>`,
+
   'erlc/conectar': bg('plug', '#6d6cf5', '#3f3cc4') + `
     <rect x="22" y="9" width="4" height="11" rx="2" fill="#e0e7ff"/><rect x="34" y="9" width="4" height="11" rx="2" fill="#e0e7ff"/>
     <path d="M17 19h26v7c0 7.2-5.8 13-13 13s-13-5.8-13-13z" fill="#fff"/>

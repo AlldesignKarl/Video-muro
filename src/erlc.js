@@ -65,7 +65,7 @@ let blockedUntil = 0;
 const cache = new Map();
 let lastOk = 0, lastError = null;
 
-async function call(path, { method = 'GET', body, key: useKey } = {}) {
+async function call(path, { method = 'GET', body, key: useKey, version = 1 } = {}) {
   const k = useKey || key();
   if (!k) throw new ErlcError('no_key', MESSAGES.no_key);
   if (Date.now() < blockedUntil) throw new ErlcError('rate', MESSAGES.rate, { retryAt: blockedUntil });
@@ -75,7 +75,9 @@ async function call(path, { method = 'GET', body, key: useKey } = {}) {
     const i = (baseIdx + n) % bases.length;
     let res;
     try {
-      res = await fetch(`${bases[i]}${path}`, {
+      // La v2 (con posiciones en el mapa) vive al lado de la v1: /v1 → /v2.
+      const base = version === 2 ? bases[i].replace(/\/v1$/, '/v2') : bases[i];
+      res = await fetch(`${base}${path}`, {
         method,
         headers: {
           'Server-Key': k, Accept: 'application/json',
@@ -105,11 +107,11 @@ async function call(path, { method = 'GET', body, key: useKey } = {}) {
 }
 
 /** GET con caché. Si falla y hay algo guardado, devuelve lo guardado marcado como viejo. */
-async function get(path, ttl = 20000) {
+async function get(path, ttl = 20000, version = 1) {
   const c = cache.get(path);
   if (c && Date.now() - c.at < ttl) return { data: c.data, at: c.at, stale: false };
   if (c?.pending) return c.pending;
-  const pending = call(path).then((data) => {
+  const pending = call(version === 2 ? path.replace(/^v2:/, '') : path, { version }).then((data) => {
     cache.set(path, { data, at: Date.now() });
     return { data, at: Date.now(), stale: false };
   }).catch((e) => {
@@ -232,12 +234,43 @@ export async function runCommand(command) {
   return true;
 }
 
+/* ---------- Mapa en directo (API v2) ----------
+   El mapa oficial de Liberty County mide 3121×3121 px y el punto (0,0) del juego es el centro:
+   1 unidad del juego = 1 píxel. Las imágenes oficiales están en api.erlc.gg/maps. */
+export const MAP_SIZE = 3121;
+export const mapsBase = () => (env.ERLC_MAPS_BASE || 'https://api.erlc.gg/maps').replace(/\/+$/, '');
+const num = (v) => (v == null || v === '' || Number.isNaN(Number(v)) ? null : Number(v));
+
+export async function liveMap() {
+  const r = await get('v2:/server?Players=true&EmergencyCalls=true&Vehicles=true', 8000, 2);
+  const d = r.data || {};
+  const ps = (Array.isArray(d.Players) ? d.Players : []).map((p) => {
+    const base = players([p])[0];
+    const L = p.Location || {};
+    const x = num(L.LocationX), z = num(L.LocationZ);
+    return { ...base, x, z, hasLocation: x != null && z != null, street: clean(L.StreetName, 60) || null, postal: L.PostalCode != null ? clean(String(L.PostalCode), 12) : null, building: L.BuildingNumber != null ? clean(String(L.BuildingNumber), 12) : null };
+  });
+  const calls = (Array.isArray(d.EmergencyCalls) ? d.EmergencyCalls : []).map((c) => {
+    const pos = Array.isArray(c.Position) ? c.Position : [];
+    return { number: c.CallNumber ?? null, team: c.Team || null, teamName: c.Team ? teamOf(c.Team).name : null, teamColor: c.Team ? teamOf(c.Team).color : '#ef4444',
+      x: num(pos[0]), z: num(pos[1]), description: clean(c.Description, 160), where: clean(c.PositionDescriptor, 80), at: ts(c.StartedAt), callerId: Number(c.Caller) || null, units: Array.isArray(c.Players) ? c.Players.length : 0 };
+  }).filter((c) => c.x != null && c.z != null);
+  const vs = (Array.isArray(d.Vehicles) ? d.Vehicles : []).map((v) => ({ name: v.Name || '', owner: parsePlayer(v.Owner).name, color: /^#[0-9a-f]{6}$/i.test(v.ColorHex || '') ? v.ColorHex : null, colorName: v.ColorName || null }));
+  return {
+    name: d.Name || 'Servidor privado', current: Number(d.CurrentPlayers ?? ps.length) || 0, max: Number(d.MaxPlayers) || 0,
+    players: ps, calls, vehicles: vs, updatedAt: r.at, stale: !!r.stale,
+  };
+}
+
 /** Quita lo que podría romper un comando (saltos de línea y espacios de más). */
 export const clean = (s, max = 200) => String(s || '').replace(/[\r\n\t]+/g, ' ').replace(/\s{2,}/g, ' ').trim().slice(0, max);
 
 export function health() {
   return { configured: erlcConfigured(), lastOk: lastOk || null, lastError, rateLimitedUntil: blockedUntil > Date.now() ? blockedUntil : null };
 }
+
+/** Olvida lo guardado para preguntar de nuevo a ER:LC (botón «Probar»). Respeta la espera si ER:LC la pidió. */
+export function clearCache() { cache.clear(); }
 
 /** Solo para las pruebas. */
 export function _resetErlc() { cache.clear(); blockedUntil = 0; lastCommand = 0; baseIdx = 0; lastOk = 0; lastError = null; }

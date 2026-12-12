@@ -1,0 +1,267 @@
+// MDT de ER:LC: el mapa oficial de Liberty County con cada jugador en directo, las llamadas al 911
+// del juego y la lista de unidades. Pensado para tenerlo abierto al lado del juego.
+//
+// Coordenadas: el mapa oficial mide 3121×3121 y el (0,0) del juego es el centro (1 unidad = 1 píxel),
+// así que cada punto se coloca en porcentaje y vale para cualquier tamaño de imagen.
+import { state, api } from '../api.js';
+import { html, icon, emptyState, loading, timeAgo, debounce } from '../ui.js';
+import { notConnected } from './erlc.js';
+
+const TEAM_ICON = { Civilian: 'user', Police: 'shield', Sheriff: 'star', Fire: 'flame', DOT: 'wrench', Jail: 'lock' };
+const STAGE = 1000; // tamaño interno del lienzo (px CSS) antes del zoom
+const PREF = 'crp_map_prefs';
+const prefs = () => { try { return { season: 'fall', postals: true, ...JSON.parse(localStorage.getItem(PREF) || '{}') }; } catch { return { season: 'fall', postals: true }; } };
+const savePrefs = (p) => { try { localStorage.setItem(PREF, JSON.stringify(p)); } catch { /* sin almacenamiento */ } };
+const pct = (v, size) => ((size / 2 + Number(v)) / size) * 100;
+
+export async function mapView(el, _p, ctx) {
+  el.innerHTML = loading();
+  let d = await api('/erlc/map');
+  const P = prefs();
+  let team = '', filter = '', tab = 'units', selected = null;
+  let k = 1, tx = 0, ty = 0; // zoom y desplazamiento
+  let fitted = false;
+
+  const mapUrl = () => `${d.mapsBase}/${P.season === 'snow' ? 'snow' : 'fall'}_${P.postals ? 'postals' : 'blank'}.png`;
+
+  const shell = () => {
+    if (!d.configured) { el.innerHTML = html`<div class="page-head"><div><h1>MDT · Mapa en directo</h1><p>El servidor de ER:LC en el mapa</p></div></div>${notConnected()}`; return false; }
+    el.innerHTML = html`
+      <div class="mp-head">
+        <div class="mp-title"><span class="mp-ico">${icon('map')}</span><div><h1>MDT · Mapa en directo</h1><p id="mp-sub"></p></div></div>
+        <div class="mp-tools">
+          <div class="mseg" id="mp-season">
+            <button class="${P.season !== 'snow' ? 'on' : ''}" data-s="fall">${icon('sun', 'i-sm')} Otoño</button>
+            <button class="${P.season === 'snow' ? 'on' : ''}" data-s="snow">${icon('sparkles', 'i-sm')} Invierno</button>
+          </div>
+          <button class="btn btn-sm ${P.postals ? 'on' : ''}" id="mp-postals">${icon('layers', 'i-sm')} Códigos postales</button>
+        </div>
+      </div>
+      <div class="mp-layout">
+        <div class="mp-wrap" id="mp-wrap">
+          <div class="mp-stage" id="mp-stage" style="width:${STAGE}px;height:${STAGE}px">
+            <img class="mp-img" id="mp-img" alt="Mapa de Liberty County" draggable="false" src="${mapUrl()}">
+            <div class="mp-noimg">${icon('map')}<b>No se pudo cargar el mapa oficial</b><span>Los puntos siguen siendo correctos.</span></div>
+            <div class="mp-layer" id="mp-layer"></div>
+          </div>
+          <div class="mp-zoom">
+            <button class="icon-btn" id="mp-in" title="Acercar">${icon('plus')}</button>
+            <button class="icon-btn" id="mp-out" title="Alejar">${icon('minus')}</button>
+            <button class="icon-btn" id="mp-fit" title="Ver todo">${icon('grid')}</button>
+            <button class="icon-btn" id="mp-me" title="Dónde estoy">${icon('target')}</button>
+          </div>
+          <div class="mp-legend" id="mp-legend"></div>
+          <div class="mp-card" id="mp-card" hidden></div>
+          <div class="mp-msg" id="mp-msg" hidden></div>
+        </div>
+        <aside class="mp-side card">
+          <div class="mseg mseg-full" id="mp-tabs">
+            <button data-t="units" class="on">${icon('users', 'i-sm')} Unidades</button>
+            ${d.full ? html`<button data-t="calls">${icon('bell', 'i-sm')} Llamadas <em id="mp-ncalls"></em></button>` : ''}
+          </div>
+          <div class="input-icon mt" id="mp-search">${icon('search')}<input class="input" id="mp-q" placeholder="Buscar jugador, nombre de rol, calle o indicativo..."></div>
+          <div class="chips mt" id="mp-teams"></div>
+          <div class="mp-list" id="mp-list"></div>
+        </aside>
+      </div>`;
+    return true;
+  };
+
+  /* ---------- zoom y arrastre ---------- */
+  const wrap = () => el.querySelector('#mp-wrap');
+  const apply = () => {
+    const st = el.querySelector('#mp-stage'); if (!st) return;
+    st.style.transform = `translate(${tx}px, ${ty}px) scale(${k})`;
+    st.style.setProperty('--k', k);
+  };
+  const clampView = () => {
+    const w = wrap(); if (!w) return;
+    const W = w.clientWidth, H = w.clientHeight, S = STAGE * k;
+    const m = 80;
+    tx = S < W ? (W - S) / 2 : Math.min(m, Math.max(W - S - m, tx));
+    ty = S < H ? (H - S) / 2 : Math.min(m, Math.max(H - S - m, ty));
+  };
+  const fit = () => { const w = wrap(); if (!w) return; k = Math.min(w.clientWidth, w.clientHeight) / STAGE; tx = 0; ty = 0; clampView(); apply(); };
+  const zoomAt = (factor, cx, cy) => {
+    const w = wrap(); const min = Math.min(w.clientWidth, w.clientHeight) / STAGE * 0.9;
+    const nk = Math.min(8, Math.max(min, k * factor));
+    tx = cx - (cx - tx) * (nk / k); ty = cy - (cy - ty) * (nk / k); k = nk;
+    clampView(); apply();
+  };
+  const centerOn = (x, z, zoom = Math.max(k, 2.2)) => {
+    const w = wrap(); const size = d.size || 3121;
+    k = zoom;
+    const px = (pct(x, size) / 100) * STAGE * k, py = (pct(z, size) / 100) * STAGE * k;
+    tx = w.clientWidth / 2 - px; ty = w.clientHeight / 2 - py;
+    clampView(); apply();
+  };
+  const bindPan = () => {
+    const w = wrap();
+    const pts = new Map(); let last = null, pinch = null, moved = false, downOn = null;
+    w.addEventListener('wheel', (e) => { e.preventDefault(); const r = w.getBoundingClientRect(); zoomAt(e.deltaY < 0 ? 1.2 : 1 / 1.2, e.clientX - r.left, e.clientY - r.top); }, { passive: false });
+    w.addEventListener('pointerdown', (e) => {
+      if (e.target.closest('.mp-zoom, .mp-card, .mp-legend')) return;
+      pts.set(e.pointerId, { x: e.clientX, y: e.clientY }); moved = false; downOn = e.target;
+      if (pts.size === 1) last = { x: e.clientX, y: e.clientY };
+      if (pts.size === 2) { const [a, b] = [...pts.values()]; pinch = { dist: Math.hypot(a.x - b.x, a.y - b.y) }; }
+      w.setPointerCapture?.(e.pointerId);
+    });
+    w.addEventListener('pointermove', (e) => {
+      if (!pts.has(e.pointerId)) return;
+      pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (pts.size === 2 && pinch) {
+        const [a, b] = [...pts.values()]; const dist = Math.hypot(a.x - b.x, a.y - b.y); const r = w.getBoundingClientRect();
+        zoomAt(dist / pinch.dist, (a.x + b.x) / 2 - r.left, (a.y + b.y) / 2 - r.top); pinch.dist = dist; moved = true; return;
+      }
+      if (last) { const dx = e.clientX - last.x, dy = e.clientY - last.y; if (Math.abs(dx) + Math.abs(dy) > 3) moved = true; tx += dx; ty += dy; last = { x: e.clientX, y: e.clientY }; clampView(); apply(); }
+    });
+    const up = (e) => {
+      pts.delete(e.pointerId); if (pts.size < 2) pinch = null;
+      if (pts.size === 1) last = { ...[...pts.values()][0] }; else last = null;
+      if (!moved && e.type === 'pointerup') {
+        const t = downOn || e.target; downOn = null;
+        const m = t.closest?.('[data-pl], [data-call]');
+        if (m) select(m.dataset.pl ? { type: 'pl', id: m.dataset.pl } : { type: 'call', id: m.dataset.call }, false);
+        else if (!t.closest?.('.mp-card, .mp-zoom, .mp-legend')) select(null);
+      }
+    };
+    w.addEventListener('pointerup', up); w.addEventListener('pointercancel', up);
+    el.querySelector('#mp-in').onclick = () => zoomAt(1.4, w.clientWidth / 2, w.clientHeight / 2);
+    el.querySelector('#mp-out').onclick = () => zoomAt(1 / 1.4, w.clientWidth / 2, w.clientHeight / 2);
+    el.querySelector('#mp-fit').onclick = fit;
+    el.querySelector('#mp-me').onclick = () => {
+      const me = (d.players || []).find((p) => p.me && p.hasLocation);
+      if (me) { centerOn(me.x, me.z, 3); select({ type: 'pl', id: me.name }, false); } else showMsg(state.me.roblox ? `@${state.me.roblox} no está ahora en el servidor.` : 'Pon tu usuario de Roblox en el DNI para verte en el mapa.');
+    };
+  };
+  let msgTimer = null;
+  const showMsg = (t) => { const m = el.querySelector('#mp-msg'); m.textContent = t; m.hidden = false; clearTimeout(msgTimer); msgTimer = setTimeout(() => { m.hidden = true; }, 3500); };
+
+  /* ---------- dibujar ---------- */
+  const visible = () => (d.players || []).filter((p) => (!team || p.team === team) && (!filter || `${p.name} ${p.rpName || ''} ${p.callsign || ''} ${p.street || ''} ${p.postal || ''}`.toLowerCase().includes(filter)));
+
+  const drawMarkers = () => {
+    const layer = el.querySelector('#mp-layer'); if (!layer) return;
+    const size = d.size || 3121;
+    const ps = visible().filter((p) => p.hasLocation);
+    const calls = (d.calls || []);
+    layer.innerHTML = String(html`
+      ${calls.map((c) => html`<button class="mp-call ${selected?.type === 'call' && String(selected.id) === String(c.number) ? 'sel' : ''}" data-call="${c.number}" style="left:${pct(c.x, size)}%;top:${pct(c.z, size)}%;--c:${c.teamColor}" title="Llamada ${c.number}">
+        <span class="mp-ring"></span><span class="mp-call-dot">${icon('bell', 'i-sm')}</span></button>`)}
+      ${ps.map((p) => html`<button class="mp-pin ${p.me ? 'me' : ''} ${p.wantedStars ? 'wanted' : ''} ${selected?.type === 'pl' && selected.id === p.name ? 'sel' : ''}" data-pl="${p.name}" style="left:${pct(p.x, size)}%;top:${pct(p.z, size)}%;--c:${p.teamColor}">
+        <span class="mp-dot">${icon(TEAM_ICON[p.team] || 'user', 'i-sm')}</span>
+        <span class="mp-tag">${p.callsign || p.rpName || p.name}</span></button>`)}`);
+  };
+
+  const teamsOf = () => {
+    const t = {};
+    for (const p of d.players || []) { t[p.team] ||= { key: p.team, name: p.teamName, color: p.teamColor, n: 0 }; t[p.team].n++; }
+    return Object.values(t).sort((a, b) => b.n - a.n);
+  };
+
+  const drawSide = () => {
+    const sub = el.querySelector('#mp-sub');
+    if (sub) sub.innerHTML = d.ok ? String(html`<span class="live-dot"></span> <b>${d.server.name}</b> · ${d.server.current}/${d.server.max || '—'} jugando · ${d.stale ? 'sin actualizar' : 'actualizado'} ${timeAgo(d.updatedAt)}`) : String(html`${icon('alert', 'i-sm')} ${d.error || 'Sin conexión con ER:LC'}`);
+    const nc = el.querySelector('#mp-ncalls'); if (nc) nc.textContent = d.calls?.length ? String(d.calls.length) : '';
+    el.querySelectorAll('#mp-tabs [data-t]').forEach((b) => b.classList.toggle('on', b.dataset.t === tab));
+    el.querySelector('#mp-search').hidden = tab !== 'units';
+    const teamsBox = el.querySelector('#mp-teams'); teamsBox.hidden = tab !== 'units';
+    const ts = teamsOf();
+    teamsBox.innerHTML = String(html`<button class="chip ${!team ? 'on' : ''}" data-tm="">Todos <em>${(d.players || []).length}</em></button>${ts.map((t) => html`<button class="chip ${team === t.key ? 'on' : ''}" data-tm="${t.key}" style="--c:${t.color}">${icon(TEAM_ICON[t.key] || 'user', 'i-sm')} ${t.name} <em>${t.n}</em></button>`)}`);
+    const legend = el.querySelector('#mp-legend');
+    legend.innerHTML = String(html`${ts.map((t) => html`<span style="--c:${t.color}"><i></i>${t.name} ${t.n}</span>`)}${d.calls?.length ? html`<span style="--c:#ef4444"><i class="sq"></i>Llamadas ${d.calls.length}</span>` : ''}`);
+    legend.hidden = !ts.length;
+    const list = el.querySelector('#mp-list');
+    if (!d.ok) { list.innerHTML = String(html`<div class="erlc-off err"><div class="eo-ico">${icon('alert')}</div><div class="grow"><b>${d.code === 'offline' ? 'Servidor apagado' : 'Sin conexión con ER:LC'}</b><span>${d.error || ''}</span></div></div>`); return; }
+    if (tab === 'calls') {
+      list.innerHTML = String(html`${d.calls?.length ? d.calls.map((c) => html`<button class="mp-row ${selected?.type === 'call' && String(selected.id) === String(c.number) ? 'sel' : ''}" data-call="${c.number}" style="--c:${c.teamColor}">
+        <span class="mp-row-ico call">${icon('bell', 'i-sm')}</span>
+        <div class="grow"><b>Llamada ${c.number ?? ''}${c.teamName ? ` · ${c.teamName}` : ''}</b><span>${c.description || 'Sin descripción'}</span><small>${c.where || ''}${c.at ? ` · ${timeAgo(c.at)}` : ''}${c.units ? ` · ${c.units} en camino` : ' · sin unidades'}</small></div></button>`)
+        : html`<div class="mp-none">${icon('bell')}<b>Sin llamadas al 911</b><span>Cuando alguien llame dentro del juego aparecerá aquí y en el mapa.</span></div>`}`);
+    } else {
+      const ps = visible();
+      list.innerHTML = String(html`${ps.length ? ps.map((p) => html`<button class="mp-row ${p.hasLocation ? '' : 'noloc'} ${selected?.type === 'pl' && selected.id === p.name ? 'sel' : ''}" data-pl="${p.name}" style="--c:${p.teamColor}">
+        <span class="mp-row-ico">${p.avatar ? html`<img src="${p.avatar}" alt="" referrerpolicy="no-referrer">` : icon(TEAM_ICON[p.team] || 'user', 'i-sm')}</span>
+        <div class="grow"><b>${p.callsign ? html`<em class="mp-cs">${p.callsign}</em> ` : ''}${p.rpName || p.name}${p.me ? ' (tú)' : ''}</b><span>@${p.name} · ${p.teamName}</span>
+        <small>${p.hasLocation ? html`${icon('pin', 'i-sm')} ${p.street || 'Sin calle'}${p.postal ? ` · CP ${p.postal}` : ''}` : 'Sin posición'}</small></div>
+        ${p.wantedStars ? html`<span class="mp-stars">${'★'.repeat(Math.min(5, p.wantedStars))}</span>` : ''}</button>`)
+        : (d.players || []).length ? emptyState('search', 'Nadie con ese filtro', 'Prueba con otro.')
+        : html`<div class="mp-none">${icon('users')}<b>${d.full ? 'El servidor está vacío' : 'No estás en el servidor'}</b><span>${d.full ? 'Cuando entre gente aparecerá en el mapa.' : 'Entra en ER:LC con tu usuario de Roblox del DNI para verte en el mapa.'}</span></div>`}`);
+    }
+    if (d.withoutLocation && tab === 'units') list.insertAdjacentHTML('afterbegin', String(html`<p class="hint mp-hint">${d.withoutLocation} jugador(es) sin posición: ER:LC aún no la manda (cargando o en el menú).</p>`));
+  };
+
+  const drawCard = () => {
+    const card = el.querySelector('#mp-card'); if (!card) return;
+    if (!selected) { card.hidden = true; return; }
+    if (selected.type === 'pl') {
+      const p = (d.players || []).find((x) => x.name === selected.id);
+      if (!p) { card.hidden = true; return; }
+      card.style.setProperty('--c', p.teamColor);
+      card.innerHTML = String(html`<button class="icon-btn mp-x" data-close>${icon('x')}</button>
+        <div class="mp-card-head"><span class="mp-card-ava">${p.avatar ? html`<img src="${p.avatar}" alt="" referrerpolicy="no-referrer">` : icon(TEAM_ICON[p.team] || 'user')}</span>
+        <div><b>${p.rpName || p.name}</b><span>@${p.name}</span></div></div>
+        <div class="pl-tags"><span class="pl-team">${icon(TEAM_ICON[p.team] || 'user', 'i-sm')} ${p.teamName}</span>${p.callsign ? html`<span class="pl-tag">${p.callsign}</span>` : ''}${p.staff ? html`<span class="pl-tag staff">${icon('crown', 'i-sm')} ${p.staff}</span>` : ''}${p.wantedStars ? html`<span class="pl-tag warn">${'★'.repeat(Math.min(5, p.wantedStars))} Buscado</span>` : ''}</div>
+        <div class="mp-addr">${icon('pin', 'i-sm')} ${p.hasLocation ? html`${p.building ? `${p.building} ` : ''}${p.street || 'Sin calle'}${p.postal ? html` · <b>CP ${p.postal}</b>` : ''}` : 'Sin posición ahora mismo'}</div>
+        ${p.vehicles?.length ? html`<div class="mp-veh">${p.vehicles.map((v) => html`<span>${icon('car', 'i-sm')} ${v.name}${v.color ? html` <i style="background:${v.color}" title="${v.colorName || ''}"></i>` : ''}</span>`)}</div>` : ''}
+        ${p.personId ? html`<button class="btn btn-sm btn-block mt" data-go="policia/persona/${p.personId}">${icon('file', 'i-sm')} Abrir ficha policial</button>` : ''}`);
+    } else {
+      const c = (d.calls || []).find((x) => String(x.number) === String(selected.id));
+      if (!c) { card.hidden = true; return; }
+      card.style.setProperty('--c', c.teamColor);
+      card.innerHTML = String(html`<button class="icon-btn mp-x" data-close>${icon('x')}</button>
+        <div class="mp-card-head"><span class="mp-card-ava call">${icon('bell')}</span><div><b>Llamada ${c.number ?? ''}</b><span>${c.teamName || 'Emergencias'}${c.at ? ` · ${timeAgo(c.at)}` : ''}</span></div></div>
+        <p class="mp-desc">${c.description || 'Sin descripción'}</p>
+        <div class="mp-addr">${icon('pin', 'i-sm')} ${c.where || 'Sin dirección'}</div>
+        <div class="hint">${c.units ? `${c.units} unidad(es) atendiendo` : 'Nadie la ha cogido todavía'}</div>`);
+    }
+    card.hidden = false;
+    card.querySelector('[data-close]').onclick = () => select(null);
+  };
+
+  const select = (s, center = true) => {
+    selected = s;
+    if (s && center) {
+      const it = s.type === 'pl' ? (d.players || []).find((p) => p.name === s.id) : (d.calls || []).find((c) => String(c.number) === String(s.id));
+      if (it && (it.hasLocation ?? true) && it.x != null) centerOn(it.x, it.z);
+    }
+    drawMarkers(); drawSide(); drawCard();
+  };
+
+  const bindSide = () => {
+    el.querySelector('#mp-tabs').onclick = (e) => { const b = e.target.closest('[data-t]'); if (b) { tab = b.dataset.t; drawSide(); } };
+    el.querySelector('#mp-teams').onclick = (e) => { const b = e.target.closest('[data-tm]'); if (b) { team = b.dataset.tm; drawMarkers(); drawSide(); } };
+    el.querySelector('#mp-q').addEventListener('input', debounce((e) => { filter = e.target.value.trim().toLowerCase(); drawMarkers(); drawSide(); }, 150));
+    el.querySelector('#mp-list').onclick = (e) => {
+      const b = e.target.closest('[data-pl], [data-call]'); if (!b) return;
+      select(b.dataset.pl ? { type: 'pl', id: b.dataset.pl } : { type: 'call', id: b.dataset.call });
+      if (window.matchMedia('(max-width: 900px)').matches) wrap().scrollIntoView({ behavior: 'smooth', block: 'start' });
+    };
+    el.querySelector('#mp-season').onclick = (e) => { const b = e.target.closest('[data-s]'); if (!b) return; P.season = b.dataset.s; savePrefs(P); el.querySelectorAll('#mp-season [data-s]').forEach((x) => x.classList.toggle('on', x === b)); setImg(); };
+    el.querySelector('#mp-postals').onclick = (e) => { P.postals = !P.postals; savePrefs(P); e.currentTarget.classList.toggle('on', P.postals); setImg(); };
+  };
+  const setImg = () => {
+    const img = el.querySelector('#mp-img'), st = el.querySelector('#mp-stage');
+    st.classList.remove('noimg');
+    img.onerror = () => st.classList.add('noimg');
+    img.onload = () => st.classList.remove('noimg');
+    img.src = mapUrl();
+  };
+
+  if (!shell()) return;
+  setImg(); bindPan(); bindSide();
+  drawMarkers(); drawSide();
+  requestAnimationFrame(() => { fit(); fitted = true; });
+  const onResize = debounce(() => { if (fitted) { clampView(); apply(); } }, 120);
+  window.addEventListener('resize', onResize);
+
+  const refresh = async () => {
+    if (document.hidden) return;
+    try { d = await api('/erlc/map'); } catch { return; }
+    if (!d.configured) { shell(); return; }
+    drawMarkers(); drawSide(); drawCard();
+  };
+  const timer = setInterval(refresh, 10000);
+  ctx.cleanup = () => { clearInterval(timer); window.removeEventListener('resize', onResize); };
+}
+

@@ -5,7 +5,7 @@ import { db, q, log, rpName } from '../db.js';
 import { requireAuth, requireRegistered } from '../auth.js';
 import { avatarUrl, HttpError, asyncRoute } from '../util.js';
 import { officerLabel, personSummary } from './common.js';
-import { erlcConfigured, serverStatus, vehicles, logs, bans, runCommand, clean, health, ErlcError, teamOf, TEAMS, keyInfo, setPanelKey, testKey } from '../erlc.js';
+import { erlcConfigured, serverStatus, vehicles, logs, bans, runCommand, clean, health, ErlcError, teamOf, TEAMS, keyInfo, setPanelKey, testKey, liveMap, clearCache as _resetCache, mapsBase, MAP_SIZE } from '../erlc.js';
 
 export const erlc = express.Router();
 erlc.use(requireAuth, requireRegistered);
@@ -68,6 +68,39 @@ erlc.get('/status', async (req, res) => {
   } catch (e) { fail(res, e); }
 });
 
+/** Mapa en directo: dónde está cada jugador. Las posiciones son delicadas: los servicios y la
+ *  administración ven a todos; el resto de ciudadanos solo se ven a sí mismos. */
+erlc.get('/map', async (req, res) => {
+  const p = req.perms;
+  const all = !!(p.police || p.emergency || p.tow || p.hospital || p.joint || p.admin || p.mainOwner);
+  const base = { configured: erlcConfigured(), mapsBase: mapsBase(), size: MAP_SIZE, full: all };
+  if (!erlcConfigured()) return res.json({ ...base, ok: false, code: 'no_key' });
+  try {
+    const m = await liveMap();
+    const links = linkPlayers(m.players);
+    const cars = new Map();
+    for (const v of m.vehicles) { const k = v.owner.toLowerCase(); if (!cars.has(k)) cars.set(k, []); cars.get(k).push(v); }
+    const shape = (pl) => {
+      const u = links.get(pl.name.toLowerCase());
+      return {
+        name: pl.name, team: pl.team, teamName: pl.teamName, teamColor: pl.teamColor, callsign: pl.callsign, staff: pl.permission || null,
+        wantedStars: pl.wantedStars, x: pl.x, z: pl.z, hasLocation: pl.hasLocation, street: pl.street, postal: pl.postal, building: pl.building,
+        me: isMe(pl, req.user), rpName: u ? rpName(u) : null, avatar: u ? avatarUrl(u) : null,
+        personId: u && (p.police || p.admin) ? u.id : null,
+        vehicles: (cars.get(pl.name.toLowerCase()) || []).map((v) => ({ name: v.name, color: v.color, colorName: v.colorName })),
+      };
+    };
+    const list = all ? m.players : m.players.filter((pl) => isMe(pl, req.user));
+    res.json({
+      ...base, ok: true, updatedAt: m.updatedAt, stale: m.stale,
+      server: { name: m.name, current: m.current, max: m.max },
+      players: list.map(shape),
+      calls: all ? m.calls : [],
+      withoutLocation: all ? m.players.filter((pl) => !pl.hasLocation).length : 0,
+    });
+  } catch (e) { fail(res, e); }
+});
+
 /** Jugadores con su ficha y sus coches (servicios y administración). */
 erlc.get('/players', serviceOnly, async (req, res) => {
   if (!erlcConfigured()) return res.json({ configured: false, ok: false, code: 'no_key' });
@@ -119,18 +152,24 @@ erlc.post('/pm', policeOrAdmin, async (req, res) => {
 });
 
 /* ---------- Conexión (solo el propietario principal) ---------- */
-const connectionInfo = async (probe = true) => {
+const connectionInfo = async (probe = true, fresh = false) => {
+  if (fresh) _resetCache();
   const info = keyInfo();
   const by = info.updatedBy ? q.user(info.updatedBy) : null;
   const out = { connected: !!info.source, source: info.source, hint: info.hint, updatedAt: info.updatedAt, updatedBy: by ? rpName(by) : null, health: health() };
   if (probe && info.source) {
     try { const st = await serverStatus(); out.server = { name: st.name, current: st.current, max: st.max, joinKey: st.joinKey, queue: st.queue, staffOnline: st.staffOnline, stale: st.stale }; out.ok = true; }
     catch (e) { if (!(e instanceof ErlcError)) throw e; out.ok = false; out.code = e.code; out.error = e.message; }
+    // ¿Llega la v2 con posiciones para el mapa?
+    if (out.ok) {
+      try { const m = await liveMap(); out.mapOk = true; out.mapPlayers = m.players.filter((x) => x.hasLocation).length; }
+      catch (e) { if (!(e instanceof ErlcError)) throw e; out.mapOk = false; out.mapError = e.message; }
+    }
   }
   return out;
 };
 
-erlc.get('/connection', mainOwnerOnly, async (_req, res) => res.json(await connectionInfo()));
+erlc.get('/connection', mainOwnerOnly, async (req, res) => res.json(await connectionInfo(true, req.query.probe === '1')));
 
 erlc.post('/connection', mainOwnerOnly, async (req, res) => {
   const k = String(req.body?.key || '').trim();
