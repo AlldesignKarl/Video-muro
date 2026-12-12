@@ -1,7 +1,6 @@
 // Mis personajes (PJ): ver los personajes de la cuenta, crear uno nuevo y cambiar entre ellos.
 // Cuántos PJ puede tener cada cuenta lo deciden los moderadores (Administración → Jugadores).
 import express from 'express';
-import { rolesLater } from './roles.js';
 import { q, log, rpName } from '../db.js';
 import { requireAuth, switchSession } from '../auth.js';
 import { bad, HttpError, avatarUrl } from '../util.js';
@@ -60,6 +59,5 @@ characters.post('/switch', (req, res) => {
   switchSession(req, c.id);
   disconnect(req.user.id);
   log(c, 'pj_cambio', c, `Cambia de ${rpName(req.user)} a ${rpName(c)}`);
-  rolesLater(c);
   res.json({ ok: true, id: c.id });
 });

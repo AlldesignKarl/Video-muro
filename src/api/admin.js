@@ -10,8 +10,6 @@ import { storeUsage } from '../store.js';
 import { dniWebhook, saveDniWebhook, pjWebhook, savePjWebhook, weaponsWebhook, saveWeaponsWebhook, weaponRequestMessage, getSetting, setSetting, maskWebhook, sendWebhook, dniEmbed, pjSlotsEmbed, WEBHOOK_RE, announcePjSlots } from '../discord.js';
 import { accountOf, accountIdOf, charsOf, slotsOf, isLocked, sendToAccount, accountCharIds, MAX_SLOTS } from '../characters.js';
 
-import { rolesLater } from './roles.js';
-
 export const admin = express.Router();
 admin.use(requireAuth, requireAdmin, (req, res, next) => {
   // Los cambios del panel (puestos, cargos, permisos...) se guardan al momento para que
@@ -86,7 +84,6 @@ admin.post('/users/:id/job', (req, res) => {
   const job = jobOf(fresh);
   log(req.user, 'cambio_empleo', fresh, `${job.factionName} · ${job.rankName}`);
   sendTo(u.id, 'me:update', { message: `Tu empleo ha cambiado: ${job.rankName} · ${job.factionName}`, kind: 'info', refresh: true });
-  rolesLater(fresh);
   res.json({ ok: true, job });
 });
 
@@ -149,7 +146,6 @@ admin.post('/users/:id/admin', (req, res) => {
     message: isAdmin ? 'Te han dado acceso al Panel de Administración.' : 'Ya no tienes acceso al Panel de Administración.',
     kind: 'info', refresh: true,
   });
-  rolesLater(u);
   res.json({ ok: true, isAdmin });
 });
 

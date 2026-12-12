@@ -134,7 +134,6 @@ Desde ahí también puedes probar la conexión, mandar un aviso de prueba al jue
 - **Rastro en el mapa**: en la ficha de un jugador del MDT, *Ver rastro* dibuja por dónde ha pasado los últimos 10 minutos.
 - **Horas jugadas** y **aviso de suplantación** (*Administración → Horas y suplantaciones*): horas de cada jugador en el servidor (y de servicio), y aviso al momento a los moderadores si alguien entra en Policía, Guardia Civil, Bomberos y SEM o Grúa sin ese puesto en la tablet (con botón para avisarle por privado en el juego).
 - **Sanciones y tickets** (*Administración → Sanciones / Tickets*): avisos, warns y sanciones graves en la ficha del jugador (le llega a la PDA, opcionalmente también un `:pm`), y contestar los tickets de soporte.
-- **Roles de Discord automáticos** (*Administración → Discord*, solo dueños): con un bot, la tablet pone y quita roles según el empleo de cada uno, si tiene DNI y si es moderador. El token del bot solo se escribe en la tablet y nunca se vuelve a mostrar.
 
 ### Avisos en tiempo real
 

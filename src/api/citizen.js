@@ -1,5 +1,4 @@
 import express from 'express';
-import { rolesLater } from './roles.js';
 import { announceDni } from '../discord.js';
 import { rules, SERVICES, SERVER_NAME, publicConfig } from '../config.js';
 import { licenseOf, pointsHistory, restoreLicense } from '../license.js';
@@ -199,7 +198,6 @@ citizen.post('/register', requireAuth, asyncRoute(async (req, res) => {
   res.locals.saveNow = true;
   const fresh = issueDni(u, f);
   log(fresh, 'dni_expedido', fresh, fresh.dni);
-  rolesLater(fresh);
   // Ficha en el canal de Discord del servidor (si el propietario lo ha conectado). Se espera
   // (como mucho unos segundos) porque en Vercel lo que queda pendiente tras responder se corta.
   await announceDni(fresh);

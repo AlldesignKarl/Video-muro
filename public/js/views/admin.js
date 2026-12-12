@@ -550,7 +550,7 @@ export async function discordView(el, _p, ctx) {
       ${banner()}
       ${adminTabs('admin/discord')}
       <div class="grid grid-2">
-        <div class="grid">${card('armas')}${card('dni')}${card('pj')}<div id="roles-card"></div></div>
+        <div class="grid">${card('armas')}${card('dni')}${card('pj')}</div>
         <div class="card">
           <div class="card-head"><h2>${icon('info')} Cómo sacar el enlace del webhook</h2></div>
           <ol class="steps">
@@ -563,7 +563,6 @@ export async function discordView(el, _p, ctx) {
         </div>
       </div>`;
     bind();
-    rolesCard(el.querySelector('#roles-card')).catch((e) => { el.querySelector('#roles-card').textContent = e.message; });
   };
   const bind = () => {
     el.querySelectorAll('[data-form]').forEach((form) => {
@@ -883,72 +882,4 @@ export async function watchView(el, _p, ctx) {
   const timer = setInterval(() => { if (!document.hidden && !document.activeElement?.matches('input')) reload().catch(() => {}); }, 30000);
   ctx.cleanup = () => clearInterval(timer);
   ctx.onEvent = (type) => { if (type.startsWith('erlc:impostor')) reload(); };
-}
-
-/* =========================================================
-   Discord · roles automáticos (bot)
-   ========================================================= */
-async function rolesCard(box) {
-  let st = await api('/admin/discord-roles');
-  let roles = null;
-  let editing = !st.hasToken || !st.guildId;
-  const loadRoles = async () => { try { roles = (await api('/admin/discord-roles/guild-roles')).roles; } catch (e) { roles = []; toast(e.message, 'danger'); } };
-  if (!editing) await loadRoles();
-  const draw = () => {
-    box.innerHTML = String(html`<div class="card" style="--c:#5865f2">
-      <div class="card-head"><h2>${icon('star')} Roles automáticos</h2><span class="pill ${st.configured ? 'pill-ok' : ''}">${st.configured ? 'Activos' : 'Sin configurar'}</span></div>
-      <p class="muted" style="margin-top:0">Un bot pone y quita roles en tu Discord según el empleo de cada uno en la tablet (Policía Nacional, Bomberos, Grúa...), si tiene DNI y si es moderador. Se actualiza solo al cambiar de empleo, de personaje o al sacarse el DNI.</p>
-      ${editing ? html`<form class="form" id="rl-cfg">
-          <label class="field"><span>Token del bot ${st.hasToken ? '(ya hay uno guardado: déjalo vacío para mantenerlo)' : ''}</span><input class="input" name="token" type="password" autocomplete="off" spellcheck="false" placeholder="${st.hasToken ? '••••••••••••' : 'Token del bot (Developer Portal → Bot → Reset Token)'}"></label>
-          <label class="field"><span>ID del servidor de Discord</span><input class="input" name="guildId" inputmode="numeric" autocomplete="off" value="${st.guildId || ''}" placeholder="Clic derecho en el servidor → Copiar ID del servidor"></label>
-          <div class="btn-row" style="margin:0"><button class="btn btn-primary">${icon('discord')} Conectar bot</button>${st.hasToken && st.guildId ? html`<button type="button" class="btn btn-ghost" id="rl-cancel">Cancelar</button>` : ''}</div>
-          <ol class="steps mt">
-            <li>Entra en <b>discord.com/developers/applications</b> → <b>New Application</b> (o usa la de tu bot) → <b>Bot</b> → <b>Reset Token</b> y cópialo.</li>
-            <li>En <b>OAuth2 → URL Generator</b> marca <b>bot</b> y el permiso <b>Manage Roles</b>; abre el enlace y añade el bot a tu servidor.</li>
-            <li>En Discord, en <b>Ajustes del servidor → Roles</b>, arrastra el rol del bot <b>por encima</b> de los roles que tiene que dar.</li>
-            <li>Activa el <b>Modo desarrollador</b> (Ajustes → Avanzado), clic derecho en tu servidor → <b>Copiar ID del servidor</b>.</li>
-          </ol>
-          <p class="hint" style="margin:0">El token es como la contraseña del bot: se guarda en el servidor de la tablet y nunca se vuelve a mostrar.</p></form>`
-        : html`<div class="form-info">${icon('check')} Bot conectado al servidor <code>${st.guildId}</code>${st.tokenFrom === 'env' ? ' (token puesto en Vercel)' : ''}. <a id="rl-edit"><b>Cambiar</b></a></div>
-          <form id="rl-map" class="rl-map mt">${st.keys.map((k) => html`<label class="rl-row" style="--c:${k.color}"><span><b>${k.label}</b><small>${k.hint}</small></span>
-              <select class="input" name="${k.key}"><option value="">— Ningún rol —</option>${(roles || []).map((r) => html`<option value="${r.id}" ${st.map[k.key] === r.id ? 'selected' : ''}>${r.name}</option>`)}</select></label>`)}
-            <div class="btn-row"><button class="btn btn-primary">${icon('check')} Guardar roles</button><button type="button" class="btn" id="rl-sync" ${st.configured ? '' : 'disabled'}>${icon('refresh')} Sincronizar a todos</button><button type="button" class="btn btn-ghost" id="rl-reload">${icon('refresh', 'i-sm')} Recargar roles</button></div></form>`}
-    </div>`);
-    box.querySelector('#rl-cfg')?.addEventListener('submit', async (e) => {
-      e.preventDefault();
-      const f = e.target; const b = f.querySelector('button'); b.disabled = true;
-      try {
-        const body = { guildId: f.guildId.value.trim() };
-        if (f.token.value.trim()) body.token = f.token.value.trim();
-        st = await post('/admin/discord-roles/config', body);
-        if (st.check && !st.check.ok) { toast(st.check.error, 'danger'); b.disabled = false; return; }
-        toast(st.check?.ok ? `Bot conectado a ${st.check.name}. Ahora elige qué rol va con cada cosa.` : 'Guardado.', 'success');
-        editing = false; await loadRoles(); draw();
-      } catch (ex) { toast(ex.message, 'danger'); b.disabled = false; }
-    });
-    box.querySelector('#rl-cancel')?.addEventListener('click', async () => { editing = false; await loadRoles(); draw(); });
-    box.querySelector('#rl-edit')?.addEventListener('click', () => { editing = true; draw(); });
-    box.querySelector('#rl-reload')?.addEventListener('click', async () => { await loadRoles(); draw(); });
-    box.querySelector('#rl-map')?.addEventListener('submit', async (e) => {
-      e.preventDefault();
-      const map = Object.fromEntries(new FormData(e.target).entries());
-      try { st = await post('/admin/discord-roles/map', { map }); toast('Roles guardados. Pulsa «Sincronizar a todos» para aplicarlos ya.', 'success'); draw(); } catch (ex) { toast(ex.message, 'danger'); }
-    });
-    box.querySelector('#rl-sync')?.addEventListener('click', async (e) => {
-      const b = e.currentTarget; b.disabled = true;
-      let after = '', ok = 0, missing = 0, errors = 0, lastError = null;
-      try {
-        for (let i = 0; i < 100; i++) {
-          b.textContent = `Sincronizando... ${ok + missing + errors}`;
-          const r = await post('/admin/discord-roles/sync', { after });
-          ok += r.ok; missing += r.missing; errors += r.errors; lastError = r.lastError || lastError;
-          if (!r.next || (r.errors && /token|permiso|esperar/.test(r.lastError || ''))) break;
-          after = r.next;
-        }
-        toast(`Roles al día: ${ok} cuentas${missing ? ` · ${missing} no están en el Discord` : ''}${errors ? ` · ${errors} con error (${lastError})` : ''}.`, errors ? 'warning' : 'success', { iconName: 'discord' });
-      } catch (ex) { toast(ex.message, 'danger'); }
-      draw();
-    });
-  };
-  draw();
 }
