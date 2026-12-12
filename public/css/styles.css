@@ -1688,7 +1688,7 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .
 .mp-layout { display: grid; grid-template-columns: minmax(0, 1fr) 330px; gap: 14px; }
 .mp-wrap { position: relative; height: max(440px, calc(100vh - 290px)); border-radius: 18px; overflow: hidden; background: #0d1a12; border: 1px solid var(--line-2); touch-action: none; cursor: grab; user-select: none; box-shadow: inset 0 0 0 1px rgba(255,255,255,.03); }
 .mp-wrap:active { cursor: grabbing; }
-.mp-stage { position: absolute; left: 0; top: 0; transform-origin: 0 0; will-change: transform;
+.mp-stage { position: absolute; left: 0; top: 0; transform-origin: 0 0;
   background-color: #1d2b20; background-image: linear-gradient(rgba(255,255,255,.05) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,.05) 1px, transparent 1px); background-size: 50px 50px; }
 .mp-img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: fill; pointer-events: none; image-rendering: auto; }
 .mp-noimg { display: none; position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%) scale(calc(1 / var(--k, 1))); text-align: center; color: var(--muted); flex-direction: column; align-items: center; gap: 4px; }

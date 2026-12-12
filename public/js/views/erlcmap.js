@@ -42,7 +42,7 @@ export async function mapView(el, _p, ctx) {
       </div>
       <div class="mp-layout">
         <div class="mp-wrap" id="mp-wrap">
-          <div class="mp-stage loadimg" id="mp-stage" style="width:${STAGE}px;height:${SH()}px">
+          <div class="mp-stage loadimg" id="mp-stage" style="width:${MW()}px;height:${MH()}px;background-size:${Math.round(50 * MW() / STAGE)}px ${Math.round(50 * MW() / STAGE)}px">
             <img class="mp-img" id="mp-img" alt="Mapa de Liberty County" draggable="false" src="${mapUrl()}">
             <div class="mp-noimg">${icon('map')}<b>No se pudo cargar el mapa oficial</b><span>Los puntos siguen siendo correctos.</span></div>
             <div class="mp-loading"><span class="mp-spin"></span><b>Cargando el mapa oficial...</b><span>La primera vez tarda un poco (es muy grande).</span></div>
@@ -75,8 +75,10 @@ export async function mapView(el, _p, ctx) {
   const wrap = () => el.querySelector('#mp-wrap');
   const apply = () => {
     const st = el.querySelector('#mp-stage'); if (!st) return;
-    st.style.transform = `translate(${tx}px, ${ty}px) scale(${k})`;
-    st.style.setProperty('--k', k);
+    // El lienzo mide lo mismo que la imagen oficial (píxeles reales): así al acercar se ve nítido.
+    const s = k * STAGE / MW();
+    st.style.transform = `translate(${tx}px, ${ty}px) scale(${s})`;
+    st.style.setProperty('--k', s);
   };
   const clampView = () => {
     const w = wrap(); if (!w) return;
@@ -85,16 +87,18 @@ export async function mapView(el, _p, ctx) {
     tx = SW < W ? (W - SW) / 2 : Math.min(m, Math.max(W - SW - m, tx));
     ty = SHh < H ? (H - SHh) / 2 : Math.min(m, Math.max(H - SHh - m, ty));
   };
+  // Como mucho, 2 píxeles de pantalla por cada píxel del mapa oficial (más allá la imagen no tiene más detalle).
+  const maxK = () => Math.max(4, (2 * MW()) / STAGE);
   const fit = () => { const w = wrap(); if (!w) return; k = Math.min(w.clientWidth / STAGE, w.clientHeight / SH()); tx = 0; ty = 0; clampView(); apply(); };
   const zoomAt = (factor, cx, cy) => {
     const w = wrap(); const min = Math.min(w.clientWidth / STAGE, w.clientHeight / SH()) * 0.9;
-    const nk = Math.min(12, Math.max(min, k * factor));
+    const nk = Math.min(maxK(), Math.max(min, k * factor));
     tx = cx - (cx - tx) * (nk / k); ty = cy - (cy - ty) * (nk / k); k = nk;
     clampView(); apply();
   };
   const centerOn = (x, z, zoom = Math.max(k, 2.2)) => {
     const w = wrap();
-    k = zoom;
+    k = Math.min(maxK(), zoom);
     const cx = (px(x) / 100) * STAGE * k, cy = (py(z) / 100) * SH() * k;
     tx = w.clientWidth / 2 - cx; ty = w.clientHeight / 2 - cy;
     clampView(); apply();
