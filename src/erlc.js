@@ -3,13 +3,14 @@
 // Para activarla, el propietario principal pega la clave de su servidor privado en la pantalla
 // «Conectar ER:LC» de la tablet (solo la ve él). También vale la variable ERLC_SERVER_KEY; la del panel manda.
 // Opcional: ERLC_API_BASE para cambiar la dirección de la API y ERLC_GLOBAL_KEY si tienes clave global.
+// ERLC_PROXY_URL (o FIXIE_URL / QUOTAGUARDSTATIC_URL): proxy con IP fija por el que salen los comandos.
+// ER:LC solo acepta comandos (:h, :pm, :kick...) desde una IP de confianza y Vercel no tiene IP fija.
 //
 // La clave nunca sale del servidor: el navegador solo ve los datos ya preparados.
 // Todo va con caché corta para no pasarse de los límites de la API, y si ER:LC no responde
 // se sigue mostrando lo último que se supo (marcado como «sin conexión»).
 
 import { db } from './db.js';
-import { bridgeConfigured, sendViaBridge } from './bridge.js';
 
 const env = process.env;
 const SETTING = 'erlc_server_key';
@@ -17,13 +18,24 @@ const panelKey = () => { try { return db.prepare('SELECT value FROM app_settings
 const envKey = () => (env.ERLC_SERVER_KEY || env.ERLC_API_KEY || '').trim();
 const key = () => panelKey() || envKey();
 const globalKey = () => (env.ERLC_GLOBAL_KEY || '').trim();
+const proxyUrl = () => (env.ERLC_PROXY_URL || env.FIXIE_URL || env.QUOTAGUARDSTATIC_URL || '').trim();
+/** ¿Los comandos salen por un proxy con IP fija? (nunca se devuelve la dirección: lleva contraseña) */
+export const commandProxyOn = () => !!proxyUrl();
+let proxy = null; // { url, agent, fetch }
+async function proxyFetch() {
+  const url = proxyUrl();
+  if (!url) return null;
+  if (proxy?.url !== url) {
+    const { ProxyAgent, fetch: ufetch } = await import('undici');
+    proxy = { url, agent: new ProxyAgent(url), fetch: ufetch };
+  }
+  return (u, opts) => proxy.fetch(u, { ...opts, dispatcher: proxy.agent });
+}
 // La API cambió de dominio (api.erlc.gg); si falla se prueba el antiguo.
 const BASES = () => (env.ERLC_API_BASE ? [env.ERLC_API_BASE] : ['https://api.erlc.gg/v1', 'https://api.policeroleplay.community/v1'])
   .map((b) => b.replace(/\/+$/, ''));
 
 export const erlcConfigured = () => !!key();
-/** Dirección de la API v1 (para el programa del puente). */
-export const apiBase = () => BASES()[0];
 
 /** De dónde sale la clave en uso: 'panel', 'env' o null. Nunca se devuelve la clave. */
 export function keyInfo() {
@@ -69,7 +81,7 @@ const API_CODES = {
   2003: ['bad_key', 'ER:LC no acepta la clave global de la API.'], 2004: ['bad_key', 'ER:LC ha bloqueado esta clave del servidor. Genera una nueva.'],
   3001: ['invalid', 'ER:LC no entiende ese comando. Revisa cómo está escrito (ej: :h Hola a todos).'],
   3002: ['offline', 'El servidor de ER:LC está vacío o apagado: los comandos solo funcionan con alguien dentro.'],
-  4000: ['ip', 'ER:LC solo acepta comandos desde una IP de confianza, así que tienen que salir por el puente de comandos y aún no está puesto. El propietario principal lo descarga en Conectar ER:LC → Puente de comandos.'],
+  4000: ['ip', 'ER:LC solo acepta comandos desde una IP de confianza y la tablet todavía no tiene el proxy con IP fija. El propietario tiene que ponerlo (ERLC_PROXY_URL en Vercel).'],
   4001: ['rate', MESSAGES.rate],
   4002: ['refused', 'ER:LC no deja usar ese comando desde fuera del juego.'],
   4003: ['refused', 'ER:LC ha bloqueado el mensaje por su texto (palabras no permitidas o enlaces).'],
@@ -83,7 +95,7 @@ const cache = new Map();
 const pauseUntil = new Map(); // ruta → hasta cuándo no preguntar (sin peticiones de sobra en ER:LC)
 let lastOk = 0, lastError = null;
 
-async function call(path, { method = 'GET', body, key: useKey, version = 1 } = {}) {
+async function call(path, { method = 'GET', body, key: useKey, version = 1, viaProxy = false } = {}) {
   const k = useKey || key();
   if (!k) throw new ErlcError('no_key', MESSAGES.no_key);
   if (Date.now() < blockedUntil) throw new ErlcError('rate', MESSAGES.rate, { retryAt: blockedUntil });
@@ -95,7 +107,9 @@ async function call(path, { method = 'GET', body, key: useKey, version = 1 } = {
     try {
       // La v2 (con posiciones en el mapa) vive al lado de la v1: /v1 → /v2.
       const base = version === 2 ? bases[i].replace(/\/v1$/, '/v2') : bases[i];
-      res = await fetch(`${base}${path}`, {
+      // Los comandos salen por el proxy con IP fija (si hay); las consultas, directas.
+      const doFetch = (viaProxy && await proxyFetch()) || fetch;
+      res = await doFetch(`${base}${path}`, {
         method,
         headers: {
           'Server-Key': k, Accept: 'application/json',
@@ -254,7 +268,7 @@ export async function bans() {
   return Object.entries(d).map(([id, name]) => ({ robloxId: Number(id) || id, name: String(name) }));
 }
 
-/** Lo que contesta ER:LC a una orden (directa o por el puente): devuelve los datos o lanza ErlcError. */
+/** Lo que contesta ER:LC a una orden: devuelve los datos o lanza ErlcError. */
 function outcome(status, data, what, retryAfter) {
   if (status === 429) {
     const wait = Number(data?.retry_after ?? retryAfter ?? 5);
@@ -266,7 +280,7 @@ function outcome(status, data, what, retryAfter) {
   if (ec && API_CODES[ec]) {
     const [kind, msg] = API_CODES[ec];
     if (kind !== 'bad_key') console.warn(`ER:LC ${what}: ${status} code ${ec} ${data?.message || ''}`);
-    if (kind === 'ip' && bridgeConfigured()) throw new ErlcError('ip', 'ER:LC no acepta la IP del PC del puente: el propietario principal tiene que ponerla como IP de confianza en ER:LC.');
+    if (kind === 'ip' && commandProxyOn()) throw new ErlcError('ip', 'ER:LC no acepta la IP del proxy: hay que poner sus IPs fijas como IP de confianza en api.erlc.gg/server-owners.');
     throw new ErlcError(kind, msg);
   }
   if (status === 401 || status === 403) {
@@ -279,30 +293,10 @@ function outcome(status, data, what, retryAfter) {
   return data;
 }
 
-const BRIDGE_OFF = 'El puente de comandos está apagado: el PC del propietario principal tiene que tener el programa del puente abierto.';
-
 // La API admite un comando cada pocos segundos: se espacian solos.
 let lastCommand = 0;
 const COMMAND_GAP = 5200;
-/**
- * Manda un comando al servidor. `recheck` (res.locals.recheck): si ER:LC pide IP de confianza y aquí no
- * consta el puente, puede que se acabe de poner desde otra copia del servidor: se recargan los datos y,
- * si ya está, se manda por él.
- */
-export async function runCommand(command, { recheck } = {}) {
-  try {
-    return await runCommandOnce(command);
-  } catch (e) {
-    if (!(e instanceof ErlcError) || e.code !== 'ip' || bridgeConfigured() || !recheck) throw e;
-    let fresh = false;
-    try { fresh = await recheck(); } catch { /* se queda el error de antes */ }
-    if (!fresh || !bridgeConfigured()) throw e;
-    lastCommand = 0;
-    return runCommandOnce(command);
-  }
-}
-
-async function runCommandOnce(command) {
+export async function runCommand(command) {
   const cmd = String(command || '').trim();
   if (!cmd.startsWith(':')) throw new ErlcError('invalid', 'Los comandos empiezan por «:» (ej: :h Hola a todos).');
   if (cmd.length > 300) throw new ErlcError('invalid', 'El comando es demasiado largo.');
@@ -312,20 +306,7 @@ async function runCommandOnce(command) {
     await new Promise((r) => setTimeout(r, wait));
   }
   lastCommand = Date.now();
-  if (bridgeConfigured()) {
-    // ER:LC solo acepta órdenes desde una IP de confianza: van por el PC del propietario.
-    const k = key();
-    if (!k) throw new ErlcError('no_key', MESSAGES.no_key);
-    let r;
-    try { r = await sendViaBridge(cmd, k); } catch { throw new ErlcError('bridge_off', BRIDGE_OFF); }
-    if (r) {
-      let data = null;
-      try { data = r.body ? JSON.parse(r.body) : null; } catch { data = r.body; }
-      outcome(r.status, data, 'POST /server/command (puente)');
-    }
-  } else {
-    await call('/server/command', { method: 'POST', body: { command: cmd } });
-  }
+  await call('/server/command', { method: 'POST', body: { command: cmd }, viaProxy: true });
   // Lo que cambia con un comando se vuelve a pedir la próxima vez.
   cache.delete('/server/players'); cache.delete('/server/commandlogs');
   return true;

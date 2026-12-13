@@ -504,24 +504,6 @@ export async function readOnly(fn) {
   }
 }
 
-/**
- * Como readOnly pero cargando lo último que hayan guardado las demás copias del servidor. Si la base de
- * datos está ocupada más de `maxWaitMs`, lee lo que hay (sin esperar ni bloquear a nadie).
- */
-export async function readFresh(fn, maxWaitMs = 3000) {
-  if (settings.storage === 'file') return fn();
-  const ready = lock();
-  const release = await Promise.race([ready, new Promise((r) => setTimeout(() => r(null), maxWaitMs))]);
-  if (!release) { ready.then((r) => r()); return fn(); }
-  try {
-    if (settings.storage === 'turso') await pullLog(true);
-    else await pull(true);
-    return fn();
-  } finally {
-    release();
-  }
-}
-
 /** Middleware para /api y /auth. */
 export async function persistence(req, res, next) {
   if (settings.storage === 'file') return next();

@@ -131,9 +131,9 @@ Desde ahí también puedes probar la conexión, mandar un aviso de prueba al jue
 
 Menú → **Avisos al móvil** (o la app *Avisos* en Inicio): cada persona activa en su móvil u ordenador las notificaciones del navegador (Web Push, gratis) y le llegan aunque tenga la tablet cerrada: **llamadas al 112** de su servicio, **botón de pánico**, **te asignan una llamada**, avisos del trabajo (citas del hospital, denuncias), staff (tickets, suplantaciones, licencias), **mensajes privados** y avisos personales (respuestas del staff, sanciones...). Cada tipo se puede apagar. Las claves VAPID se crean solas y se guardan en la base de datos; solo se aceptan direcciones de los servicios de avisos reales (Google, Apple, Mozilla, Microsoft). En iPhone hay que añadir la tablet a la pantalla de inicio (iOS 16.4 o más nuevo) y activarlos desde el icono.
 
-### Puente de comandos (IP de confianza)
+### Comandos del juego (IP fija de confianza)
 
-ER:LC solo acepta comandos (`:h`, `:pm`, `:kick`...) desde una **IP de confianza**, y Vercel no tiene IP fija. En **Conectar ER:LC** el **propietario principal** (solo él ve esa tarjeta) descarga `puente-erlc.bat`: un programa para Windows (PowerShell, sin instalar nada ni abrir puertos) que recoge los comandos de la tablet y los manda a ER:LC desde su PC. La ventana enseña la IP pública solo en ese PC, para ponerla en `api.erlc.gg/server-owners` como IP de confianza. La tablet no guarda ni enseña ninguna IP; del código secreto del puente solo guarda una huella. Mientras el puente está puesto, todos los comandos van por él; si el programa está cerrado, la tablet avisa de que el puente está apagado. Descargar uno nuevo invalida el anterior.
+ER:LC solo acepta comandos (`:h`, `:pm`, `:kick`...) que lleguen desde una **IP de confianza**, y Vercel no tiene IP fija. Los comandos salen por un **proxy con IP fija** (por ejemplo [Fixie](https://usefixie.com)): pon su dirección en Vercel como `ERLC_PROXY_URL` (también valen `FIXIE_URL` o `QUOTAGUARDSTATIC_URL`) y sus IPs fijas en `api.erlc.gg/server-owners` como IP de confianza. Solo los comandos pasan por el proxy; el mapa y las consultas van directos. En **Conectar ER:LC** se ve si los comandos tienen proxy. La dirección del proxy nunca se enseña (lleva contraseña).
 
 ### Novedades del servidor de ER:LC (staff y servicios)
 
