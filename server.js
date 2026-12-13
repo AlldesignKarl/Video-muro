@@ -9,6 +9,7 @@ import { api } from './src/api/index.js';
 import { robloxAvatar } from './src/roblox.js';
 import { logo } from './src/logos.js';
 import { longPoll } from './src/events.js';
+import { LOCK } from './src/lock.js';
 
 const root = path.dirname(fileURLToPath(import.meta.url));
 const app = express();
@@ -45,6 +46,13 @@ app.use((req, res, next) => {
   next();
 });
 
+// Tablet bloqueada (src/lock.js): nada de la API responde, así que no se puede usar ni saltar el
+// aviso desde el navegador. Los datos quedan intactos.
+app.use(['/api', '/auth'], (_req, res, next) => {
+  if (!LOCK.on) return next();
+  res.set('Cache-Control', 'no-store');
+  res.status(423).json({ locked: true, title: LOCK.title, message: LOCK.message, error: LOCK.message });
+});
 app.use(express.json({ limit: '32kb' }));
 app.get('/avatar/roblox/:id', robloxAvatar);
 app.get('/img/logo/:name', logo);
