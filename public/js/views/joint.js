@@ -48,7 +48,7 @@ function requestCard(r) {
   </div>`;
 }
 
-const RADIO_SEEN = 'crp_radio_seen';
+const RADIO_SEEN = 'crp_radio_seen_ch';
 const pad = (n) => String(n).padStart(2, '0');
 const hhmm = (ts) => { const d = new Date(ts); return `${pad(d.getHours())}:${pad(d.getMinutes())}`; };
 const avatarImg = (p, size = 36) => (p?.avatar
@@ -61,11 +61,14 @@ export async function jointView(el, _p, ctx) {
   let list = (await api('/joint')).requests;
   // Pestañas: «Peticiones» (pedir ayuda a otro servicio) y «Chat de radio» (hablar entre todos).
   let tab = new URLSearchParams(location.hash.split('?')[1] || '').get('tab') || sessionStorage.getItem('crp_joint_tab') || 'peticiones';
-  let chat = null; // { messages, more, codes, units, erlc }
+  let chat = null; // { channel, messages, more, codes, channels, mine, lasts, units, link, creator }
   let sendPlace = localStorage.getItem('crp_radio_place') === '1';
-  let sendGame = localStorage.getItem('crp_radio_game') === '1';
-  const radioUnread = () => (chat?.messages || []).some((m) => m.id > Number(localStorage.getItem(RADIO_SEEN) || 0) && m.author.id !== state.me.id);
-  const markRead = () => { const last = chat?.messages?.at(-1); if (last) localStorage.setItem(RADIO_SEEN, String(last.id)); };
+  let sendGame = localStorage.getItem('crp_radio_game') !== '0';
+  const seen = () => { try { return JSON.parse(localStorage.getItem(RADIO_SEEN) || '{}') || {}; } catch { return {}; } };
+  const unreadIn = (ch) => (chat?.lasts?.[ch] || 0) > (seen()[ch] || 0);
+  const radioUnread = () => Object.keys(chat?.channels || {}).some(unreadIn);
+  const markRead = () => { const last = chat?.messages?.at(-1); if (!last) return; const s2 = seen(); s2[chat.channel] = Math.max(s2[chat.channel] || 0, chat.lasts?.[chat.channel] || 0, last.id); localStorage.setItem(RADIO_SEEN, JSON.stringify(s2)); };
+  const loadChat = async (ch) => { chat = await api(`/joint/chat${ch ? `?channel=${ch}` : ''}`); sessionStorage.setItem('crp_radio_ch', chat.channel); };
   let filter = sessionStorage.getItem('crp_joint_f') || 'activas';
   let target = sessionStorage.getItem('crp_joint_t') || Object.keys(state.config.jointHelp).find((k) => k !== myService()) || 'policia';
   const help = state.config.jointHelp;
@@ -81,12 +84,12 @@ export async function jointView(el, _p, ctx) {
 
   const topTabs = () => html`<div class="mb">${tabs([
     { key: 'peticiones', label: 'Peticiones de ayuda', icon: 'radio' },
-    { key: 'chat', label: `Chat de radio${tab !== 'chat' && radioUnread() ? ' •' : ''}`, icon: 'chat' },
+    { key: 'chat', label: `Radio${tab !== 'chat' && radioUnread() ? ' •' : ''}`, icon: 'mic' },
   ], tab, 'jtab')}</div>`;
   const bindTop = () => el.querySelectorAll('[data-jtab]').forEach((b) => { b.onclick = async () => { tab = b.dataset.jtab; sessionStorage.setItem('crp_joint_tab', tab); await draw(); }; });
 
   const draw = async () => {
-    if (tab === 'chat') { if (!chat) { el.innerHTML = html`${header()}${topTabs()}${raw(loading())}`; bindTop(); chat = await api('/joint/chat'); } drawChat(); return; }
+    if (tab === 'chat') { if (!chat) { el.innerHTML = html`${header()}${topTabs()}${raw(loading())}`; bindTop(); await loadChat(sessionStorage.getItem('crp_radio_ch')); } drawChat(); return; }
     drawRequests();
   };
 
@@ -171,12 +174,55 @@ export async function jointView(el, _p, ctx) {
     });
   };
 
-  /* ---------- Chat de radio ---------- */
+  /* ---------- Radio (canales como los del juego) ---------- */
+  const CH_ORDER = ['fire', 'policia', 'ddt', 'conjunta'];
+  const plural = (n, a, b) => `${n} ${n === 1 ? a : b}`;
+  // Estado del enlace con ER:LC: [clase, texto corto, explicación]
+  const linkState = () => {
+    const l = chat.link;
+    if (!l?.configured) return ['off', 'SIN ENLACE', 'La tablet no está conectada al servidor de ER:LC.'];
+    if (l.mode === 'manual') return ['off', 'SIN IP FIJA', 'ER:LC no acepta todavía la IP de la tablet: los mensajes no llegan al juego.'];
+    if (l.mode === 'direct') return ['wait', 'SIN PROBAR', 'Se probará al mandar: si ER:LC no acepta la IP, no llegará al juego.'];
+    return ['on', 'ENLACE ER:LC', 'Lo que mandes llega al juego por privado a todo el equipo del canal.'];
+  };
+  const lcdRight = () => {
+    const [cls, txt, why] = linkState();
+    const n = chat.link?.inGame?.[chat.channel];
+    return html`${n != null ? html`<span class="rd-ig" title="Jugadores de este canal dentro del servidor">${icon('gamepad', 'i-sm')} <b>${n}</b> en el juego</span>` : ''}
+      <span class="rd-link ${cls}" title="${why}"><i></i>${txt}</span>`;
+  };
+  const chButtons = () => CH_ORDER.filter((k) => chat.channels[k]).map((k) => {
+    const c = chat.channels[k];
+    const n = chat.link?.inGame?.[k];
+    return html`<button type="button" class="rd-chb ${k === chat.channel ? 'on' : ''}" data-ch="${k}" style="--c:${c.color}" aria-pressed="${k === chat.channel}">
+      <b>${c.name}</b>${n ? html`<small>${n}</small>` : ''}${k !== chat.channel && unreadIn(k) ? html`<i class="rd-dot"></i>` : ''}</button>`;
+  });
+  const delivery = (m) => {
+    const g = m.game;
+    if (!g) return '';
+    const ch = chat.channels[m.channel] || {};
+    if (g.status === 'sent') return html`<span class="rd-dl ok" title="Mandado por privado (:pm) a los del equipo en el juego">${icon('gamepad', 'i-sm')} En el juego · ${plural(g.to, 'jugador', 'jugadores')}${g.total > g.to ? ` de ${g.total}` : ''}</span>`;
+    if (g.status === 'none') return html`<span class="rd-dl">${icon('gamepad', 'i-sm')} Nadie de ${ch.name || 'ese canal'} en el juego</span>`;
+    return html`<span class="rd-dl bad" title="${g.error || ''}">${icon('alert', 'i-sm')} No ha llegado al juego${g.error ? html`: ${g.error}` : ''}</span>`;
+  };
   const messageHtml = (m, prev) => {
     const newDay = !prev || new Date(prev.createdAt).toDateString() !== new Date(m.createdAt).toDateString();
-    const grouped = !newDay && prev && prev.author.id === m.author.id && !m.code && !prev.code && m.createdAt - prev.createdAt < 5 * 60000;
+    const dayRow = newDay ? html`<div class="chat-day"><span>${new Date(m.createdAt).toDateString() === new Date().toDateString() ? 'Hoy' : new Date(m.createdAt).toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long' })}</span></div>` : '';
+    if (m.kind === 'call') {
+      const c = m.call || {};
+      return html`${dayRow}<div class="rd-call" data-msg="${m.id}">
+        <div class="rd-call-ico">${icon('phone')}</div>
+        <div class="grow" style="min-width:0">
+          <div class="rd-call-top"><b>911 · Llamada ${c.number ?? ''}</b>${c.teamName ? html`<span class="pill pill-c" style="--c:${chat.channels[m.channel]?.color || '#ef4444'}">${c.teamName}</span>` : ''}<span class="msg-time">${hhmm(c.at || m.createdAt)} · del juego</span></div>
+          <div class="rd-call-body">${m.body}</div>
+          ${m.location ? html`<div class="rc-loc">${icon('pin', 'i-sm')} ${m.location}</div>` : ''}
+        </div>
+        ${state.me.erlc || state.perms.admin ? html`<button type="button" class="btn btn-sm" data-go="erlc/mapa">${icon('map', 'i-sm')} Mapa</button>` : ''}
+      </div>`;
+    }
+    const grouped = !newDay && prev && prev.kind !== 'call' && prev.author.id === m.author.id && !m.code && !prev.code && !m.game && !prev.game && m.createdAt - prev.createdAt < 5 * 60000;
     const canDel = m.author.id === state.me.id || state.perms.admin;
-    return html`${newDay ? html`<div class="chat-day"><span>${new Date(m.createdAt).toDateString() === new Date().toDateString() ? 'Hoy' : new Date(m.createdAt).toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long' })}</span></div>` : ''}
+    return html`${dayRow}
       <div class="msg ${grouped ? 'grouped' : ''} ${m.urgent ? 'rc-urgent' : ''}" data-msg="${m.id}">
         ${grouped ? html`<span class="msg-time-side">${hhmm(m.createdAt)}</span>` : avatarImg(m.author, 38)}
         <div class="msg-main">
@@ -184,44 +230,86 @@ export async function jointView(el, _p, ctx) {
           ${m.code ? html`<div class="rc-code" style="--c:${m.code.color}">${icon(m.code.icon, 'i-sm')} <b>${m.code.key}</b> ${m.code.label}</div>` : ''}
           ${m.body ? html`<div class="msg-body">${raw(esc(m.body))}</div>` : ''}
           ${m.location ? html`<div class="rc-loc">${icon('pin', 'i-sm')} ${m.location}</div>` : ''}
+          ${delivery(m)}
         </div>
         ${canDel ? html`<div class="msg-tools"><button data-rdel="${m.id}" title="Borrar">${icon('trash', 'i-sm')}</button></div>` : ''}
       </div>`;
   };
-  const unitsHtml = () => {
+  const sideHtml = () => {
     const us = chat.units || [];
-    return html`<div class="sm-title">${icon('users', 'i-sm')} Unidades conectadas <span class="dim">${us.length}</span></div>
+    const ps = (chat.link?.players || []).filter((p) => chat.channel === 'conjunta' || p.channel === chat.channel);
+    return html`<div class="sm-title">${icon('gamepad', 'i-sm')} En el juego · ${chat.channels[chat.channel].name} <span class="dim">${chat.link?.inGame ? ps.length : '—'}</span></div>
+      ${!chat.link?.configured ? html`<p class="hint">La tablet no está conectada a ER:LC.</p>`
+        : !chat.link.inGame ? html`<p class="hint">ER:LC no responde ahora mismo.</p>`
+          : ps.length ? ps.map((p) => html`<div class="rd-player" style="--c:${p.color}"><i></i><div class="grow"><b>${p.name}</b><span>${p.callsign ? `${p.callsign} · ` : ''}${p.teamName}${p.postal ? ` · CP ${p.postal}` : ''}</span></div></div>`)
+            : html`<p class="hint">Nadie de este canal está dentro del servidor.</p>`}
+      <div class="sm-title mt">${icon('users', 'i-sm')} Con la tablet abierta <span class="dim">${us.length}</span></div>
       ${us.length ? us.map((u) => html`<div class="rc-unit">${avatarImg(u, 30)}<div class="grow"><b>${u.name}</b><span>${u.job.short} · ${u.job.rankName}</span></div>${dutyPill(u.duty)}</div>`)
         : html`<p class="hint">Nadie de servicio tiene la tablet abierta ahora mismo.</p>`}`;
   };
+  const banner = () => {
+    const [cls, , why] = linkState();
+    if (cls === 'on') return sendGame ? '' : html`<div class="rd-banner info">${icon('gamepad', 'i-sm')} <span>Tus mensajes solo se ven en la tablet. Activa el botón del mando para que lleguen también al juego.</span></div>`;
+    return html`<div class="rd-banner ${cls}">${icon(cls === 'wait' ? 'clock' : 'alert', 'i-sm')} <span>${why}${cls === 'off' && chat.link?.configured ? ' Hace falta poner la IP fija (gratis) en «Conectar ER:LC».' : ''}</span>
+      ${chat.creator && cls !== 'wait' ? html`<button type="button" class="btn btn-sm" data-go="erlc/conectar">${icon('plug', 'i-sm')} Arreglarlo</button>` : cls === 'off' ? html`<span class="dim">Avisa al dueño del servidor.</span>` : ''}</div>`;
+  };
+  const refreshLive = () => {
+    if (tab !== 'chat' || !chat) return;
+    const r = el.querySelector('#rd-lcd-r'); if (r) r.innerHTML = String(lcdRight());
+    const c = el.querySelector('#rd-chs'); if (c) c.innerHTML = chButtons().map(String).join('');
+    const sd = el.querySelector('#rd-side'); if (sd) sd.innerHTML = String(sideHtml());
+    const bn = el.querySelector('#rd-banner'); if (bn) bn.innerHTML = String(banner());
+    bindChannels();
+  };
+  const bindChannels = () => el.querySelectorAll('[data-ch]').forEach((b) => {
+    b.onclick = async () => {
+      if (b.dataset.ch === chat.channel) return;
+      const keep = { link: chat.link };
+      b.disabled = true;
+      try { await loadChat(b.dataset.ch); if (!chat.link) chat.link = keep.link; drawChat(); } catch (ex) { toast(ex.message, 'danger'); b.disabled = false; }
+    };
+  });
   const drawChat = () => {
     const codes = chat.codes || {};
+    const ch = chat.channels[chat.channel];
     const oldTa = el.querySelector('#radio-form textarea');
     const draft = oldTa?.value || '';
     const hadFocus = !!oldTa && document.activeElement === oldTa;
+    const canGame = !!chat.link?.configured;
     el.innerHTML = html`
       ${header()}
       ${topTabs()}
       <div class="rc-layout">
-        <section class="card sec-chat rc-chat" style="--s:${COLOR}">
-          <div class="chat-head"><div class="grow" style="min-width:0"><b>${icon('radio', 'i-sm')} Canal conjunto</b><span>Policía, Bomberos, Sanitarios y Grúa · lo leen todos los servicios</span></div></div>
-          <div class="chat-scroll" id="radio-scroll">
+        <section class="rd-radio" style="--ch:${ch.color}">
+          <div class="rd-top">
+            <div class="rd-lcd">
+              <div class="rd-lcd-l"><span class="rd-lcd-ico">${icon(ch.icon)}</span><div><span class="rd-k">Canal</span><b>${ch.name}</b><small>${ch.label}</small></div></div>
+              <div class="rd-lcd-r" id="rd-lcd-r">${lcdRight()}</div>
+            </div>
+            <div class="rd-chs" id="rd-chs" role="group" aria-label="Canales">${chButtons()}</div>
+          </div>
+          <div id="rd-banner">${banner()}</div>
+          <div class="chat-scroll rd-scroll" id="radio-scroll">
             ${chat.more ? html`<button class="btn btn-sm btn-ghost chat-more" id="radio-more">Cargar mensajes anteriores</button>` : ''}
-            ${chat.messages.length ? chat.messages.map((m, i) => messageHtml(m, chat.messages[i - 1])) : html`<div class="chat-empty">${icon('radio')}<b>Canal conjunto</b><span>Habla con el resto de servicios. Usa los códigos rápidos de abajo: los de estado (10-8, 10-6, 10-7) cambian también tu estado de servicio.</span></div>`}
+            ${chat.messages.length ? chat.messages.map((m, i) => messageHtml(m, chat.messages[i - 1])) : html`<div class="chat-empty">${icon('radio')}<b>Canal ${ch.name}</b><span>${chat.channel === 'conjunta' ? 'Lo oyen todos los servicios.' : `Como el canal ${ch.name} del juego.`} Lo que mandes con el mando activado llega al juego por privado a todos los del equipo; las llamadas al 911 del juego aparecen aquí solas.</span></div>`}
           </div>
-          <div class="rc-codes" role="group" aria-label="Códigos rápidos">
-            ${Object.entries(codes).map(([k, c]) => html`<button type="button" class="rc-chip ${c.urgent ? 'urgent' : ''}" data-code="${k}" style="--c:${c.color}" title="${c.label}${c.location ? ' (con tu ubicación del juego)' : ''}">${icon(c.icon, 'i-sm')}<b>${k}</b><span>${c.label}</span></button>`)}
+          <div class="rd-quick">
+            <span class="rd-quick-k">${icon('radio', 'i-sm')} Radio rápida</span>
+            <div class="rc-codes" role="group" aria-label="Códigos rápidos">
+              ${Object.entries(codes).map(([k, c]) => html`<button type="button" class="rc-chip ${c.urgent ? 'urgent' : ''}" data-code="${k}" style="--c:${c.color}" title="${c.label}${c.location ? ' (con tu ubicación del juego)' : ''}">${icon(c.icon, 'i-sm')}<b>${k}</b><span>${c.label}</span></button>`)}
+            </div>
           </div>
-          <form class="chat-compose" id="radio-form" autocomplete="off">
-            ${chat.erlc ? html`<button type="button" class="icon-btn rc-place ${sendPlace ? 'on' : ''}" id="radio-place" title="${sendPlace ? 'Se añade tu ubicación del juego' : 'Añadir mi ubicación del juego'}" aria-pressed="${sendPlace}">${icon('pin')}</button>` : ''}
-            ${chat.erlc ? html`<button type="button" class="icon-btn rc-place rc-game ${sendGame ? 'on' : ''}" id="radio-game" title="${sendGame ? 'También llega al juego (privado a las unidades de servicio que están dentro)' : 'Mandarlo también al juego'}" aria-pressed="${sendGame}">${icon('gamepad')}</button>` : ''}
-            <textarea class="input" name="body" rows="1" maxlength="500" placeholder="Habla por la radio… (Intro para enviar)">${draft}</textarea>
-            <button type="submit" class="btn" style="background:${COLOR};border-color:${COLOR};color:#fff" title="Enviar">${icon('send')}</button>
+          <form class="rd-compose" id="radio-form" autocomplete="off">
+            ${chat.erlc ? html`<button type="button" class="icon-btn rd-tog ${sendPlace ? 'on' : ''}" id="radio-place" title="${sendPlace ? 'Se añade tu ubicación del juego' : 'Añadir mi ubicación del juego'}" aria-pressed="${sendPlace}">${icon('pin')}</button>` : ''}
+            ${canGame ? html`<button type="button" class="icon-btn rd-tog ${sendGame ? 'on' : ''}" id="radio-game" title="${sendGame ? 'Llega también al juego (privado a todos los del canal)' : 'Solo en la tablet: pulsa para mandarlo también al juego'}" aria-pressed="${sendGame}">${icon('gamepad')}</button>` : ''}
+            <textarea class="input" name="body" rows="1" maxlength="500" placeholder="Transmitir por ${ch.name}… (Intro para enviar)">${draft}</textarea>
+            <button type="submit" class="btn rd-tx" title="Transmitir">${icon('send')}<span>Transmitir</span></button>
           </form>
         </section>
-        <aside class="card rc-side">${unitsHtml()}</aside>
+        <aside class="card rc-side" id="rd-side">${sideHtml()}</aside>
       </div>`;
     bindTop();
+    bindChannels();
     const sc = el.querySelector('#radio-scroll'); sc.scrollTop = sc.scrollHeight;
     markRead();
     const form = el.querySelector('#radio-form'), ta = form.body;
@@ -229,13 +317,10 @@ export async function jointView(el, _p, ctx) {
     const send = async (payload, btn) => {
       if (btn) btn.disabled = true;
       try {
-        const r = await post('/joint/chat', { ...payload, location: payload.location ?? sendPlace, game: !!(chat.erlc && sendGame) });
+        const r = await post('/joint/chat', { ...payload, channel: chat.channel, location: payload.location ?? sendPlace, game: !!(canGame && sendGame) });
         addMessage(r.message);
         if (r.duty) { state.me.duty = r.duty; document.querySelectorAll('.duty-switch [data-duty]').forEach((x) => x.classList.toggle('on', x.dataset.duty === r.duty)); }
         if (r.located === false) toast('No se ha encontrado tu posición en el juego: el mensaje ha salido sin ubicación.', 'info');
-        if (r.game?.manual) manualCommand(r.game.manual, 'El mensaje de radio para el juego');
-        else if (r.game?.error) toast(`No ha llegado al juego: ${r.game.error}`, 'info');
-        else if (r.game?.sent) toast(`También enviado al juego (${r.game.to} ${r.game.to === 1 ? 'unidad' : 'unidades'}).`, 'success', { iconName: 'gamepad' });
         return true;
       } catch (ex) { toast(ex.message, 'danger'); return false; }
       finally { if (btn) btn.disabled = false; }
@@ -263,12 +348,12 @@ export async function jointView(el, _p, ctx) {
     el.querySelector('#radio-place')?.addEventListener('click', () => { sendPlace = !sendPlace; localStorage.setItem('crp_radio_place', sendPlace ? '1' : '0'); drawChat(); });
     el.querySelector('#radio-game')?.addEventListener('click', () => {
       sendGame = !sendGame; localStorage.setItem('crp_radio_game', sendGame ? '1' : '0');
-      toast(sendGame ? 'Tus mensajes de radio llegarán también al juego, por privado a las unidades de servicio que estén dentro.' : 'Tus mensajes de radio ya no se mandan al juego.', 'info', { iconName: 'gamepad' });
+      toast(sendGame ? 'Tus mensajes llegarán también al juego, por privado a todos los del canal.' : 'Tus mensajes solo se verán en la tablet.', 'info', { iconName: 'gamepad' });
       drawChat();
     });
     el.querySelector('#radio-more')?.addEventListener('click', async () => {
       const h = sc.scrollHeight;
-      const older = await api(`/joint/chat?before=${chat.messages[0]?.id || ''}`);
+      const older = await api(`/joint/chat?channel=${chat.channel}&before=${chat.messages[0]?.id || ''}`);
       chat.messages = [...older.messages, ...chat.messages]; chat.more = older.more;
       drawChat();
       const sc2 = el.querySelector('#radio-scroll'); sc2.scrollTop = sc2.scrollHeight - h;
@@ -281,9 +366,13 @@ export async function jointView(el, _p, ctx) {
     });
   };
   function addMessage(m) {
-    if (!chat || chat.messages.some((x) => x.id === m.id)) return;
-    chat.messages.push(m);
-    if (tab === 'chat') drawChat(); else el.querySelector('[data-jtab="chat"]') && drawRequestsKeep();
+    if (!chat) return;
+    const ch = m.channel || 'conjunta';
+    chat.lasts = { ...(chat.lasts || {}), [ch]: Math.max(chat.lasts?.[ch] || 0, m.id) };
+    if (ch !== chat.channel) { if (tab === 'chat') refreshLive(); else if (el.querySelector('[data-jtab="chat"]')) drawRequestsKeep(); return; }
+    const i = chat.messages.findIndex((x) => x.id === m.id);
+    if (i >= 0) { chat.messages[i] = { ...chat.messages[i], ...m }; } else chat.messages.push(m);
+    if (tab === 'chat') drawChat(); else if (el.querySelector('[data-jtab="chat"]')) drawRequestsKeep();
   }
   function removeMessage(id) {
     if (!chat) return;
@@ -313,12 +402,19 @@ export async function jointView(el, _p, ctx) {
   }
 
   await draw();
-  // Para el punto de «nuevo» en la pestaña del chat, se carga también en segundo plano.
-  if (!chat) api('/joint/chat').then((c) => { if (!chat) { chat = c; if (tab !== 'chat' && radioUnread()) drawRequestsKeep(); } }).catch(() => {});
+  // Para el punto de «nuevo» en la pestaña de la radio, se carga también en segundo plano.
+  if (!chat) loadChat(sessionStorage.getItem('crp_radio_ch')).then(() => { if (tab !== 'chat' && radioUnread()) drawRequestsKeep(); }).catch(() => {});
+  // Enlace con el juego: cuánta gente hay en cada canal y llamadas nuevas al 911 (cada 8 s, solo con la radio a la vista).
+  const live = async () => {
+    if (tab !== 'chat' || !chat || document.hidden) return;
+    try { const r = await api('/joint/chat/live'); chat.link = r.link; chat.units = r.units; chat.lasts = { ...chat.lasts, ...r.lasts }; refreshLive(); } catch { /* se reintenta */ }
+  };
+  const timer = setInterval(live, 8000);
+  ctx.cleanup = () => clearInterval(timer);
   ctx.onEvent = (type, data) => {
     if (type === 'joint:new' || type === 'joint:update') upsert(data);
     if (type === 'radio:msg') {
-      if (data.deleted) removeMessage(data.deleted);
+      if (data.deleted) { if (!data.channel || data.channel === chat?.channel) removeMessage(data.deleted); }
       else if (data.message) {
         if (chat && data.duty) { const u = chat.units.find((x) => x.id === data.message.author.id); if (u) u.duty = data.duty; }
         addMessage(data.message);

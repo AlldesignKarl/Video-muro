@@ -80,6 +80,12 @@ function migrate() {
   if (!cols.has('license_since')) conn.exec('ALTER TABLE users ADD COLUMN license_since INTEGER');
   if (!cols.has('auto_dni')) conn.exec('ALTER TABLE users ADD COLUMN auto_dni INTEGER NOT NULL DEFAULT 0');
   conn.exec('CREATE INDEX IF NOT EXISTS users_account ON users(account_id)');
+  // Radio: canal (como los del juego), resultado del envío al juego y datos de las llamadas al 911.
+  const radioCols = new Set(conn.prepare('PRAGMA table_info(radio_messages)').all().map((c) => c.name));
+  if (!radioCols.has('channel')) conn.exec("ALTER TABLE radio_messages ADD COLUMN channel TEXT NOT NULL DEFAULT 'conjunta'");
+  if (!radioCols.has('game')) conn.exec('ALTER TABLE radio_messages ADD COLUMN game TEXT');
+  if (!radioCols.has('meta')) conn.exec('ALTER TABLE radio_messages ADD COLUMN meta TEXT');
+  conn.exec('CREATE INDEX IF NOT EXISTS radio_channel ON radio_messages(channel, id)');
   // La Guardia Civil ya no existe en el servidor: sus agentes pasan a civiles y se borran sus secciones,
   // canales y mensajes. (No hace nada si ya no queda nada suyo.)
   if (conn.prepare("SELECT 1 FROM users WHERE faction = 'guardia_civil' LIMIT 1").get()) {
