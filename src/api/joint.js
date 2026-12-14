@@ -4,7 +4,9 @@ import express from 'express';
 import { FACTIONS, SERVICES, JOINT_HELP } from '../config.js';
 import { db, q, rpName } from '../db.js';
 import { requireAuth, requireRegistered, requireJoint } from '../auth.js';
-import { toJoint } from '../events.js';
+import { toJoint, toZone, onlineIds } from '../events.js';
+import { erlcConfigured, liveMap } from '../erlc.js';
+import { unitOf } from './units.js';
 import { bad, HttpError, avatarUrl, str, text } from '../util.js';
 import { jobOf } from './common.js';
 
@@ -101,3 +103,100 @@ joint.post('/:id/close', (req, res) => {
   res.json(out);
 });
 
+
+/* =========================================================
+   Chat de la radio: mensajes entre todos los servicios, con códigos rápidos
+   (los de estado cambian también «Mi estado») y la ubicación del juego si se pide.
+   ========================================================= */
+export const RADIO_CODES = {
+  '10-4': { label: 'Recibido', icon: 'check', color: '#22c55e' },
+  '10-8': { label: 'Disponible', icon: 'check', color: '#22c55e', duty: 'disponible' },
+  '10-6': { label: 'Ocupado', icon: 'clock', color: '#f59e0b', duty: 'ocupado' },
+  '10-97': { label: 'Llegando a la escena', icon: 'car', color: '#38bdf8', duty: 'ocupado', location: true },
+  '10-20': { label: 'Mi ubicación', icon: 'pin', color: '#a78bfa', location: true },
+  '10-50': { label: 'Accidente de tráfico', icon: 'alert', color: '#f97316', location: true },
+  '10-32': { label: 'Necesito refuerzos', icon: 'siren', color: '#ef4444', urgent: true, location: true },
+  '10-7': { label: 'Fuera de servicio', icon: 'ban', color: '#64748b', duty: 'fuera' },
+};
+const KEEP_RADIO = 300;
+const RADIO_PAGE = 50;
+const lastRadio = new Map(); // anti-spam: un mensaje por segundo y medio
+
+function serializeRadio(r) {
+  const u = r.user_id ? q.user(r.user_id) : null;
+  const f = FACTIONS[r.faction] || FACTIONS.civil;
+  const code = r.code && RADIO_CODES[r.code] ? { key: r.code, ...RADIO_CODES[r.code] } : null;
+  return {
+    id: r.id, kind: r.kind, body: r.body, location: r.location || null, createdAt: r.created_at,
+    code, urgent: !!code?.urgent,
+    author: person(u) || { id: null, name: r.author_label, avatar: null, faction: r.faction, short: f.short, rankName: '', color: f.color, service: f.service || null },
+  };
+}
+
+/** Unidades de servicio con la tablet abierta, con su estado (para el lateral del chat). */
+function radioUnits() {
+  const online = onlineIds();
+  if (!online.size) return [];
+  const facs = Object.entries(FACTIONS).filter(([, f]) => ['police', 'emergency', 'tow'].includes(f.zone)).map(([k]) => k);
+  const ids = [...online];
+  return db.prepare(`SELECT * FROM users WHERE registered = 1 AND banned = 0 AND id IN (${ids.map(() => '?').join(',')}) AND faction IN (${facs.map(() => '?').join(',')})`)
+    .all(...ids, ...facs).map((u) => ({ ...unitOf(u, online), service: serviceOf(u) }))
+    .sort((a, b) => (a.duty === 'fuera') - (b.duty === 'fuera') || a.name.localeCompare(b.name, 'es'));
+}
+
+/** GET /joint/chat?before=id -> mensajes (del más viejo al más nuevo), códigos y unidades conectadas. */
+joint.get('/chat', (req, res) => {
+  const before = Number(req.query.before) || Number.MAX_SAFE_INTEGER;
+  const rows = db.prepare('SELECT * FROM radio_messages WHERE id < ? ORDER BY id DESC LIMIT ?').all(before, RADIO_PAGE).reverse();
+  res.json({ messages: rows.map(serializeRadio), more: rows.length === RADIO_PAGE, codes: RADIO_CODES, units: radioUnits(), erlc: erlcConfigured() });
+});
+
+/** Dónde está en el juego quien escribe (calle y código postal), si la tablet está conectada a ER:LC. */
+async function gamePlace(u) {
+  if (!erlcConfigured() || !u.roblox) return null;
+  try {
+    const p = (await liveMap()).players.find((x) => x.hasLocation && ((u.roblox_id && x.robloxId === u.roblox_id) || x.name.toLowerCase() === u.roblox.toLowerCase()));
+    if (!p) return null;
+    return [p.street, p.postal ? `CP ${p.postal}` : null].filter(Boolean).join(' · ') || null;
+  } catch { return null; }
+}
+
+/** POST /joint/chat {body, code, location} -> mensaje a toda la radio. */
+joint.post('/chat', async (req, res, next) => {
+  try {
+    const u = req.user;
+    const now = Date.now();
+    if (now - (lastRadio.get(u.id) || 0) < 1500) throw bad('Espera un momento entre mensajes.');
+    const codeKey = req.body?.code ? String(req.body.code) : null;
+    const code = codeKey ? RADIO_CODES[codeKey] : null;
+    if (codeKey && !code) throw bad('Código de radio no válido.');
+    const body = text(req.body?.body, { max: 500, field: 'Mensaje', required: !code }) || '';
+    lastRadio.set(u.id, now);
+    const wantsPlace = !!(code?.location || req.body?.location);
+    const location = wantsPlace ? await gamePlace(u) : null;
+    const info = db.prepare('INSERT INTO radio_messages (user_id, author_label, faction, kind, code, body, location, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
+      .run(u.id, rpName(u), u.faction, code ? 'code' : 'text', codeKey, body, location, now);
+    db.prepare(`DELETE FROM radio_messages WHERE id NOT IN (SELECT id FROM radio_messages ORDER BY id DESC LIMIT ${KEEP_RADIO})`).run();
+    // Los códigos de estado (10-8, 10-6, 10-97, 10-7) cambian también «Mi estado» de servicio.
+    let duty = null;
+    if (code?.duty && jobOf(u).zone) {
+      db.prepare('UPDATE users SET duty_status = ?, duty_at = ? WHERE id = ?').run(code.duty, now, u.id);
+      const unit = unitOf(q.user(u.id), new Set([u.id]));
+      toZone(jobOf(u).zone, 'duty:update', unit);
+      duty = code.duty;
+    }
+    const msg = serializeRadio(db.prepare('SELECT * FROM radio_messages WHERE id = ?').get(Number(info.lastInsertRowid)));
+    toJoint('radio:msg', { message: msg, duty });
+    res.json({ message: msg, duty, located: wantsPlace ? !!location : null });
+  } catch (e) { next(e); }
+});
+
+/** DELETE /joint/chat/:id -> borra su mensaje quien lo escribió (o la administración). */
+joint.delete('/chat/:id', (req, res) => {
+  const r = db.prepare('SELECT * FROM radio_messages WHERE id = ?').get(Number(req.params.id));
+  if (!r) throw new HttpError(404, 'Mensaje no encontrado.');
+  if (r.user_id !== req.user.id && !req.perms.admin) throw new HttpError(403, 'Solo puedes borrar tus mensajes.');
+  db.prepare('DELETE FROM radio_messages WHERE id = ?').run(r.id);
+  toJoint('radio:msg', { deleted: r.id });
+  res.json({ ok: true });
+});

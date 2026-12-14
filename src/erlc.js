@@ -296,21 +296,37 @@ function outcome(status, data, what, retryAfter) {
 // La API admite un comando cada pocos segundos: se espacian solos.
 let lastCommand = 0;
 const COMMAND_GAP = 5200;
+// ER:LC solo acepta comandos desde una IP de confianza. Sin proxy con IP fija, cuando la rechaza
+// el comando se devuelve para que alguien lo pegue en el chat del juego (no falla nada), y durante
+// un rato ni se intenta (luego se vuelve a probar por si ER:LC lo permite).
+let directRefusedUntil = 0;
+const MANUAL_MS = 15 * 60 * 1000;
+/** Manda un comando al juego. Devuelve { sent: true } o, si ER:LC no deja, { sent: false, command }
+ *  con el comando listo para copiar y pegar en el juego. */
 export async function runCommand(command) {
   const cmd = String(command || '').trim();
   if (!cmd.startsWith(':')) throw new ErlcError('invalid', 'Los comandos empiezan por «:» (ej: :h Hola a todos).');
   if (cmd.length > 300) throw new ErlcError('invalid', 'El comando es demasiado largo.');
+  if (!commandProxyOn() && Date.now() < directRefusedUntil) return { sent: false, command: cmd };
   const wait = lastCommand + COMMAND_GAP - Date.now();
   if (wait > 0) {
     if (wait > 6000) throw new ErlcError('rate', MESSAGES.rate);
     await new Promise((r) => setTimeout(r, wait));
   }
   lastCommand = Date.now();
-  await call('/server/command', { method: 'POST', body: { command: cmd }, viaProxy: true });
+  try {
+    await call('/server/command', { method: 'POST', body: { command: cmd }, viaProxy: true });
+  } catch (e) {
+    if (e.code === 'ip' && !commandProxyOn()) { directRefusedUntil = Date.now() + MANUAL_MS; return { sent: false, command: cmd }; }
+    throw e;
+  }
+  directRefusedUntil = 0;
   // Lo que cambia con un comando se vuelve a pedir la próxima vez.
   cache.delete('/server/players'); cache.delete('/server/commandlogs');
-  return true;
+  return { sent: true, command: cmd };
 }
+/** ¿Los comandos se mandan solos ahora mismo? 'proxy' | 'direct' | 'manual' (copiar y pegar). */
+export const commandMode = () => (commandProxyOn() ? 'proxy' : Date.now() < directRefusedUntil ? 'manual' : 'direct');
 
 /* ---------- Mapa en directo (API v2) ----------
    Las imágenes oficiales del mapa están en api.erlc.gg/maps (una por estación, con o sin códigos
@@ -378,4 +394,4 @@ export function health() {
 export function clearCache() { cache.clear(); pauseUntil.clear(); }
 
 /** Solo para las pruebas. */
-export function _resetErlc() { cache.clear(); pauseUntil.clear(); blockedUntil = 0; lastCommand = 0; baseIdx = 0; lastOk = 0; lastError = null; }
+export function _resetErlc() { cache.clear(); pauseUntil.clear(); blockedUntil = 0; lastCommand = 0; directRefusedUntil = 0; baseIdx = 0; lastOk = 0; lastError = null; }

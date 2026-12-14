@@ -300,7 +300,7 @@ admin.post('/users/:id/reset-dni', (req, res) => {
    kind 'dni' → DNI nuevos. kind 'pj' → personajes dados o quitados por moderación (si no tiene canal
    propio, salen en el de los DNI). */
 // Solo quien tiene el rol de dueño (el propietario o a quien se lo haya dado): los moderadores no lo ven.
-const onlyMainOwner = (req) => { if (!req.perms.owner) throw new HttpError(403, 'Solo los dueños de la tablet pueden ver y conectar Discord.'); };
+const onlyMainOwner = (req) => { if (!req.perms.creator) throw new HttpError(403, 'Solo el creador de la tablet puede ver y conectar Discord.'); };
 // Nombre que le pone el dueño a cada canal (p. ej. «#licencias-armas»), para saber a dónde va cada aviso.
 const NAME_KEY = (kind) => `discord_${kind}_name`;
 const channelName = (kind) => getSetting(NAME_KEY(kind)) || '';

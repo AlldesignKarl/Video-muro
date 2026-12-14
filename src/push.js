@@ -44,6 +44,8 @@ const TYPES = {
   'hospital:new': { cat: 'work', build: (d) => ({ title: 'Hospital · Nueva cita', body: cut(`${d.patient} pide cita de ${d.specialty}`), url: 'hv' }) },
   'complaint:new': { cat: 'work', build: (d) => ({ title: `Nueva denuncia · ${d.number}`, body: cut(`${d.by} denuncia a ${d.against} (${d.category})`), url: 'policia/denuncias' }) },
   'ticket:new': { cat: 'staff', build: (d) => ({ title: `Ticket de soporte #${d.id}`, body: cut(`${d.who} · ${d.category}: ${d.subject}`), url: `admin/tickets/${d.id}` }) },
+  'radio:msg': { cat: 'panic', urgent: true, skip: (d, u) => !d.message?.urgent || d.message.author?.id === u.id, build: (d) => ({ title: `📻 Radio · ${d.message.code?.key || ''} ${d.message.code?.label || ''}`.trim(), body: cut(`${d.message.author?.name || ''}${d.message.location ? ` · ${d.message.location}` : ''}${d.message.body ? ` — ${d.message.body}` : ''}`), url: 'conjunta?tab=chat', tag: 'radio' }) },
+  'erlc:modcall': { cat: 'staff', build: (d) => ({ title: 'Llamada al staff en ER:LC', body: cut(`@${d.caller} pide un moderador en el juego.`), url: 'admin/erlc' }) },
   'erlc:impostor': { cat: 'staff', build: (d) => ({ title: 'Posible suplantación en ER:LC', body: cut(`@${d.name} está en ${d.team}. ${d.reason}`), url: 'admin/vigilancia' }) },
   'weapons:request': { cat: 'staff', build: (d) => ({ title: 'Licencias de armas · Nueva solicitud', body: cut(`${d.who} pide la licencia de la ${d.weapon}`), url: `admin/licencias/${d.id}` }) },
   'msg:new': { cat: 'msgs', build: (d) => ({ title: `💬 ${d.from?.name || 'Mensaje nuevo'}`, body: cut(d.body), url: `mensajes/${d.from?.id || ''}`, tag: `msg-${d.from?.id || ''}` }) },

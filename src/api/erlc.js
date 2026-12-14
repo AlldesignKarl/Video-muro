@@ -5,9 +5,9 @@ import { db, q, log, rpName } from '../db.js';
 import { requireAuth, requireRegistered } from '../auth.js';
 import { avatarUrl, HttpError, asyncRoute, bad } from '../util.js';
 import { officerLabel, personSummary } from './common.js';
-import { syncWatch, recordPositions, trailOf } from './watch.js';
+import { syncWatch, recordPositions, trailOf, statsSeries } from './watch.js';
 import { sendTo, toPanic } from '../events.js';
-import { erlcConfigured, serverStatus, vehicles, logs, bans, runCommand, clean, health, ErlcError, teamOf, TEAMS, keyInfo, setPanelKey, testKey, liveMap, clearCache as _resetCache, mapMeta, commandProxyOn } from '../erlc.js';
+import { erlcConfigured, serverStatus, vehicles, logs, bans, runCommand, clean, health, ErlcError, teamOf, TEAMS, keyInfo, setPanelKey, testKey, liveMap, clearCache as _resetCache, mapMeta, commandProxyOn, commandMode } from '../erlc.js';
 
 export const erlc = express.Router();
 erlc.use(requireAuth, requireRegistered);
@@ -27,8 +27,8 @@ const need = (test, msg) => (req, _res, next) => (test(req.perms) ? next() : nex
 const serviceOnly = need((p) => p.police || p.emergency || p.tow || p.hospital || p.admin, 'Solo para servicios y administración.');
 const policeOrAdmin = need((p) => p.police || p.admin, 'Solo para la policía y la administración.');
 const adminOnly = need((p) => p.admin, 'Solo para la administración.');
-// Conectar la tablet con el servidor: los que están en Moderadores (moderadores y dueños).
-const mainOwnerOnly = need((p) => p.admin, 'Solo los moderadores pueden conectar el servidor de ER:LC.');
+// Conectar la tablet con el servidor: solo el creador de la tablet (por su ID de Discord).
+const mainOwnerOnly = need((p) => p.creator, 'Solo el creador de la tablet puede ver y cambiar la conexión con ER:LC.');
 
 /** Une cada jugador del servidor con su ficha de la tablet (por el usuario de Roblox). */
 function linkPlayers(players) {
@@ -182,9 +182,9 @@ erlc.post('/pm', policeOrAdmin, async (req, res) => {
   if (msg.length < 2) throw new HttpError(400, 'Escribe el mensaje.');
   const who = req.perms.police ? `[${officerLabel(req.user).split(' · ').pop()}]` : '[Tablet]';
   try {
-    await runCommand(`:pm ${u.roblox} ${who} ${msg}`);
-    log(req.user, 'erlc_mensaje', u, msg);
-    res.json({ ok: true });
+    const r = await runCommand(`:pm ${u.roblox} ${who} ${msg}`);
+    log(req.user, 'erlc_mensaje', u, `${msg}${r.sent ? '' : ' (para pegar en el juego)'}`);
+    res.json({ ok: true, manual: r.sent ? null : r.command });
   } catch (e) { fail(res, e); }
 });
 
@@ -259,7 +259,7 @@ erlc.post('/calls/assign', serviceOnly, async (req, res) => {
   if (fresh.length) {
     const where = call.where ? ` · ${call.where}` : '';
     const msg = clean(`[112] Te asignan la llamada ${number}: ${call.description || 'sin descripción'}${where}`, 180);
-    try { await runCommand(`:pm ${fresh.map((p) => p.name).join(',')} ${msg}`); pm = true; } catch (e) { if (!(e instanceof ErlcError)) throw e; pm = e.message; }
+    try { const r = await runCommand(`:pm ${fresh.map((p) => p.name).join(',')} ${msg}`); pm = r.sent ? true : { manual: r.command }; } catch (e) { if (!(e instanceof ErlcError)) throw e; pm = e.message; }
     const links = linkPlayers(fresh);
     for (const p of fresh) {
       const u = links.get(p.name.toLowerCase());
@@ -292,7 +292,7 @@ const connectionInfo = async (probe = true, fresh = false) => {
   return out;
 };
 
-erlc.get('/connection', mainOwnerOnly, async (req, res) => res.json({ ...(await connectionInfo(true, req.query.probe === '1')), proxy: commandProxyOn() }));
+erlc.get('/connection', mainOwnerOnly, async (req, res) => res.json({ ...(await connectionInfo(true, req.query.probe === '1')), proxy: commandProxyOn(), commands: commandMode() }));
 
 erlc.post('/connection', mainOwnerOnly, async (req, res) => {
   const k = String(req.body?.key || '').trim();
@@ -323,14 +323,17 @@ erlc.post('/connection/delete', mainOwnerOnly, (req, res) => {
 erlc.post('/connection/ping', mainOwnerOnly, async (req, res) => {
   if (!erlcConfigured()) throw new HttpError(400, 'Primero conecta la tablet con tu servidor.');
   try {
-    await runCommand(':h La tablet de Castelldefels RP está conectada al servidor.');
+    const r = await runCommand(':h La tablet de Castelldefels RP está conectada al servidor.');
     log(req.user, 'erlc_comando', null, 'Aviso de prueba');
-    res.json({ ok: true });
+    res.json({ ok: true, manual: r.sent ? null : r.command, commands: commandMode() });
   } catch (e) { fail(res, e); }
 });
 
 /* ---------- Administración ---------- */
 erlc.get('/health', adminOnly, (_req, res) => res.json(health()));
+
+/** Estadísticas: gente en el servidor los últimos 7 días (se apunta mientras alguien usa la tablet). */
+erlc.get('/stats', adminOnly, (_req, res) => res.json({ configured: erlcConfigured(), ...statsSeries() }));
 
 erlc.get('/logs/:kind', adminOnly, async (req, res) => {
   if (!erlcConfigured()) return res.json({ configured: false, ok: false, code: 'no_key' });
@@ -348,9 +351,9 @@ erlc.post('/command', adminOnly, async (req, res) => {
     throw new HttpError(403, 'Los moderadores solo pueden usar :h (aviso), :m (mensaje) y :pm (privado). El resto, los dueños.');
   }
   try {
-    await runCommand(cmd);
-    log(req.user, 'erlc_comando', null, cmd);
+    const r = await runCommand(cmd);
+    log(req.user, 'erlc_comando', null, `${cmd}${r.sent ? '' : ' (para pegar en el juego)'}`);
     res.locals.saveNow = true;
-    res.json({ ok: true });
+    res.json({ ok: true, manual: r.sent ? null : r.command });
   } catch (e) { fail(res, e); }
 });

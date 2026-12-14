@@ -370,6 +370,26 @@ CREATE TABLE IF NOT EXISTS playtime (
   last_team TEXT
 );
 
+-- Gente en el servidor de ER:LC cada 5 minutos (estadísticas para la administración).
+CREATE TABLE IF NOT EXISTS erlc_stats (
+  bucket INTEGER PRIMARY KEY,
+  players INTEGER NOT NULL,
+  staff INTEGER NOT NULL DEFAULT 0
+);
+
+-- Chat de la radio conjunta (policía, bomberos, sanitarios y grúa).
+CREATE TABLE IF NOT EXISTS radio_messages (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  user_id TEXT,
+  author_label TEXT NOT NULL,
+  faction TEXT,
+  kind TEXT NOT NULL DEFAULT 'text',
+  code TEXT,
+  body TEXT NOT NULL,
+  location TEXT,
+  created_at INTEGER NOT NULL
+);
+
 -- Alguien en un equipo de servicio del juego (policía, bomberos, grúa) sin ese puesto en la tablet.
 CREATE TABLE IF NOT EXISTS impersonations (
   id INTEGER PRIMARY KEY AUTOINCREMENT,

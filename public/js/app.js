@@ -218,6 +218,12 @@ function connectEvents() {
   // Staff: suplantaciones en el juego, tickets de soporte.
   on('erlc:impostor', (d) => notify({ title: 'Posible suplantación en ER:LC', message: `@${d.name} está en ${d.team}. ${d.reason}`, color: '#f59e0b', iconName: 'alert', urgent: true, sound: 'police', link: 'admin/vigilancia' }));
   on('erlc:impostor-update');
+  on('radio:msg', (d) => {
+    const m = d.message;
+    if (!m?.urgent || m.author?.id === state.me.id) return;
+    notify({ title: `📻 Radio · ${m.code.key} ${m.code.label}`, message: `${m.author.name} (${m.author.short})${m.location ? ` · ${m.location}` : ''}${m.body ? ` — ${m.body}` : ''}`, color: '#ef4444', iconName: 'siren', urgent: true, sound: 'alert', link: 'conjunta?tab=chat' });
+  });
+  on('erlc:modcall', (d) => notify({ title: 'Llamada al staff en ER:LC', message: `@${d.caller} pide un moderador en el juego.`, color: '#818cf8', iconName: 'bell', sound: 'info', link: 'admin/erlc' }));
   on('ticket:new', (d) => notify({ title: `Ticket de soporte #${d.id}`, message: `${d.who} · ${d.category}: ${d.subject}`, color: '#f2b84b', iconName: 'chat', sound: 'info', link: `admin/tickets/${d.id}` }));
   on('ticket:msg', (d) => { if (location.hash !== `#/admin/tickets/${d.id}`) notify({ title: `Ticket #${d.id} · ${d.subject}`, message: d.closed ? `${d.who} ha cerrado el ticket.` : `${d.who} ha contestado.`, color: '#f2b84b', iconName: 'chat', sound: 'info', link: `admin/tickets/${d.id}` }); });
   on('ticket:update');
@@ -600,7 +606,7 @@ const ROUTES = [
   { path: 'admin', title: 'Panel de Administración', view: A.usersView, perm: 'admin', zone: '#f2b84b' },
   { path: 'admin/equipo', title: 'Administración · Moderadores', view: A.teamView, perm: 'admin', zone: '#f2b84b' },
   { path: 'admin/registro', title: 'Administración · Registro', view: A.logsView, perm: 'admin', zone: '#f2b84b' },
-  { path: 'erlc/conectar', title: 'Conectar ER:LC', view: ER.connectView, perm: 'admin', zone: '#818cf8' },
+  { path: 'erlc/conectar', title: 'Conectar ER:LC', view: ER.connectView, perm: 'creator', zone: '#818cf8' },
   { path: 'admin/erlc', title: 'Administración · Servidor ER:LC', view: A.erlcView, perm: 'admin', zone: '#f2b84b' },
   { path: 'admin/licencias', title: 'Administración · Licencias de armas', view: A.weaponRequestsView, perm: 'admin', zone: '#f2b84b' },
   { path: 'admin/licencias/:id', title: 'Administración · Licencias de armas', view: A.weaponRequestsView, perm: 'admin', zone: '#f2b84b' },
@@ -609,7 +615,7 @@ const ROUTES = [
   { path: 'admin/sanciones', title: 'Administración · Sanciones', view: A.sanctionsView, perm: 'admin', zone: '#f2b84b' },
   { path: 'admin/tickets', title: 'Administración · Tickets', view: A.ticketsView, perm: 'admin', zone: '#f2b84b' },
   { path: 'admin/tickets/:id', title: 'Administración · Ticket', view: A.ticketsView, perm: 'admin', zone: '#f2b84b' },
-  { path: 'admin/discord', title: 'Administración · Discord', view: A.discordView, perm: 'owner', zone: '#f2b84b' },
+  { path: 'admin/discord', title: 'Administración · Discord', view: A.discordView, perm: 'creator', zone: '#f2b84b' },
 ];
 
 function match(hash) {
@@ -711,7 +717,7 @@ function renderShell() {
           ${navItem('carnet', 'Carnet de conducir', 'id', '#38bdf8', { end: me.license?.has ? '' : html`<span class="pill pill-warn">Sin carnet</span>` })}
           ${navItem('vehiculos', 'Mis vehículos', 'car', '#38bdf8')}
           ${navItem('armas', 'Licencias de armas', 'gun', '#0ea5e9')}
-          ${navItem('hospital', 'Hospital de Viladecans', 'logo:cruzroja', '#10b981')}
+          ${navItem('hospital', 'Hospital de Viladecans', 'hospital', '#10b981')}
           ${navItem('denuncias', 'Poner una denuncia', 'gavel', '#2f6bff')}
           ${navItem('112', 'Emergencias 112', 'siren', '#ef4444')}
           ${navItem('grua', 'Llamar a la grúa', 'logo:mapfre', '#a855f7')}
@@ -724,7 +730,7 @@ function renderShell() {
           ${p.tow ? navItem('taller', 'Zona Grúa', 'logo:mapfre', '#a855f7') : ''}
           ${p.joint ? navItem('conjunta', 'Radio conjunta', 'radio', '#14b8a6') : ''}
           ${p.admin ? html`<div class="nav-sec">Administración</div>${navItem('admin', 'Panel de Administración', 'crown', '#f2b84b', { end: p.owner ? html`<span class="pill pill-gold">${p.mainOwner ? 'Dueño' : 'Control total'}</span>` : '' })}` : ''}
-          ${p.admin ? navItem('erlc/conectar', 'Conectar ER:LC', 'plug', '#818cf8', { end: me.erlc ? html`<span class="pill pill-ok">Conectado</span>` : html`<span class="pill pill-warn">Sin conectar</span>` }) : ''}
+          ${p.creator ? navItem('erlc/conectar', 'Conectar ER:LC', 'plug', '#818cf8', { end: me.erlc ? html`<span class="pill pill-ok">Conectado</span>` : html`<span class="pill pill-warn">Sin conectar</span>` }) : ''}
           ${me.chars?.slots > 1 || me.chars?.count > 1 ? html`<div class="nav-sec">Personajes</div>${navItem('personajes', 'Mis personajes', 'users', '#e879f9', { end: html`<span class="pill pill-pj">PJ ${me.chars.slot}/${me.chars.slots}</span>` })}` : ''}
         </nav>
         <div class="drawer-foot"><a class="nav-item" id="logout"><span class="nav-ico" style="--c:#ef4444">${icon('logout')}</span>Cerrar sesión</a></div>

@@ -2,7 +2,7 @@
 import { state, api, post, del } from '../api.js';
 import { html, icon, money, dateTime, timeAgo, toast, emptyState, loading, modal, confirmDialog, debounce } from '../ui.js';
 import { zoneBanner, tabs, factionIcon } from './common.js';
-import { adminErlcView } from './erlc.js';
+import { adminErlcView, manualCommand } from './erlc.js';
 import { thread } from './support.js';
 
 const banner = () => zoneBanner({
@@ -19,7 +19,7 @@ const adminTabs = (active) => tabs([
   { key: 'admin/sanciones', label: 'Sanciones', icon: 'gavel' },
   { key: 'admin/vigilancia', label: 'Horas y suplantaciones', icon: 'clock' },
   ...(state.me.erlc || state.perms.admin ? [{ key: 'admin/erlc', label: 'Servidor ER:LC', icon: 'gamepad' }] : []),
-  ...(state.perms.owner ? [{ key: 'admin/discord', label: 'Discord', icon: 'discord' }] : []),
+  ...(state.perms.creator ? [{ key: 'admin/discord', label: 'Discord', icon: 'discord' }] : []),
 ], active);
 
 // Con varios personajes (PJ), los permisos son de la cuenta: «yo» es mi cuenta, juegue con el PJ que juegue.
@@ -206,7 +206,7 @@ function manage(u, reload, ctx, all = []) {
         <div class="card-head" style="margin-bottom:10px"><h2>${icon('key')} Accesos y moderación</h2></div>
         ${isOwner && !self && !u.mainOwner ? html`<div class="owner-grant ${u.isOwner ? 'on' : ''}">
           <div class="og-ico">${icon('crown')}</div>
-          <div class="grow"><b>Canal del propietario · control total</b><span>${u.isOwner ? `${u.name} tiene el control total: puede hacer lo mismo que tú en la tablet.` : 'Dale acceso al canal del propietario: podrá hacer de todo (gestionar jugadores, empleos, administradores...) y también ver y conectar Discord.'}</span></div>
+          <div class="grow"><b>Canal del propietario · control total</b><span>${u.isOwner ? `${u.name} tiene el control total: puede hacer lo mismo que tú en la tablet.` : 'Dale acceso al canal del propietario: podrá hacer de todo (gestionar jugadores, empleos, administradores...).'}</span></div>
           ${u.isOwner
             ? (mainOwner ? html`<button type="button" class="btn btn-warn" id="toggle-owner" data-v="0">${icon('x')} Quitar control total</button>` : html`<span class="pill pill-gold">Control total</span>`)
             : html`<button type="button" class="btn btn-gold" id="toggle-owner" data-v="1">${icon('crown')} Dar control total</button>`}
@@ -309,7 +309,7 @@ function manage(u, reload, ctx, all = []) {
         const v = e.currentTarget.dataset.v === '1';
         if (!await confirmDialog({
           title: v ? 'Dar control total' : 'Quitar control total',
-          message: v ? `${u.name} entrará en el canal del propietario y podrá hacer casi de todo en la tablet: gestionar jugadores, cambiar empleos, invitar administradores, echar a gente y conectar Discord. Solo tú podrás quitárselo.` : `${u.name} dejará de tener el control total (seguirá como administrador).`,
+          message: v ? `${u.name} entrará en el canal del propietario y podrá hacer casi de todo en la tablet: gestionar jugadores, cambiar empleos, invitar administradores y echar a gente. Solo tú podrás quitárselo.` : `${u.name} dejará de tener el control total (seguirá como administrador).`,
           confirmText: v ? 'Dar control total' : 'Quitar control total', danger: !v, iconName: 'crown',
         })) return;
         try { await post(`/admin/users/${encodeURIComponent(u.id)}/owner`, { isOwner: v }); await after(v ? `${u.name} ya tiene el control total` : `${u.name} ya no tiene el control total`); } catch (ex) { toast(ex.message, 'danger'); }
@@ -731,6 +731,7 @@ function sanctionModal(u, done) {
     onSubmit: async (f) => {
       const r = await post('/admin/staff/sanctions', { userId: u.id, type: f.type, reason: f.reason, pm: !!f.pm });
       toast(`${r.sanction.typeName} puesto a ${u.name}.${r.pm === true ? ' También se le ha avisado en el juego.' : typeof r.pm === 'string' ? ` (En el juego no: ${r.pm})` : ''}`, 'success', { iconName: 'gavel' });
+      if (r.pm?.manual) manualCommand(r.pm.manual, 'El aviso de la sanción');
       await done?.();
     },
   });
@@ -873,7 +874,7 @@ export async function watchView(el, _p, ctx) {
     el.querySelectorAll('[data-imp-ok],[data-imp-warn]').forEach((b) => {
       b.onclick = async () => {
         const warn = !!b.dataset.impWarn; b.disabled = true;
-        try { await post(`/admin/staff/watch/impostors/${b.dataset.impWarn || b.dataset.impOk}`, { action: warn ? 'warn' : 'ok' }); toast(warn ? 'Se le ha mandado un privado en el juego.' : 'Marcado como revisado.', 'success'); await reload(); } catch (e) { toast(e.message, 'danger'); b.disabled = false; }
+        try { const r = await post(`/admin/staff/watch/impostors/${b.dataset.impWarn || b.dataset.impOk}`, { action: warn ? 'warn' : 'ok' }); if (r.pm?.manual) manualCommand(r.pm.manual, 'El aviso'); else toast(warn ? 'Se le ha mandado un privado en el juego.' : 'Marcado como revisado.', 'success'); await reload(); } catch (e) { toast(e.message, 'danger'); b.disabled = false; }
       };
     });
   };

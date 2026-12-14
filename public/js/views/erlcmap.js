@@ -7,7 +7,7 @@ import { state, api } from '../api.js';
 import { html, icon, emptyState, loading, timeAgo, debounce, toast, modal } from '../ui.js';
 import { post } from '../api.js';
 import { pressPanic } from './game.js';
-import { notConnected } from './erlc.js';
+import { notConnected, manualCommand } from './erlc.js';
 
 const TEAM_ICON = { Civilian: 'user', Police: 'shield', Sheriff: 'star', Fire: 'flame', DOT: 'wrench', Jail: 'lock' };
 const LIVE_MS = 1500; // cada cuánto se refresca el mapa (y lo que tarda un punto en llegar a su sitio nuevo)
@@ -349,6 +349,7 @@ export async function mapView(el, _p, ctx) {
         const r = await post('/erlc/calls/assign', { number: c.number, key: c.key, units: sel, previous: prev });
         c.assigned = r.assigned;
         toast(sel.length ? `Llamada ${c.number} asignada a ${sel.join(', ')}.${r.pm === true ? ' Se les ha avisado en el juego.' : typeof r.pm === 'string' ? ` (Aviso en el juego: ${r.pm})` : ''}` : `Llamada ${c.number} sin unidades asignadas.`, 'success', { iconName: 'users' });
+        if (r.pm?.manual) manualCommand(r.pm.manual, 'El aviso a las unidades');
         drawSide(); drawCard();
       },
     });

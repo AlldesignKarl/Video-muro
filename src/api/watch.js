@@ -47,6 +47,8 @@ export async function syncWatch(players, links) {
     try { joins = (await logs('join')).rows; } catch { /* sin registros: solo con la lista */ }
     playtime(players, joins, saved, now);
     impostors(players, links, now);
+    stats(players, now);
+    await modcalls(now);
     setSetting('watch_sync_at', String(now), null);
   })().finally(() => { syncing = null; });
   return syncing;
@@ -152,4 +154,41 @@ export function playtimeList() {
 export function playtimeOf(robloxName) {
   if (!robloxName) return null;
   return playtimeList().find((r) => r.name.toLowerCase() === String(robloxName).toLowerCase()) || null;
+}
+
+/* ---------- Estadísticas: gente en el servidor ---------- */
+const BUCKET_MS = 5 * 60 * 1000;
+const KEEP_STATS_MS = 8 * 24 * 3600 * 1000;
+/** Apunta cuánta gente (y cuánto staff) hay. Se guarda el máximo de cada tramo de 5 minutos. */
+export function stats(players, now = Date.now()) {
+  const n = players.length, staff = players.filter((p) => p.permRank > 0).length;
+  db.prepare(`INSERT INTO erlc_stats (bucket, players, staff) VALUES (?, ?, ?)
+    ON CONFLICT(bucket) DO UPDATE SET players = MAX(players, excluded.players), staff = MAX(staff, excluded.staff)`)
+    .run(Math.floor(now / BUCKET_MS), n, staff);
+  db.prepare('DELETE FROM erlc_stats WHERE bucket < ?').run(Math.floor((now - KEEP_STATS_MS) / BUCKET_MS));
+}
+/** Los últimos 7 días en tramos de 30 minutos (el máximo de cada uno). Las horas punta las calcula la tablet en su hora. */
+export function statsSeries(now = Date.now()) {
+  const from = Math.floor((now - 7 * 24 * 3600 * 1000) / BUCKET_MS);
+  const rows = db.prepare('SELECT bucket, players, staff FROM erlc_stats WHERE bucket >= ? ORDER BY bucket').all(from);
+  const by = new Map();
+  for (const r of rows) {
+    const t = Math.floor((r.bucket * BUCKET_MS) / 1800000) * 1800000;
+    const c = by.get(t) || { t, players: 0, staff: 0 };
+    c.players = Math.max(c.players, r.players); c.staff = Math.max(c.staff, r.staff);
+    by.set(t, c);
+  }
+  return { points: [...by.values()], since: rows.length ? rows[0].bucket * BUCKET_MS : null, bucketMs: 1800000 };
+}
+
+/* ---------- Llamadas al staff (:mod en el juego) sin atender → aviso a los moderadores ---------- */
+const MODCALL_FRESH_MS = 10 * 60 * 1000;
+async function modcalls(now) {
+  let rows;
+  try { rows = (await logs('modcalls')).rows; } catch { return; }
+  const seen = Number(getSetting('modcall_seen_at') || 0);
+  const newest = Math.max(seen, ...rows.map((r) => r.at || 0));
+  if (newest > seen) setSetting('modcall_seen_at', String(newest), null);
+  const fresh = rows.filter((r) => r.at && r.at > seen && !r.moderator && now - r.at < MODCALL_FRESH_MS);
+  for (const r of fresh.slice(0, 3)) toStaff('erlc:modcall', { caller: r.caller, at: r.at });
 }

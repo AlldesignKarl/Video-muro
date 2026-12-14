@@ -26,7 +26,7 @@ export function appsFor(me, p) {
     ['carnet', 'Carnet', 'id', '#7dd3fc', '#0e7490', me.license?.has ? '' : '!'],
     ['vehiculos', 'Vehículos', 'car', '#38bdf8', '#0369a1'],
     ['armas', 'Armas', 'gun', '#60a5fa', '#1d4ed8'],
-    ['hospital', 'Hospital', 'logo:cruzroja', '#34d399', '#047857'],
+    ['hospital', 'Hospital', 'hospital', '#34d399', '#047857'],
     ['denuncias', 'Denuncias', 'gavel', '#93c5fd', '#1e40af'],
     ['112', '112', 'siren', '#f87171', '#b91c1c'],
     ['grua', 'Grúa', 'logo:mapfre', '#c4b5fd', '#6d28d9'],
@@ -40,7 +40,7 @@ export function appsFor(me, p) {
   if (p.hospital) service.push(['hv', 'Panel HV', 'stetho', '#34d399', '#065f46']);
   if (p.joint) service.push(['conjunta', 'Radio', 'radio', '#2dd4bf', '#0f766e']);
   if (p.admin) service.push(['admin', 'Admin', 'crown', '#fcd34d', '#a16207']);
-  if (p.admin) service.push(['erlc/conectar', 'Conectar', 'plug', '#818cf8', '#3730a3', me.erlc ? '' : '!']);
+  if (p.creator) service.push(['erlc/conectar', 'Conectar', 'plug', '#818cf8', '#3730a3', me.erlc ? '' : '!']);
   return { apps, service };
 }
 

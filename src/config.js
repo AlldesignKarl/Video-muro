@@ -39,6 +39,9 @@ export const settings = {
   discordClientId: env.CRP_DISCORD_CLIENT_ID || env.DISCORD_CLIENT_ID || '',
   discordClientSecret: env.CRP_DISCORD_CLIENT_SECRET || env.DISCORD_CLIENT_SECRET || '',
   ownerIds: (env.OWNER_DISCORD_IDS || '').split(',').map((s) => s.trim()).filter(Boolean),
+  // Creador de la tablet (su ID de Discord): el único que ve y cambia la conexión con ER:LC y con
+  // Discord. Ni los dueños con control total ni los moderadores pueden. CRP_CREATOR_IDS añade más (pruebas).
+  creatorIds: ['1533825428513361973', ...(env.CRP_CREATOR_IDS || '').split(',').map((s) => s.trim()).filter(Boolean)],
   storage,
   tursoUrl,
   tursoToken: env.TURSO_AUTH_TOKEN || env.LIBSQL_AUTH_TOKEN || '',

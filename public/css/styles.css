@@ -1636,7 +1636,7 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .
 .cx-safe > .i { color: #4ade80; flex-shrink: 0; margin-top: 2px; }
 .cx-safe b { display: block; font-size: 13.5px; }
 .cx-safe span { font-size: 12.5px; color: var(--muted); line-height: 1.5; }
-.cx-feats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+.cx-feats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
 .cx-feat { padding: 14px; border-radius: 14px; background: rgba(255, 255, 255, .03); border: 1px solid var(--line); }
 .cx-feat > span { width: 38px; height: 38px; border-radius: 11px; display: grid; place-items: center; background: rgba(129, 140, 248, .16); color: #a5b4fc; margin-bottom: 10px; }
 .cx-feat b { font-size: 14px; }
@@ -1988,3 +1988,71 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .
 .lockdown-ico svg { width: 32px; height: 32px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .lockdown h1 { font-size: 1.5rem; margin: 0 0 10px; color: #fff; }
 .lockdown p { margin: 0; line-height: 1.55; color: #cbd5e1; }
+
+/* ---------- Comando para pegar en el juego ---------- */
+.mc-box { background: #0b1020; border: 1px solid rgba(129, 140, 248, .35); border-radius: 14px; padding: 14px 16px; margin: 4px 0 10px; }
+.mc-code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 14px; color: #c7d2fe; word-break: break-word; user-select: all; -webkit-user-select: all; }
+.mc-note { margin: 0; color: #86efac; font-size: 13px; display: flex; gap: 6px; align-items: center; }
+.mc-note[hidden] { display: none; }
+
+/* ---------- ER:LC: estadísticas y buscador de registros ---------- */
+.st-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 10px; margin-bottom: 14px; }
+.st-tile { background: rgba(255, 255, 255, .03); border: 1px solid var(--line, rgba(255, 255, 255, .08)); border-radius: 14px; padding: 10px 12px; display: flex; flex-direction: column; gap: 2px; }
+.st-tile span { font-size: 12px; color: var(--muted, #94a3b8); }
+.st-tile b { font-size: 24px; line-height: 1.15; color: var(--text, #f1f5f9); font-variant-numeric: tabular-nums; }
+.st-tile em { font-style: normal; font-size: 12px; color: var(--muted, #94a3b8); }
+.st-charts { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.st-chart { background: rgba(255, 255, 255, .02); border: 1px solid var(--line, rgba(255, 255, 255, .08)); border-radius: 14px; padding: 10px 12px 6px; }
+.st-title { font-size: 13px; font-weight: 600; color: var(--text, #e2e8f0); margin-bottom: 4px; }
+.st-plot { position: relative; }
+.st-svg { width: 100%; height: auto; display: block; overflow: visible; touch-action: pan-y; }
+.st-grid { stroke: rgba(148, 163, 184, .14); stroke-width: 1; }
+.st-ax { fill: #8b97ab; font-size: 11px; font-family: inherit; }
+.st-val { fill: #e2e8f0; font-size: 12px; font-weight: 700; font-family: inherit; }
+.st-line { fill: none; stroke: #818cf8; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.st-area { fill: rgba(129, 140, 248, .16); }
+.st-dot, .st-hover { fill: #818cf8; stroke: #0f172a; stroke-width: 2; }
+.st-cross { stroke: rgba(226, 232, 240, .35); stroke-width: 1; stroke-dasharray: 3 3; }
+.st-bar { fill: #6366f1; transition: opacity .12s; }
+.st-bar.top { fill: #a5b4fc; }
+.st-bar-none { fill: rgba(148, 163, 184, .18); }
+.st-bar.dim, .st-bar-none.dim { opacity: .35; }
+.st-tip { position: absolute; top: -6px; transform: translateX(-50%); background: #0b1020; border: 1px solid rgba(129, 140, 248, .4); color: #e2e8f0; font-size: 12px; padding: 5px 9px; border-radius: 9px; white-space: nowrap; pointer-events: none; box-shadow: 0 8px 24px rgba(0, 0, 0, .4); }
+.st-tip[hidden] { display: none; }
+.st-empty { display: flex; gap: 10px; align-items: center; color: var(--muted, #94a3b8); padding: 16px; border: 1px dashed rgba(148, 163, 184, .25); border-radius: 14px; }
+.ae-logbar { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; justify-content: space-between; }
+.ae-search { min-width: 220px; flex: 0 1 300px; }
+.ae-count { font-size: 12px; margin-bottom: 8px; }
+@media (max-width: 760px) { .st-charts { grid-template-columns: 1fr; } }
+
+/* ---------- Radio conjunta: chat ---------- */
+.rc-layout { display: grid; grid-template-columns: minmax(0, 1fr) 260px; gap: 14px; align-items: stretch; }
+.rc-chat { height: 620px; }
+.rc-side { display: flex; flex-direction: column; gap: 8px; max-height: 620px; overflow: auto; padding: 14px !important; }
+.rc-unit { display: flex; align-items: center; gap: 10px; padding: 6px 4px; border-radius: 10px; }
+.rc-unit .grow { min-width: 0; }
+.rc-unit b { display: block; font-size: 13.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rc-unit span { display: block; font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rc-unit .duty-pill { flex: none; font-size: 11px; }
+.rc-svc { font-size: 11px; padding: 1px 7px; }
+.rc-svc img, .rc-svc .i { width: 13px; height: 13px; }
+.rc-code { display: inline-flex; align-items: center; gap: 6px; margin: 3px 0 2px; padding: 4px 10px; border-radius: 9px; font-size: 13.5px;
+  background: color-mix(in srgb, var(--c) 14%, transparent); border: 1px solid color-mix(in srgb, var(--c) 40%, transparent); color: color-mix(in srgb, var(--c) 55%, #fff); }
+.rc-code b { font-variant-numeric: tabular-nums; }
+.rc-loc { display: inline-flex; align-items: center; gap: 5px; margin-top: 3px; font-size: 12.5px; color: #c4b5fd; }
+.msg.rc-urgent { background: rgba(239, 68, 68, .08); box-shadow: inset 3px 0 0 #ef4444; }
+.rc-codes { display: flex; gap: 6px; padding: 10px 14px 0; overflow-x: auto; border-top: 1px solid var(--line); scrollbar-width: thin; }
+.rc-chip { flex: none; display: inline-flex; align-items: center; gap: 6px; padding: 6px 10px; border-radius: 999px; cursor: pointer; font: inherit; font-size: 12.5px;
+  background: color-mix(in srgb, var(--c) 10%, transparent); border: 1px solid color-mix(in srgb, var(--c) 35%, transparent); color: var(--text); }
+.rc-chip b { color: color-mix(in srgb, var(--c) 60%, #fff); }
+.rc-chip span { color: var(--muted); }
+.rc-chip:hover { background: color-mix(in srgb, var(--c) 20%, transparent); }
+.rc-chip.urgent { border-color: #ef4444; }
+.rc-chip:disabled { opacity: .5; cursor: wait; }
+.rc-chat .chat-compose { border-top: 0; }
+.rc-place { flex: none; height: 44px; width: 44px; border-radius: 12px; }
+.rc-place.on { color: #c4b5fd; background: rgba(167, 139, 250, .16); border-color: rgba(167, 139, 250, .5); }
+@media (max-width: 900px) { .rc-layout { grid-template-columns: minmax(0, 1fr); } .rc-side { max-height: none; } .rc-chat { height: 560px; } }
+/* .msg-main también lo usa la app de Mensajes (columna con fondo): en los chats de canal va normal. */
+.sec-chat .msg-main { display: block; background: none; min-height: 0; }
+.rc-code { width: fit-content; max-width: 100%; }

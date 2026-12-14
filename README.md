@@ -135,12 +135,19 @@ Menú → **Avisos al móvil** (o la app *Avisos* en Inicio): cada persona activ
 
 ER:LC solo acepta comandos (`:h`, `:pm`, `:kick`...) que lleguen desde una **IP de confianza**, y Vercel no tiene IP fija. Los comandos salen por un **proxy con IP fija** (por ejemplo [Fixie](https://usefixie.com)): pon su dirección en Vercel como `ERLC_PROXY_URL` (también valen `FIXIE_URL` o `QUOTAGUARDSTATIC_URL`) y sus IPs fijas en `api.erlc.gg/server-owners` como IP de confianza. Solo los comandos pasan por el proxy; el mapa y las consultas van directos. En **Conectar ER:LC** se ve si los comandos tienen proxy. La dirección del proxy nunca se enseña (lleva contraseña).
 
+**Sin proxy no falla nada:** si ER:LC rechaza la IP, la tablet da el comando listo para **copiar y pegar** en el chat del juego (ventana «Pégalo en el juego»), y durante 15 minutos ni lo intenta.
+
+**Conectar ER:LC** y **Discord** solo los ve el creador de la tablet (por su ID de Discord, en `src/config.js` → `creatorIds`); ni los dueños con control total ni los moderadores.
+
 ### Novedades del servidor de ER:LC (staff y servicios)
 
 - **Botón de pánico** (policía, bomberos/sanitarios y hospital): en el MDT y en *Modo juego*. Suena en las tablets de todos los servicios con la calle y el código postal del juego, y sale en rojo en el mapa hasta que alguien lo marca como resuelto.
 - **Asignar unidades a una llamada al 112 del juego** desde el mapa: se eligen (ordenadas por cercanía) y les llega un `:pm` en el juego y un aviso en la tablet.
 - **Rastro en el mapa**: en la ficha de un jugador del MDT, *Ver rastro* dibuja por dónde ha pasado los últimos 10 minutos.
 - **Horas jugadas** y **aviso de suplantación** (*Administración → Horas y suplantaciones*): horas de cada jugador en el servidor (y de servicio), y aviso al momento a los moderadores si alguien entra en Policía, Guardia Civil, Bomberos y SEM o Grúa sin ese puesto en la tablet (con botón para avisarle por privado en el juego).
+- **Estadísticas del servidor** (*Administración → Servidor ER:LC*): gente jugando las últimas 24 horas, pico de hoy y de la semana, horas punta y staff a la vez (se apunta cada 5 minutos mientras alguien usa la tablet). Los registros tienen buscador por jugador o comando.
+- **Llamadas al staff**: cuando alguien pide un moderador en el juego (`:mod`) y nadie la atiende, a los moderadores les salta un aviso en la tablet y en el móvil.
+- **Chat de radio** (*Radio conjunta → Chat de radio*): canal para Policía, Bomberos, Sanitarios y Grúa, con códigos rápidos (10-4, 10-8, 10-6, 10-97, 10-20, 10-50, 10-32, 10-7). Los de estado cambian también «Mi estado»; los de ubicación añaden la calle y el código postal del juego; el 10-32 (refuerzos) suena en todos los servicios.
 - **Sanciones y tickets** (*Administración → Sanciones / Tickets*): avisos, warns y sanciones graves en la ficha del jugador (le llega a la PDA, opcionalmente también un `:pm`), y contestar los tickets de soporte.
 
 ### Avisos en tiempo real

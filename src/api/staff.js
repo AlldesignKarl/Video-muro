@@ -180,7 +180,7 @@ staff.post('/sanctions', asyncRoute(async (req, res) => {
   // Opcional: también un :pm en el juego.
   let pm = null;
   if (req.body?.pm && u.roblox && erlcConfigured()) {
-    try { await runCommand(`:pm ${u.roblox} ${clean(`[Staff] ${SANCTION_TYPES[type]}: ${reason}`, 180)}`); pm = true; } catch (e) { if (!(e instanceof ErlcError)) throw e; pm = e.message; }
+    try { const rc = await runCommand(`:pm ${u.roblox} ${clean(`[Staff] ${SANCTION_TYPES[type]}: ${reason}`, 180)}`); pm = rc.sent ? true : { manual: rc.command }; } catch (e) { if (!(e instanceof ErlcError)) throw e; pm = e.message; }
   }
   const r = db.prepare('SELECT * FROM sanctions WHERE id = ?').get(id);
   res.json({ sanction: serializeSanction(r, { staff: true }), summary: sanctionSummary(u), pm });
@@ -223,11 +223,11 @@ staff.post('/watch/impostors/:id', asyncRoute(async (req, res) => {
   if (action === 'warn') {
     if (!erlcConfigured()) throw bad('El servidor de ER:LC no está conectado.');
     try {
-      await runCommand(`:pm ${r.name} ${clean(`[Staff] No puedes estar en ${teamOf(r.team).name} sin ese puesto en la tablet. Cámbiate de equipo o habla con un moderador.`, 180)}`);
-      pm = true;
+      const rc = await runCommand(`:pm ${r.name} ${clean(`[Staff] No puedes estar en ${teamOf(r.team).name} sin ese puesto en la tablet. Cámbiate de equipo o habla con un moderador.`, 180)}`);
+      pm = rc.sent ? true : { manual: rc.command };
     } catch (e) { if (!(e instanceof ErlcError)) throw e; throw new HttpError(e.code === 'rate' ? 429 : 503, e.message); }
   }
-  const label = `${staffLabel(req.user)}${action === 'warn' ? ' (avisado en el juego)' : ''}`;
+  const label = `${staffLabel(req.user)}${action === 'warn' ? (pm === true ? ' (avisado en el juego)' : ' (aviso para pegar en el juego)') : ''}`;
   db.prepare('UPDATE impersonations SET handled_at = ?, handled_by = ?, handled_label = ? WHERE id = ?').run(Date.now(), accountIdOf(req.user), label, r.id);
   log(req.user, 'suplantacion_revisada', r.user_id ? q.user(r.user_id) : null, `${r.name} · ${teamOf(r.team).name} · ${action === 'warn' ? 'avisado' : 'revisado'}`);
   toStaff('erlc:impostor-update', { id: r.id });

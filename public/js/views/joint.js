@@ -1,7 +1,7 @@
 // Radio conjunta: policía, bomberos, sanitarios y grúa se piden ayuda entre ellos.
-import { state, api, post } from '../api.js';
-import { html, icon, toast, timeAgo, dateTime, emptyState, loading } from '../ui.js';
-import { SERVICE_ICON, zoneBanner, zoneEnd, tabs } from './common.js';
+import { state, api, post, del } from '../api.js';
+import { html, raw, esc, icon, toast, timeAgo, dateTime, emptyState, loading, confirmDialog } from '../ui.js';
+import { SERVICE_ICON, zoneBanner, zoneEnd, tabs, dutyPill } from './common.js';
 
 const COLOR = '#14b8a6';
 const STATUS = {
@@ -47,9 +47,23 @@ function requestCard(r) {
   </div>`;
 }
 
+const RADIO_SEEN = 'crp_radio_seen';
+const pad = (n) => String(n).padStart(2, '0');
+const hhmm = (ts) => { const d = new Date(ts); return `${pad(d.getHours())}:${pad(d.getMinutes())}`; };
+const avatarImg = (p, size = 36) => (p?.avatar
+  ? html`<img class="avatar" src="${p.avatar}" alt="" referrerpolicy="no-referrer" style="width:${size}px;height:${size}px">`
+  : html`<span class="avatar avatar-empty" style="width:${size}px;height:${size}px">${icon('user', 'i-sm')}</span>`);
+const svcBadge = (a) => html`<span class="pill pill-c rc-svc" style="--c:${a.color}">${a.service ? icon(SERVICE_ICON[a.service] || 'radio') : ''} ${a.short}</span>`;
+
 export async function jointView(el, _p, ctx) {
   el.innerHTML = loading();
   let list = (await api('/joint')).requests;
+  // Pestañas: «Peticiones» (pedir ayuda a otro servicio) y «Chat de radio» (hablar entre todos).
+  let tab = new URLSearchParams(location.hash.split('?')[1] || '').get('tab') || sessionStorage.getItem('crp_joint_tab') || 'peticiones';
+  let chat = null; // { messages, more, codes, units, erlc }
+  let sendPlace = localStorage.getItem('crp_radio_place') === '1';
+  const radioUnread = () => (chat?.messages || []).some((m) => m.id > Number(localStorage.getItem(RADIO_SEEN) || 0) && m.author.id !== state.me.id);
+  const markRead = () => { const last = chat?.messages?.at(-1); if (last) localStorage.setItem(RADIO_SEEN, String(last.id)); };
   let filter = sessionStorage.getItem('crp_joint_f') || 'activas';
   let target = sessionStorage.getItem('crp_joint_t') || Object.keys(state.config.jointHelp).find((k) => k !== myService()) || 'policia';
   const help = state.config.jointHelp;
@@ -63,7 +77,18 @@ export async function jointView(el, _p, ctx) {
     })}
     ${backTo ? html`<div class="mb"><button class="btn btn-sm btn-ghost" data-go="${backTo}">${icon('back')} Volver a mi zona</button></div>` : ''}`;
 
-  const draw = () => {
+  const topTabs = () => html`<div class="mb">${tabs([
+    { key: 'peticiones', label: 'Peticiones de ayuda', icon: 'radio' },
+    { key: 'chat', label: `Chat de radio${tab !== 'chat' && radioUnread() ? ' •' : ''}`, icon: 'chat' },
+  ], tab, 'jtab')}</div>`;
+  const bindTop = () => el.querySelectorAll('[data-jtab]').forEach((b) => { b.onclick = async () => { tab = b.dataset.jtab; sessionStorage.setItem('crp_joint_tab', tab); await draw(); }; });
+
+  const draw = async () => {
+    if (tab === 'chat') { if (!chat) { el.innerHTML = html`${header()}${topTabs()}${raw(loading())}`; bindTop(); chat = await api('/joint/chat'); } drawChat(); return; }
+    drawRequests();
+  };
+
+  const drawRequests = () => {
     const mine = myService();
     const active = list.filter((r) => r.status !== 'resuelta');
     const shown = filter === 'resueltas' ? list.filter((r) => r.status === 'resuelta')
@@ -72,6 +97,7 @@ export async function jointView(el, _p, ctx) {
     const forMe = active.filter((r) => r.target === mine).length;
     el.innerHTML = html`
       ${header()}
+      ${topTabs()}
       <div class="grid joint-grid">
         <div class="card" style="--c:${COLOR}">
           <div class="card-head"><h2>${icon('radio')} Pedir ayuda</h2><span class="card-sub">Le llega al momento al servicio que elijas</span></div>
@@ -102,6 +128,7 @@ export async function jointView(el, _p, ctx) {
         </div>
       </div>`;
 
+    bindTop();
     const form = el.querySelector('#joint-form');
     form.querySelectorAll('input[name=target]').forEach((r) => {
       r.onchange = () => {
@@ -142,19 +169,139 @@ export async function jointView(el, _p, ctx) {
     });
   };
 
+  /* ---------- Chat de radio ---------- */
+  const messageHtml = (m, prev) => {
+    const newDay = !prev || new Date(prev.createdAt).toDateString() !== new Date(m.createdAt).toDateString();
+    const grouped = !newDay && prev && prev.author.id === m.author.id && !m.code && !prev.code && m.createdAt - prev.createdAt < 5 * 60000;
+    const canDel = m.author.id === state.me.id || state.perms.admin;
+    return html`${newDay ? html`<div class="chat-day"><span>${new Date(m.createdAt).toDateString() === new Date().toDateString() ? 'Hoy' : new Date(m.createdAt).toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long' })}</span></div>` : ''}
+      <div class="msg ${grouped ? 'grouped' : ''} ${m.urgent ? 'rc-urgent' : ''}" data-msg="${m.id}">
+        ${grouped ? html`<span class="msg-time-side">${hhmm(m.createdAt)}</span>` : avatarImg(m.author, 38)}
+        <div class="msg-main">
+          ${grouped ? '' : html`<div class="msg-head"><b>${m.author.name}</b>${svcBadge(m.author)}<span class="msg-time">${m.author.rankName ? `${m.author.rankName} · ` : ''}${hhmm(m.createdAt)}</span></div>`}
+          ${m.code ? html`<div class="rc-code" style="--c:${m.code.color}">${icon(m.code.icon, 'i-sm')} <b>${m.code.key}</b> ${m.code.label}</div>` : ''}
+          ${m.body ? html`<div class="msg-body">${raw(esc(m.body))}</div>` : ''}
+          ${m.location ? html`<div class="rc-loc">${icon('pin', 'i-sm')} ${m.location}</div>` : ''}
+        </div>
+        ${canDel ? html`<div class="msg-tools"><button data-rdel="${m.id}" title="Borrar">${icon('trash', 'i-sm')}</button></div>` : ''}
+      </div>`;
+  };
+  const unitsHtml = () => {
+    const us = chat.units || [];
+    return html`<div class="sm-title">${icon('users', 'i-sm')} Unidades conectadas <span class="dim">${us.length}</span></div>
+      ${us.length ? us.map((u) => html`<div class="rc-unit">${avatarImg(u, 30)}<div class="grow"><b>${u.name}</b><span>${u.job.short} · ${u.job.rankName}</span></div>${dutyPill(u.duty)}</div>`)
+        : html`<p class="hint">Nadie de servicio tiene la tablet abierta ahora mismo.</p>`}`;
+  };
+  const drawChat = () => {
+    const codes = chat.codes || {};
+    const oldTa = el.querySelector('#radio-form textarea');
+    const draft = oldTa?.value || '';
+    const hadFocus = !!oldTa && document.activeElement === oldTa;
+    el.innerHTML = html`
+      ${header()}
+      ${topTabs()}
+      <div class="rc-layout">
+        <section class="card sec-chat rc-chat" style="--s:${COLOR}">
+          <div class="chat-head"><div class="grow" style="min-width:0"><b>${icon('radio', 'i-sm')} Canal conjunto</b><span>Policía, Bomberos, Sanitarios y Grúa · lo leen todos los servicios</span></div></div>
+          <div class="chat-scroll" id="radio-scroll">
+            ${chat.more ? html`<button class="btn btn-sm btn-ghost chat-more" id="radio-more">Cargar mensajes anteriores</button>` : ''}
+            ${chat.messages.length ? chat.messages.map((m, i) => messageHtml(m, chat.messages[i - 1])) : html`<div class="chat-empty">${icon('radio')}<b>Canal conjunto</b><span>Habla con el resto de servicios. Usa los códigos rápidos de abajo: los de estado (10-8, 10-6, 10-7) cambian también tu estado de servicio.</span></div>`}
+          </div>
+          <div class="rc-codes" role="group" aria-label="Códigos rápidos">
+            ${Object.entries(codes).map(([k, c]) => html`<button type="button" class="rc-chip ${c.urgent ? 'urgent' : ''}" data-code="${k}" style="--c:${c.color}" title="${c.label}${c.location ? ' (con tu ubicación del juego)' : ''}">${icon(c.icon, 'i-sm')}<b>${k}</b><span>${c.label}</span></button>`)}
+          </div>
+          <form class="chat-compose" id="radio-form" autocomplete="off">
+            ${chat.erlc ? html`<button type="button" class="icon-btn rc-place ${sendPlace ? 'on' : ''}" id="radio-place" title="${sendPlace ? 'Se añade tu ubicación del juego' : 'Añadir mi ubicación del juego'}" aria-pressed="${sendPlace}">${icon('pin')}</button>` : ''}
+            <textarea class="input" name="body" rows="1" maxlength="500" placeholder="Habla por la radio… (Intro para enviar)">${draft}</textarea>
+            <button type="submit" class="btn" style="background:${COLOR};border-color:${COLOR};color:#fff" title="Enviar">${icon('send')}</button>
+          </form>
+        </section>
+        <aside class="card rc-side">${unitsHtml()}</aside>
+      </div>`;
+    bindTop();
+    const sc = el.querySelector('#radio-scroll'); sc.scrollTop = sc.scrollHeight;
+    markRead();
+    const form = el.querySelector('#radio-form'), ta = form.body;
+    if (hadFocus) { ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length); }
+    const send = async (payload, btn) => {
+      if (btn) btn.disabled = true;
+      try {
+        const r = await post('/joint/chat', { ...payload, location: payload.location ?? sendPlace });
+        addMessage(r.message);
+        if (r.duty) { state.me.duty = r.duty; document.querySelectorAll('.duty-switch [data-duty]').forEach((x) => x.classList.toggle('on', x.dataset.duty === r.duty)); }
+        if (r.located === false) toast('No se ha encontrado tu posición en el juego: el mensaje ha salido sin ubicación.', 'info');
+        return true;
+      } catch (ex) { toast(ex.message, 'danger'); return false; }
+      finally { if (btn) btn.disabled = false; }
+    };
+    form.onsubmit = async (e) => {
+      e.preventDefault();
+      const body = ta.value.trim();
+      if (!body) return;
+      if (await send({ body }, form.querySelector('[type=submit]'))) { ta.value = ''; ta.style.height = ''; el.querySelector('#radio-form textarea')?.focus(); }
+    };
+    ta.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); form.requestSubmit(); } });
+    ta.addEventListener('input', () => { ta.style.height = 'auto'; ta.style.height = `${Math.min(140, ta.scrollHeight)}px`; });
+    el.querySelectorAll('[data-code]').forEach((b) => { b.onclick = () => send({ code: b.dataset.code, body: ta.value.trim() }, b).then((ok) => { if (ok) ta.value = ''; }); });
+    el.querySelector('#radio-place')?.addEventListener('click', () => { sendPlace = !sendPlace; localStorage.setItem('crp_radio_place', sendPlace ? '1' : '0'); drawChat(); });
+    el.querySelector('#radio-more')?.addEventListener('click', async () => {
+      const h = sc.scrollHeight;
+      const older = await api(`/joint/chat?before=${chat.messages[0]?.id || ''}`);
+      chat.messages = [...older.messages, ...chat.messages]; chat.more = older.more;
+      drawChat();
+      const sc2 = el.querySelector('#radio-scroll'); sc2.scrollTop = sc2.scrollHeight - h;
+    });
+    el.querySelectorAll('[data-rdel]').forEach((b) => {
+      b.onclick = async () => {
+        if (!await confirmDialog({ title: '¿Borrar el mensaje?', message: 'Se quita de la radio para todos.', confirmText: 'Borrar', danger: true })) return;
+        try { await del(`/joint/chat/${b.dataset.rdel}`); removeMessage(Number(b.dataset.rdel)); } catch (ex) { toast(ex.message, 'danger'); }
+      };
+    });
+  };
+  function addMessage(m) {
+    if (!chat || chat.messages.some((x) => x.id === m.id)) return;
+    chat.messages.push(m);
+    if (tab === 'chat') drawChat(); else el.querySelector('[data-jtab="chat"]') && drawRequestsKeep();
+  }
+  function removeMessage(id) {
+    if (!chat) return;
+    chat.messages = chat.messages.filter((x) => x.id !== id);
+    if (tab === 'chat') drawChat();
+  }
+  // Repinta las peticiones sin perder lo escrito en el formulario (para el punto de «nuevo» en la pestaña).
+  function drawRequestsKeep() {
+    const form = el.querySelector('#joint-form');
+    const keep = form ? Object.fromEntries(new FormData(form).entries()) : null;
+    drawRequests();
+    if (keep) { const f = el.querySelector('#joint-form'); f.kind.value = keep.kind; f.location.value = keep.location || ''; f.message.value = keep.message || ''; f.urgent.checked = !!keep.urgent; }
+  }
+
   function upsert(r) {
     const i = list.findIndex((x) => x.id === r.id);
     if (i >= 0) list[i] = r; else list.unshift(r);
+    if (tab === 'chat') return;
     // conserva lo que el usuario está escribiendo en el formulario
     const form = el.querySelector('#joint-form');
     const keep = form ? Object.fromEntries(new FormData(form).entries()) : null;
-    draw();
+    drawRequests();
     if (keep) {
       const f = el.querySelector('#joint-form');
       f.kind.value = keep.kind; f.location.value = keep.location || ''; f.message.value = keep.message || ''; f.urgent.checked = !!keep.urgent;
     }
   }
 
-  draw();
-  ctx.onEvent = (type, data) => { if (type === 'joint:new' || type === 'joint:update') upsert(data); };
+  await draw();
+  // Para el punto de «nuevo» en la pestaña del chat, se carga también en segundo plano.
+  if (!chat) api('/joint/chat').then((c) => { if (!chat) { chat = c; if (tab !== 'chat' && radioUnread()) drawRequestsKeep(); } }).catch(() => {});
+  ctx.onEvent = (type, data) => {
+    if (type === 'joint:new' || type === 'joint:update') upsert(data);
+    if (type === 'radio:msg') {
+      if (data.deleted) removeMessage(data.deleted);
+      else if (data.message) {
+        if (chat && data.duty) { const u = chat.units.find((x) => x.id === data.message.author.id); if (u) u.duty = data.duty; }
+        addMessage(data.message);
+      }
+    }
+    if (type === 'duty:update' && chat) { const u = chat.units.find((x) => x.id === data.id); if (u) { u.duty = data.duty; if (tab === 'chat') drawChat(); } }
+  };
 }

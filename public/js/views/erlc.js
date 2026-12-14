@@ -4,9 +4,9 @@ import { html, raw, icon, toast, emptyState, loading, modal, timeAgo, dateTime, 
 
 const TEAM_ICON = { Civilian: 'user', Police: 'shield', Sheriff: 'star', Fire: 'flame', DOT: 'wrench', Jail: 'lock' };
 
-/** Aviso cuando la tablet aún no está conectada. Solo los moderadores ven cómo conectarla. */
+/** Aviso cuando la tablet aún no está conectada. Solo el creador ve cómo conectarla. */
 export function notConnected({ compact = false } = {}) {
-  const me = state.perms.admin;
+  const me = state.perms.creator;
   return html`<div class="erlc-off ${compact ? 'compact' : ''} ${me ? 'clickable' : ''}" ${me ? raw('data-go="erlc/conectar"') : ''}>
     <div class="eo-ico">${icon('gamepad')}</div>
     <div class="grow">
@@ -49,6 +49,29 @@ export function bindCopy(root) {
     e.stopPropagation();
     try { await navigator.clipboard.writeText(b.dataset.copy); toast('Código del servidor copiado. ¡Nos vemos en ER:LC!', 'success', { iconName: 'gamepad' }); } catch { toast(`Código: ${b.dataset.copy}`, 'info'); }
   }; });
+}
+
+/** Comando que ER:LC no ha dejado mandar a la tablet (pide una IP fija): se enseña listo para
+ *  copiarlo y pegarlo en el chat del juego. Se intenta copiar ya al abrirlo. */
+export function manualCommand(command, what = 'El comando') {
+  const copy = async (quiet) => {
+    try { await navigator.clipboard.writeText(command); if (!quiet) toast('Comando copiado: pégalo en el chat de ER:LC.', 'success', { iconName: 'terminal' }); return true; }
+    catch { if (!quiet) toast('No se ha podido copiar: selecciónalo y cópialo a mano.', 'info'); return false; }
+  };
+  copy(true).then((ok) => { const n = document.querySelector('.mc-note'); if (ok && n) n.hidden = false; });
+  modal({
+    title: 'Pégalo en el juego', iconName: 'terminal', color: '#818cf8', submitText: 'Copiar comando', cancelText: 'Cerrar',
+    body: html`<p class="hint" style="margin-top:0">${what} está listo. ER:LC solo deja que la tablet mande comandos sola con una IP fija, así que pégalo tú en el chat del juego (con tu cuenta de staff):</p>
+      <div class="mc-box"><code class="mc-code">${command}</code></div>
+      <p class="mc-note" hidden>${icon('check', 'i-sm')} Ya está copiado: abre ER:LC, pulsa la tecla del chat y pégalo.</p>`,
+    onSubmit: async () => { await copy(false); },
+  });
+}
+/** Después de una orden al juego: si la tablet no la ha podido mandar sola, abre «Pégalo en el juego». */
+export function afterCommand(r, what, sentMsg) {
+  if (r?.manual) { manualCommand(r.manual, what); return false; }
+  if (sentMsg) toast(sentMsg, 'success', { iconName: 'gamepad' });
+  return true;
 }
 
 /* =========================================================
@@ -151,7 +174,7 @@ export function pmModal(person, preset = '') {
       <div class="chips mb" id="pm-quick">${quick.map((t) => html`<button type="button" class="chip" data-t="${t}">${t}</button>`)}</div>
       <label class="field"><span>Mensaje</span><textarea class="input" name="message" rows="3" maxlength="180" required>${preset}</textarea></label>`,
     onOpen: (form) => form.querySelectorAll('#pm-quick [data-t]').forEach((b) => { b.onclick = () => { form.message.value = b.dataset.t; }; }),
-    onSubmit: async (d) => { await post('/erlc/pm', { personId: person.id, message: d.message }); toast('Mensaje enviado al juego.', 'success', { iconName: 'gamepad' }); },
+    onSubmit: async (d) => { afterCommand(await post('/erlc/pm', { personId: person.id, message: d.message }), 'El mensaje privado', 'Mensaje enviado al juego.'); },
   });
 }
 
@@ -170,7 +193,7 @@ export async function adminErlcView(el, _p, ctx, adminTabs) {
   const health = await api('/erlc/health');
   const owner = state.perms.owner;
   body.innerHTML = html`
-    ${state.perms.admin && status.configured ? html`<div class="flex mb" style="justify-content:flex-end"><button class="btn btn-sm" data-go="erlc/conectar">${icon('plug', 'i-sm')} Conexión con ER:LC</button></div>` : ''}
+    ${state.perms.creator && status.configured ? html`<div class="flex mb" style="justify-content:flex-end"><button class="btn btn-sm" data-go="erlc/conectar">${icon('plug', 'i-sm')} Conexión con ER:LC</button></div>` : ''}
     ${!status.configured ? notConnected() : html`<div class="erlc-hero">${status.ok ? serverCard(status) : errorBox(status)}
       <div class="card">
         <div class="card-head"><h2>${icon('terminal')} Consola del servidor</h2><span class="muted">${owner ? 'Control total' : 'Moderador: :h, :m y :pm'}</span></div>
@@ -188,10 +211,12 @@ export async function adminErlcView(el, _p, ctx, adminTabs) {
             <button class="btn btn-primary">${icon('send')} Ejecutar</button>
           </div>
           <div class="ae-result" id="ae-result" hidden></div>
-          <p class="hint" style="margin:0">Se ejecuta en el juego como «servidor virtual». ER:LC admite un comando cada 5 segundos.${health.lastError ? ` · Último error: ${health.lastError.message}` : ''}</p>
+          <p class="hint" style="margin:0">Se ejecuta en el juego como «servidor virtual». ER:LC admite un comando cada 5 segundos. Si ER:LC no deja a la tablet mandarlo sola, te lo da listo para pegar en el chat del juego.${health.lastError ? ` · Último error: ${health.lastError.message}` : ''}</p>
         </form>
       </div></div>
-      <div class="mt">${raw(String(html`<div class="chips" id="ae-logs">${LOGS.map(([k, label, ic]) => html`<button class="chip ${k === kind ? 'on' : ''}" data-k="${k}">${icon(ic, 'i-sm')} ${label}</button>`)}</div>`))}</div>
+      <div class="card mt" id="ae-stats">${loading()}</div>
+      <div class="mt ae-logbar">${raw(String(html`<div class="chips" id="ae-logs">${LOGS.map(([k, label, ic]) => html`<button class="chip ${k === kind ? 'on' : ''}" data-k="${k}">${icon(ic, 'i-sm')} ${label}</button>`)}</div>`))}
+        <div class="input-icon ae-search">${icon('search')}<input class="input" id="ae-q" type="search" maxlength="40" placeholder="Buscar jugador o comando..." autocomplete="off"></div></div>
       <div class="card mt" id="ae-list">${loading()}</div>`}`;
   if (!status.configured) return;
   bindCopy(body);
@@ -229,22 +254,30 @@ export async function adminErlcView(el, _p, ctx, adminTabs) {
     const btn = form.querySelector('button.btn-primary'); btn.disabled = true;
     show(true, 'Enviando al juego...');
     try {
-      await post('/erlc/command', { command });
-      show(true, `Hecho: «${command}» enviado al servidor.`);
-      toast(`Ejecutado: ${command}`, 'success', { iconName: 'terminal' });
+      const r = await post('/erlc/command', { command });
+      if (r.manual) { show(true, `Listo para pegar en el juego: «${command}».`); manualCommand(r.manual, 'El comando'); }
+      else { show(true, `Hecho: «${command}» enviado al servidor.`); toast(`Ejecutado: ${command}`, 'success', { iconName: 'terminal' }); }
       textIn.value = ''; if (mode === ':kick') userIn.value = '';
       if (kind === 'command') loadLogs();
     } catch (ex) { show(false, ex.message || 'No se pudo enviar.'); }
     finally { btn.disabled = false; }
   };
   const list = body.querySelector('#ae-list');
+  const qIn = body.querySelector('#ae-q');
+  let allRows = [];
   const loadLogs = async () => {
     list.innerHTML = loading();
     const d = await api(`/erlc/logs/${kind}`);
     if (!d.ok) { list.innerHTML = String(errorBox(d)); return; }
-    const rows = d.rows || [];
-    if (!rows.length) { list.innerHTML = String(emptyState(LOGS.find((x) => x[0] === kind)[2], 'Sin registros', 'Todavía no hay nada aquí.')); return; }
-    list.innerHTML = String(html`<div class="table-wrap"><table class="table"><thead><tr>${kind === 'bans' ? html`<th>Jugador</th><th>ID de Roblox</th>` : html`<th>Cuándo</th><th>Qué pasó</th>`}</tr></thead><tbody>
+    allRows = d.rows || [];
+    drawLogs();
+  };
+  // Buscador: filtra lo ya cargado por nombre de jugador, comando o ID (sin volver a preguntar a ER:LC).
+  const drawLogs = () => {
+    const q = qIn.value.trim().toLowerCase();
+    const rows = q ? allRows.filter((r) => [r.player, r.killer, r.killed, r.caller, r.moderator, r.command, r.name, r.robloxId].some((v) => v != null && String(v).toLowerCase().includes(q))) : allRows;
+    if (!rows.length) { list.innerHTML = String(q ? emptyState('search', 'Sin resultados', `Nada coincide con «${qIn.value.trim()}».`) : emptyState(LOGS.find((x) => x[0] === kind)[2], 'Sin registros', 'Todavía no hay nada aquí.')); return; }
+    list.innerHTML = String(html`${q ? html`<div class="muted ae-count">${rows.length} de ${allRows.length} registros</div>` : ''}<div class="table-wrap"><table class="table"><thead><tr>${kind === 'bans' ? html`<th>Jugador</th><th>ID de Roblox</th>` : html`<th>Cuándo</th><th>Qué pasó</th>`}</tr></thead><tbody>
       ${rows.map((r) => kind === 'bans' ? html`<tr><td><b>${r.name}</b></td><td class="mono muted">${r.robloxId}</td></tr>` : html`<tr>
         <td class="muted" style="white-space:nowrap">${r.at ? dateTime(r.at) : '—'}</td>
         <td>${kind === 'join' ? html`<span class="pill ${r.join ? 'pill-ok' : ''}">${r.join ? 'Entra' : 'Sale'}</span> <b>${r.player}</b>`
@@ -254,12 +287,117 @@ export async function adminErlcView(el, _p, ctx, adminTabs) {
       </tr>`)}</tbody></table></div>`);
   };
   body.querySelectorAll('#ae-logs [data-k]').forEach((b) => { b.onclick = () => { kind = b.dataset.k; body.querySelectorAll('#ae-logs [data-k]').forEach((x) => x.classList.toggle('on', x === b)); loadLogs(); }; });
+  qIn.addEventListener('input', debounce(drawLogs, 150));
+  statsCard(body.querySelector('#ae-stats'), status.ok ? status.server.current : null);
   await loadLogs();
   ctx.onEvent = null;
 }
 
 /* =========================================================
-   Conectar ER:LC (solo moderadores y dueños)
+   Estadísticas: gente en el servidor (24 h y horas punta)
+   ========================================================= */
+const pad2 = (n) => String(n).padStart(2, '0');
+const hm = (t) => { const d = new Date(t); return `${pad2(d.getHours())}:${pad2(d.getMinutes())}`; };
+const DAY_MS = 24 * 3600 * 1000, SLOT = 1800000;
+
+async function statsCard(box, now) {
+  let d;
+  try { d = await api('/erlc/stats'); } catch (e) { box.innerHTML = String(html`<div class="muted">${e.message}</div>`); return; }
+  const pts = d.points || [];
+  const t0 = Date.now();
+  const startToday = new Date(); startToday.setHours(0, 0, 0, 0);
+  const today = pts.filter((p) => p.t >= startToday.getTime());
+  const peakToday = today.reduce((m, p) => (p.players > m.players ? p : m), { players: 0 });
+  const peakWeek = pts.reduce((m, p) => (p.players > m.players ? p : m), { players: 0 });
+  const staffToday = today.reduce((m, p) => Math.max(m, p.staff), 0);
+  // Horas punta: media de jugadores por hora del día (en tu hora), solo con los tramos que tienen datos.
+  const hours = Array.from({ length: 24 }, (_, h) => ({ h, sum: 0, n: 0 }));
+  for (const p of pts) { const h = new Date(p.t).getHours(); hours[h].sum += p.players; hours[h].n++; }
+  hours.forEach((x) => { x.avg = x.n ? x.sum / x.n : null; });
+  const best = hours.filter((x) => x.avg != null).sort((a, b) => b.avg - a.avg)[0];
+  const tile = (label, value, sub) => html`<div class="st-tile"><span>${label}</span><b>${value}</b>${sub ? html`<em>${sub}</em>` : ''}</div>`;
+  const empty = !pts.length;
+  box.innerHTML = String(html`
+    <div class="card-head"><h2>${icon('activity')} Estadísticas del servidor</h2><span class="muted">Se apunta mientras alguien usa la tablet</span></div>
+    <div class="st-tiles">
+      ${tile('Ahora', now ?? '—', 'jugando')}
+      ${tile('Pico de hoy', empty ? '—' : peakToday.players, peakToday.t ? `a las ${hm(peakToday.t)}` : '')}
+      ${tile('Pico 7 días', empty ? '—' : peakWeek.players, peakWeek.t ? new Date(peakWeek.t).toLocaleDateString('es-ES', { weekday: 'short', day: 'numeric' }) : '')}
+      ${tile('Hora punta', best ? `${pad2(best.h)}:00` : '—', best ? `media de ${Math.round(best.avg)} jugadores` : '')}
+      ${tile('Staff máx. hoy', empty ? '—' : staffToday, 'a la vez')}
+    </div>
+    ${empty ? html`<div class="st-empty">${icon('activity')}<span>Todavía no hay datos. Se van apuntando solos cada 5 minutos mientras alguien tiene la tablet abierta con el servidor encendido.</span></div>` : html`
+    <div class="st-charts">
+      <div class="st-chart"><div class="st-title">Jugadores · últimas 24 horas</div><div class="st-plot" id="st-day"></div></div>
+      <div class="st-chart"><div class="st-title">Horas con más gente · media de 7 días</div><div class="st-plot" id="st-hours"></div></div>
+    </div>`}`);
+  if (empty) return;
+
+  /* --- 24 h: línea con área; los huecos sin datos cortan la línea --- */
+  const W = 600, H = 170, L = 30, R = 8, T = 10, B = 22;
+  const from = Math.floor((t0 - DAY_MS) / SLOT) * SLOT;
+  const slots = Array.from({ length: 49 }, (_, i) => from + i * SLOT);
+  const byT = new Map(pts.map((p) => [p.t, p]));
+  const day = slots.map((t) => ({ t, p: byT.get(t) || null }));
+  const maxY = Math.max(5, ...day.map((x) => x.p?.players || 0));
+  const niceMax = Math.ceil(maxY / 10) * 10;
+  const X = (i) => L + (i / (slots.length - 1)) * (W - L - R);
+  const Y = (v) => T + (1 - v / niceMax) * (H - T - B);
+  const segs = []; let cur = [];
+  day.forEach((x, i) => { if (x.p) cur.push([X(i), Y(x.p.players)]); else if (cur.length) { segs.push(cur); cur = []; } });
+  if (cur.length) segs.push(cur);
+  const line = segs.map((s) => `M${s.map((q) => q.map((v) => v.toFixed(1)).join(',')).join('L')}`).join('');
+  const area = segs.map((s) => `M${s[0][0].toFixed(1)},${Y(0)}L${s.map((q) => q.map((v) => v.toFixed(1)).join(',')).join('L')}L${s[s.length - 1][0].toFixed(1)},${Y(0)}Z`).join('');
+  const grid = [0, niceMax / 2, niceMax].map((v) => `<line x1="${L}" x2="${W - R}" y1="${Y(v)}" y2="${Y(v)}" class="st-grid"/><text x="${L - 6}" y="${Y(v) + 4}" class="st-ax" text-anchor="end">${v}</text>`).join('');
+  const xt = day.map((x, i) => (new Date(x.t).getMinutes() === 0 && new Date(x.t).getHours() % 6 === 0 ? `<text x="${X(i)}" y="${H - 6}" class="st-ax" text-anchor="middle">${pad2(new Date(x.t).getHours())}:00</text>` : '')).join('');
+  const dots = segs.filter((s) => s.length === 1).map((s) => `<circle cx="${s[0][0]}" cy="${s[0][1]}" r="3" class="st-dot"/>`).join('');
+  const dayEl = box.querySelector('#st-day');
+  dayEl.innerHTML = `<svg viewBox="0 0 ${W} ${H}" class="st-svg" role="img" aria-label="Jugadores en el servidor en las últimas 24 horas">${grid}${xt}<path d="${area}" class="st-area"/><path d="${line}" class="st-line"/>${dots}<line class="st-cross" y1="${T}" y2="${H - B}" x1="0" x2="0" hidden/><circle class="st-hover" r="4" hidden/></svg><div class="st-tip" hidden></div>`;
+  const svg = dayEl.querySelector('svg'), tip = dayEl.querySelector('.st-tip'), cross = svg.querySelector('.st-cross'), hov = svg.querySelector('.st-hover');
+  const hide = () => { tip.hidden = true; cross.setAttribute('hidden', ''); hov.setAttribute('hidden', ''); };
+  svg.addEventListener('pointermove', (e) => {
+    const r = svg.getBoundingClientRect();
+    const x = ((e.clientX - r.left) / r.width) * W;
+    const i = Math.max(0, Math.min(slots.length - 1, Math.round(((x - L) / (W - L - R)) * (slots.length - 1))));
+    const it = day[i];
+    cross.setAttribute('x1', X(i)); cross.setAttribute('x2', X(i)); cross.removeAttribute('hidden');
+    if (it.p) { hov.setAttribute('cx', X(i)); hov.setAttribute('cy', Y(it.p.players)); hov.removeAttribute('hidden'); } else hov.setAttribute('hidden', '');
+    tip.innerHTML = it.p ? `<b>${hm(it.t)}</b> · ${it.p.players} jugando${it.p.staff ? ` · ${it.p.staff} staff` : ''}` : `<b>${hm(it.t)}</b> · sin datos`;
+    tip.hidden = false;
+    tip.style.left = `${Math.min(80, Math.max(12, (X(i) / W) * 100))}%`;
+  });
+  svg.addEventListener('pointerleave', hide);
+
+  /* --- Horas punta: 24 barras (en tu hora), la más alta con su número --- */
+  const HW = 600, HH = 170, HL = 30, HB = 22, HT = 14;
+  const maxA = Math.max(1, ...hours.map((x) => x.avg || 0));
+  const nice2 = Math.ceil(maxA / 10) * 10;
+  const bw = (HW - HL - 8) / 24;
+  const HY = (v) => HT + (1 - v / nice2) * (HH - HT - HB);
+  const g2 = [0, nice2 / 2, nice2].map((v) => `<line x1="${HL}" x2="${HW - 8}" y1="${HY(v)}" y2="${HY(v)}" class="st-grid"/><text x="${HL - 6}" y="${HY(v) + 4}" class="st-ax" text-anchor="end">${Math.round(v)}</text>`).join('');
+  const bars = hours.map((x) => {
+    const bx = HL + x.h * bw + 1, w = bw - 2;
+    if (x.avg == null) return `<rect x="${bx}" y="${HY(0) - 2}" width="${w}" height="2" class="st-bar-none" data-h="${x.h}"/>`;
+    const y = HY(x.avg), h = Math.max(2, HY(0) - y);
+    return `<path d="M${bx},${HY(0)}V${y + Math.min(4, h)}q0,-4 4,-4h${w - 8}q4,0 4,4V${HY(0)}Z" class="st-bar ${x === best ? 'top' : ''}" data-h="${x.h}"/>${x === best ? `<text x="${bx + w / 2}" y="${y - 4}" class="st-val" text-anchor="middle">${Math.round(x.avg)}</text>` : ''}`;
+  }).join('');
+  const hx = [0, 6, 12, 18, 23].map((h) => `<text x="${HL + h * bw + bw / 2}" y="${HH - 6}" class="st-ax" text-anchor="middle">${pad2(h)}h</text>`).join('');
+  const hEl = box.querySelector('#st-hours');
+  hEl.innerHTML = `<svg viewBox="0 0 ${HW} ${HH}" class="st-svg" role="img" aria-label="Media de jugadores por hora del día">${g2}${bars}${hx}${hours.map((x) => `<rect x="${HL + x.h * bw}" y="${HT}" width="${bw}" height="${HH - HT - HB}" fill="transparent" data-hit="${x.h}"/>`).join('')}</svg><div class="st-tip" hidden></div>`;
+  const tip2 = hEl.querySelector('.st-tip');
+  hEl.querySelectorAll('[data-hit]').forEach((r) => {
+    r.addEventListener('pointerenter', () => {
+      const x = hours[Number(r.dataset.hit)];
+      tip2.innerHTML = `<b>${pad2(x.h)}:00 – ${pad2(x.h)}:59</b> · ${x.avg == null ? 'sin datos' : `media de ${Math.round(x.avg)} jugadores`}`;
+      tip2.hidden = false; tip2.style.left = `${Math.min(80, Math.max(12, ((HL + x.h * bw + bw / 2) / HW) * 100))}%`;
+      hEl.querySelectorAll('.st-bar,.st-bar-none').forEach((b) => b.classList.toggle('dim', b.dataset.h !== r.dataset.hit));
+    });
+  });
+  hEl.querySelector('svg').addEventListener('pointerleave', () => { tip2.hidden = true; hEl.querySelectorAll('.dim').forEach((b) => b.classList.remove('dim')); });
+}
+
+/* =========================================================
+   Conectar ER:LC (solo el creador de la tablet)
    ========================================================= */
 const STEPS = [
   ['gamepad', 'Abre ER:LC en Roblox', 'Entra en <b>el servidor privado</b> (con la cuenta del dueño del servidor o alguien con acceso a sus ajustes).'],
@@ -278,7 +416,7 @@ export async function connectView(el, _p, ctx) {
       <div class="cx-hero ${c.connected ? (c.ok === false ? 'warn' : 'on') : ''}">
         <div class="cx-plug">${icon(c.connected ? 'gamepad' : 'plug')}</div>
         <div class="grow">
-          <div class="cx-kicker">${icon('lock', 'i-sm')} Solo lo ven los moderadores</div>
+          <div class="cx-kicker">${icon('lock', 'i-sm')} Solo lo ves tú</div>
           <h1>${c.connected ? (live ? 'Conectada a tu servidor' : 'Clave puesta') : 'Conecta la tablet con ER:LC'}</h1>
           <p>${live ? html`<b>${c.server.name}</b> · ${c.server.current}/${c.server.max || '—'} jugando${c.server.joinKey ? html` · código <b class="mono">${c.server.joinKey}</b>` : ''}`
             : c.connected ? (c.error || 'Comprobando...') : 'Sigue los pasos, pega la clave de tu servidor privado y listo. Nadie más de la tablet puede ver ni cambiar esto.'}</p>
@@ -305,7 +443,7 @@ export async function connectView(el, _p, ctx) {
               <span>${icon('key', 'i-sm')} Clave <b class="mono">${c.hint || '••••'}</b></span>
               <span>${icon('user', 'i-sm')} ${c.source === 'env' ? 'Puesta en Vercel (ERLC_SERVER_KEY)' : `${c.updatedBy ? `Puesta por ${c.updatedBy}` : 'Puesta desde la tablet'}${c.updatedAt ? ` · ${timeAgo(c.updatedAt)}` : ''}`}</span>
               <span>${icon('map', 'i-sm')} Mapa en directo ${c.mapOk === false ? 'sin posiciones' : 'activado'}</span>
-              <span class="${c.proxy ? '' : 'cx-warn'}">${icon('terminal', 'i-sm')} Comandos ${c.proxy ? 'por proxy con IP fija' : 'sin IP fija (ER:LC los rechaza)'}</span>
+              <span>${icon('terminal', 'i-sm')} Comandos ${c.proxy ? 'automáticos (proxy con IP fija)' : c.commands === 'manual' ? 'listos para copiar y pegar en el juego' : 'automáticos'}</span>
             </div>
             <div class="cx-item-actions">
               <button class="btn btn-sm" id="cx-test">${icon('refresh', 'i-sm')} Probar</button>
@@ -338,7 +476,9 @@ export async function connectView(el, _p, ctx) {
           ${[['users', 'Jugadores en directo', 'Quién está jugando, en qué equipo y con qué indicativo, con su nombre de rol.'],
              ['home', 'Tarjeta en Inicio', 'Todos ven cuánta gente hay, la cola y el código para entrar.'],
              ['shield', 'Ficha policial', 'La policía ve si alguien está jugando y con qué coche, y le puede escribir en el juego.'],
-             ['terminal', 'Consola y registros', 'Comandos (:h, :m, :pm...) y registros de entradas, muertes, comandos, llamadas al staff y baneos.']]
+             ['terminal', 'Consola y registros', 'Comandos (:h, :m, :pm...) y registros con buscador: entradas, muertes, comandos, llamadas al staff y baneos.'],
+             ['activity', 'Estadísticas', 'Gente en el servidor las últimas 24 horas, picos y las horas con más jugadores.'],
+             ['bell', 'Llamadas al staff', 'Cuando alguien pide un moderador en el juego, a los moderadores les salta un aviso (también en el móvil).']]
             .map(([ic, t, d]) => html`<div class="cx-feat"><span>${icon(ic)}</span><b>${t}</b><p>${d}</p></div>`)}
         </div>
       </div>`;
@@ -375,7 +515,7 @@ export async function connectView(el, _p, ctx) {
     const ping = el.querySelector('#cx-ping');
     ping?.addEventListener('click', async () => {
       ping.disabled = true;
-      try { await post('/erlc/connection/ping', {}); toast('Aviso enviado: míralo dentro del juego.', 'success', { iconName: 'megaphone' }); } catch (err) { toast(err.message, 'error'); }
+      try { const r = await post('/erlc/connection/ping', {}); afterCommand(r, 'El aviso de prueba', 'Aviso enviado: míralo dentro del juego.'); if (r.commands && r.commands !== c.commands) { c.commands = r.commands; draw(); } } catch (err) { toast(err.message, 'error'); }
       ping.disabled = false;
     });
     const editor = el.querySelector('#cx-editor');

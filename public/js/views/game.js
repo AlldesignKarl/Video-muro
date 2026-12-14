@@ -7,6 +7,7 @@ import { state, api, post } from '../api.js';
 export const DOWNLOAD = '/descargas/CastelldefelsRP-Boton.cmd';  // general, para compartir
 export const MY_DOWNLOAD = '/auth/boton';                         // personal, entra ya con tu cuenta
 import { html, icon, toast, timeAgo, confirmDialog } from '../ui.js';
+import { afterCommand } from './erlc.js';
 
 const TEAM_ICON = { Civilian: 'user', Police: 'shield', Sheriff: 'star', Fire: 'flame', DOT: 'wrench', Jail: 'lock' };
 const W = 420, H = 760;
@@ -219,7 +220,7 @@ export async function gameView(el, _p, ctx) {
   });
   el.querySelector('#gm-announce')?.addEventListener('click', async (e) => {
     const btn = e.currentTarget; btn.disabled = true;
-    try { await post('/erlc/command', { command: ':m PDA y Tablet de Castelldefels RP: descarga el boton en la web del servidor (Modo juego) y te sale encima del juego.' }); toast('Aviso enviado a todos en ER:LC.', 'success', { iconName: 'megaphone' }); }
+    try { afterCommand(await post('/erlc/command', { command: ':m PDA y Tablet de Castelldefels RP: descarga el boton en la web del servidor (Modo juego) y te sale encima del juego.' }), 'El aviso para todos', 'Aviso enviado a todos en ER:LC.'); }
     catch (err) { toast(err.message, 'error'); } finally { btn.disabled = false; }
   });
   el.querySelector('#gm-install')?.addEventListener('click', async () => {
