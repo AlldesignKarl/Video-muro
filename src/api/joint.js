@@ -225,7 +225,7 @@ async function gamePlace(u) {
  *  (menos quien lo escribe). Devuelve { status: 'sent'|'none'|'off'|'error', to, error? }. */
 async function radioToGame(u, msg) {
   if (!erlcConfigured()) return { status: 'off', to: 0, error: 'La tablet no está conectada a ER:LC.' };
-  if (commandMode() === 'manual') return { status: 'off', to: 0, error: 'Falta la IP fija para mandar al juego.' };
+  // Leer quién está en el juego funciona sin IP fija; solo mandar comandos la necesita.
   let players;
   try { players = (await liveMap()).players; } catch (e) { if (!(e instanceof ErlcError)) throw e; return { status: 'error', to: 0, error: e.message }; }
   const ch = RADIO_CHANNELS[msg.channel];
@@ -240,13 +240,17 @@ async function radioToGame(u, msg) {
     const cur = batches.at(-1);
     if (`:pm ${[...cur, n].join(',')} ${text}`.length > 300) { if (batches.length === 2) break; batches.push([n]); } else cur.push(n);
   }
+  const cmds = batches.filter((x) => x.length).map((b) => `:pm ${b.join(',')} ${text}`);
+  // Sin IP fija: el staff puede pegarlo a mano en el chat del juego.
+  const notSent = (error) => ({ status: 'off', to: 0, total: names.length, error, command: cmds[0] });
+  if (commandMode() === 'manual') return notSent('ER:LC no acepta todavía la IP de la tablet (falta activar la IP fija).');
   let to = 0;
-  for (const b of batches.filter((x) => x.length)) {
+  for (let i = 0; i < cmds.length; i++) {
     try {
-      const r = await runCommand(`:pm ${b.join(',')} ${text}`);
-      if (!r.sent) return to ? { status: 'sent', to } : { status: 'off', to: 0, error: r.relayError ? `QStash: ${r.relayError}` : 'ER:LC no acepta todavía la IP de la tablet.' };
-      to += b.length;
-    } catch (e) { if (!(e instanceof ErlcError)) throw e; return to ? { status: 'sent', to } : { status: 'error', to: 0, error: e.message }; }
+      const r = await runCommand(cmds[i]);
+      if (!r.sent) return to ? { status: 'sent', to, total: names.length } : notSent(r.relayError ? `QStash: ${r.relayError}` : 'ER:LC no acepta todavía la IP de la tablet (falta activar la IP fija).');
+      to += batches.filter((x) => x.length)[i].length;
+    } catch (e) { if (!(e instanceof ErlcError)) throw e; return to ? { status: 'sent', to, total: names.length } : { ...notSent(e.message), status: 'error' }; }
   }
   return { status: 'sent', to, total: names.length };
 }

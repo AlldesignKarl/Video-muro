@@ -203,7 +203,8 @@ export async function jointView(el, _p, ctx) {
     const ch = chat.channels[m.channel] || {};
     if (g.status === 'sent') return html`<span class="rd-dl ok" title="Mandado por privado (:pm) a los del equipo en el juego">${icon('gamepad', 'i-sm')} En el juego · ${plural(g.to, 'jugador', 'jugadores')}${g.total > g.to ? ` de ${g.total}` : ''}</span>`;
     if (g.status === 'none') return html`<span class="rd-dl">${icon('gamepad', 'i-sm')} Nadie de ${ch.name || 'ese canal'} en el juego</span>`;
-    return html`<span class="rd-dl bad" title="${g.error || ''}">${icon('alert', 'i-sm')} No ha llegado al juego${g.error ? html`: ${g.error}` : ''}</span>`;
+    const canPaste = g.command && (state.perms.admin || chat.creator);
+    return html`<span class="rd-dl bad" title="${g.error || ''}">${icon('alert', 'i-sm')} No ha llegado al juego${g.error ? html`: ${g.error}` : ''}</span>${canPaste ? html` <button type="button" class="btn btn-sm rd-paste" data-paste="${m.id}" title="Copia el comando :pm para pegarlo en el chat del juego con tu cuenta de staff">${icon('copy', 'i-sm')} Copiar para el juego</button>` : ''}`;
   };
   const messageHtml = (m, prev) => {
     const newDay = !prev || new Date(prev.createdAt).toDateString() !== new Date(m.createdAt).toDateString();
@@ -357,6 +358,9 @@ export async function jointView(el, _p, ctx) {
       chat.messages = [...older.messages, ...chat.messages]; chat.more = older.more;
       drawChat();
       const sc2 = el.querySelector('#radio-scroll'); sc2.scrollTop = sc2.scrollHeight - h;
+    });
+    el.querySelectorAll('[data-paste]').forEach((b) => {
+      b.onclick = () => { const m = chat.messages.find((x) => x.id === Number(b.dataset.paste)); if (m?.game?.command) manualCommand(m.game.command, 'El mensaje de radio'); };
     });
     el.querySelectorAll('[data-rdel]').forEach((b) => {
       b.onclick = async () => {
