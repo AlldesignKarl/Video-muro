@@ -356,10 +356,11 @@ const putSetting = (k, v, by = null) => {
   else db.prepare(`INSERT INTO app_settings (key, value, updated_at, updated_by) VALUES (?, ?, ?, ?)
     ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at, updated_by = excluded.updated_by`).run(k, String(v), Date.now(), by);
 };
-const RELAY_TOKEN = 'erlc_relay_token', RELAY_LAST = 'erlc_relay_last', RELAY_REFUSED = 'erlc_relay_refused_until', RELAY_SEEN = 'erlc_relay_seen';
+const RELAY_TOKEN = 'erlc_relay_token', RELAY_URL = 'erlc_relay_url', RELAY_LAST = 'erlc_relay_last', RELAY_REFUSED = 'erlc_relay_refused_until', RELAY_SEEN = 'erlc_relay_seen';
 const relayEnvToken = () => (env.QSTASH_TOKEN || '').trim();
 const relayToken = () => getSetting(RELAY_TOKEN) || relayEnvToken();
-const relayBase = () => (env.QSTASH_URL || 'https://qstash.upstash.io').replace(/\/+$/, '');
+const RELAY_URL_OK = /^https:\/\/qstash(-[a-z0-9-]+)?\.upstash\.io$/;
+const relayBase = () => (getSetting(RELAY_URL) || env.QSTASH_URL || 'https://qstash.upstash.io').replace(/\/+$/, '');
 export const relayOn = () => !commandProxyOn() && !!relayToken();
 const relayRefusedUntil = () => Number(getSetting(RELAY_REFUSED)) || 0;
 const relaySig = (token = relayToken()) => crypto.createHash('sha256').update(`crp-relay:${token}`).digest('hex').slice(0, 40);
@@ -382,23 +383,38 @@ export function relayInfo() {
   };
 }
 
-async function qstash(path, { method = 'GET', token = relayToken(), headers = {}, body } = {}) {
+async function qstash(path, { method = 'GET', token = relayToken(), headers = {}, body, base = relayBase() } = {}) {
   let res;
   try {
-    res = await fetch(`${relayBase()}${path}`, { method, headers: { Authorization: `Bearer ${token}`, ...headers }, body, signal: AbortSignal.timeout(7000) });
+    res = await fetch(`${base}${path}`, { method, headers: { Authorization: `Bearer ${token}`, ...headers }, body, signal: AbortSignal.timeout(7000) });
   } catch { throw new ErlcError('relay', 'No se puede contactar con QStash ahora mismo.'); }
   const text = await res.text();
-  if (res.status === 401 || res.status === 403) throw new ErlcError('relay_key', 'QStash no acepta ese token. Copia el «QSTASH_TOKEN» entero desde console.upstash.com/qstash.');
+  if (res.status === 401 || res.status === 403) throw new ErlcError('relay_key', 'QStash no acepta ese token. Pulsa el botón de copiar del recuadro «.env» de console.upstash.com/qstash y pégalo entero.');
   if (res.status === 429) throw new ErlcError('rate', 'Se han gastado los envíos gratis de QStash de hoy. Mañana vuelven.');
   if (!res.ok) throw new ErlcError('relay', `QStash ha dado un error (${res.status}).`);
   return jparse(text, text);
 }
 
-/** Comprueba y guarda (o borra con null) el token de QStash. */
-export async function setRelayToken(token, by) {
-  if (token == null) { putSetting(RELAY_TOKEN, null); putSetting(RELAY_REFUSED, null); putSetting(RELAY_LAST, null); return; }
-  await qstash('/v2/schedules', { token });
-  putSetting(RELAY_TOKEN, token, by); putSetting(RELAY_REFUSED, null); putSetting(RELAY_LAST, null);
+/** Saca token y dirección de lo pegado: el token solo o el bloque «.env» entero de Upstash. */
+export function parseRelayInput(raw) {
+  const s = String(raw || '').trim();
+  const pick = (k) => (s.match(new RegExp(`${k}\\s*=\\s*["']?([^"'\\s]+)`)) || [])[1] || null;
+  const token = /QSTASH_TOKEN/.test(s) ? pick('QSTASH_TOKEN') : s;
+  const url = (pick('QSTASH_URL') || '').replace(/\/+$/, '');
+  return { token: token || '', url: RELAY_URL_OK.test(url) ? url : null };
+}
+
+/** Comprueba y guarda (o borra con null) el token de QStash. Si no se sabe la región, se prueban las conocidas. */
+export async function setRelayToken(token, by, url = null) {
+  if (token == null) { [RELAY_TOKEN, RELAY_URL, RELAY_REFUSED, RELAY_LAST].forEach((k) => putSetting(k, null)); return; }
+  const def = (env.QSTASH_URL || 'https://qstash.upstash.io').replace(/\/+$/, '');
+  const bases = url ? [url] : [...new Set([def, 'https://qstash-eu-central-1.upstash.io', 'https://qstash-us-east-1.upstash.io'])];
+  let ok = null, keyErr = null, netErr = null;
+  for (const base of bases) {
+    try { await qstash('/v2/schedules', { token, base }); ok = base; break; } catch (e) { if (e.code === 'relay_key') keyErr ||= e; else netErr ||= e; }
+  }
+  if (!ok) throw keyErr || netErr;
+  putSetting(RELAY_TOKEN, token, by); putSetting(RELAY_URL, ok === def ? null : ok, by); putSetting(RELAY_REFUSED, null); putSetting(RELAY_LAST, null);
 }
 
 let ipsCache = null;

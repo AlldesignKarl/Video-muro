@@ -2067,6 +2067,7 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .
 .rl-steps a { color: #a5b4fc; font-weight: 600; }
 .rl-form { display: flex; gap: 8px; margin-top: 8px; }
 .rl-form .input { flex: 1; min-width: 0; }
+.rl-form .rl-ta { -webkit-text-security: disc; resize: none; min-height: 44px; font-size: 12px; }
 .rl-on { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 8px; font-size: 13.5px; color: #4ade80; }
 .rl-on b { color: var(--text); }
 .rl-ips { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 6px; }

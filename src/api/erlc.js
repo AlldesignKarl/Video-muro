@@ -7,7 +7,7 @@ import { avatarUrl, HttpError, asyncRoute, bad } from '../util.js';
 import { officerLabel, personSummary } from './common.js';
 import { syncWatch, recordPositions, trailOf, statsSeries } from './watch.js';
 import { sendTo, toPanic } from '../events.js';
-import { erlcConfigured, serverStatus, vehicles, logs, bans, runCommand, clean, health, ErlcError, teamOf, TEAMS, keyInfo, setPanelKey, testKey, liveMap, clearCache as _resetCache, mapMeta, commandProxyOn, commandMode, relayInfo, relayIps, setRelayToken } from '../erlc.js';
+import { erlcConfigured, serverStatus, vehicles, logs, bans, runCommand, clean, health, ErlcError, teamOf, TEAMS, keyInfo, setPanelKey, testKey, liveMap, clearCache as _resetCache, mapMeta, commandProxyOn, commandMode, relayInfo, relayIps, setRelayToken, parseRelayInput } from '../erlc.js';
 
 export const erlc = express.Router();
 erlc.use(requireAuth, requireRegistered);
@@ -297,10 +297,12 @@ erlc.get('/connection', mainOwnerOnly, async (req, res) => res.json({ ...(await 
 
 /** Token de Upstash QStash: con él los comandos salen desde IPs fijas (gratis). */
 erlc.post('/connection/relay', mainOwnerOnly, async (req, res) => {
-  const t = String(req.body?.token || '').trim();
+  const raw = String(req.body?.token || '').slice(0, 2000);
+  const { token: t, url } = parseRelayInput(raw);
   if (!t) throw new HttpError(400, 'Pega el token de QStash (QSTASH_TOKEN).');
+  if (/^\*+$/.test(t)) throw new HttpError(400, 'Se ha copiado con asteriscos: usa el botón de copiar del recuadro «.env» (el de los dos cuadrados).');
   if (t.length < 20 || t.length > 400 || /\s/.test(t)) throw new HttpError(400, 'Ese token no parece bueno: cópialo entero, sin espacios.');
-  try { await setRelayToken(t, req.user.id); } catch (e) { if (!(e instanceof ErlcError)) throw e; throw new HttpError(400, e.message); }
+  try { await setRelayToken(t, req.user.id, url); } catch (e) { if (!(e instanceof ErlcError)) throw e; throw new HttpError(400, e.message); }
   log(req.user, 'erlc_qstash', null, 'Token de QStash guardado');
   res.locals.saveNow = true;
   res.json({ ok: true, commands: commandMode(), relay: await relayState() });
