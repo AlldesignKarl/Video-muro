@@ -135,7 +135,11 @@ Menú → **Avisos al móvil** (o la app *Avisos* en Inicio): cada persona activ
 
 ER:LC solo acepta comandos (`:h`, `:pm`, `:kick`...) que lleguen desde una **IP de confianza**, y Vercel no tiene IP fija. Los comandos salen por un **proxy con IP fija** (por ejemplo [Fixie](https://usefixie.com)): pon su dirección en Vercel como `ERLC_PROXY_URL` (también valen `FIXIE_URL` o `QUOTAGUARDSTATIC_URL`) y sus IPs fijas en `api.erlc.gg/server-owners` como IP de confianza. Solo los comandos pasan por el proxy; el mapa y las consultas van directos. En **Conectar ER:LC** se ve si los comandos tienen proxy. La dirección del proxy nunca se enseña (lleva contraseña).
 
-**Sin proxy no falla nada:** si ER:LC rechaza la IP, la tablet da el comando listo para **copiar y pegar** en el chat del juego (ventana «Pégalo en el juego»), y durante 15 minutos ni lo intenta.
+**IP fija gratis con Upstash QStash (recomendado):** en **Conectar ER:LC** (solo el creador) se pega el `QSTASH_TOKEN` de [console.upstash.com/qstash](https://console.upstash.com/qstash) (gratis, 1.000 envíos al día; también vale `QSTASH_TOKEN` en Vercel). La tablet le pasa cada comando a QStash, que lo manda a ER:LC desde sus IPs fijas; esas IPs salen en la misma pantalla para añadirlas en `api.erlc.gg/server-owners` → IPs de confianza. QStash devuelve el resultado a `/api/erlc/relay-cb` (firmado con el token) y la pantalla enseña si ER:LC lo ha aceptado. Si ER:LC rechaza sus IPs, los comandos pasan a copiar y pegar 15 minutos. Sin reintentos: un comando nunca se ejecuta dos veces.
+
+**Radio al juego:** en el chat de la radio conjunta, el botón del mando manda también el mensaje al juego, por `:pm` a las unidades de servicio que están dentro del servidor.
+
+**Sin proxy ni QStash no falla nada:** si ER:LC rechaza la IP, la tablet da el comando listo para **copiar y pegar** en el chat del juego (ventana «Pégalo en el juego»), y durante 15 minutos ni lo intenta.
 
 **Conectar ER:LC** y **Discord** solo los ve el creador de la tablet (por su ID de Discord, en `src/config.js` → `creatorIds`); ni los dueños con control total ni los moderadores.
 

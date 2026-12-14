@@ -2,6 +2,7 @@
 import { state, api, post, del } from '../api.js';
 import { html, raw, esc, icon, toast, timeAgo, dateTime, emptyState, loading, confirmDialog } from '../ui.js';
 import { SERVICE_ICON, zoneBanner, zoneEnd, tabs, dutyPill } from './common.js';
+import { manualCommand } from './erlc.js';
 
 const COLOR = '#14b8a6';
 const STATUS = {
@@ -62,6 +63,7 @@ export async function jointView(el, _p, ctx) {
   let tab = new URLSearchParams(location.hash.split('?')[1] || '').get('tab') || sessionStorage.getItem('crp_joint_tab') || 'peticiones';
   let chat = null; // { messages, more, codes, units, erlc }
   let sendPlace = localStorage.getItem('crp_radio_place') === '1';
+  let sendGame = localStorage.getItem('crp_radio_game') === '1';
   const radioUnread = () => (chat?.messages || []).some((m) => m.id > Number(localStorage.getItem(RADIO_SEEN) || 0) && m.author.id !== state.me.id);
   const markRead = () => { const last = chat?.messages?.at(-1); if (last) localStorage.setItem(RADIO_SEEN, String(last.id)); };
   let filter = sessionStorage.getItem('crp_joint_f') || 'activas';
@@ -212,6 +214,7 @@ export async function jointView(el, _p, ctx) {
           </div>
           <form class="chat-compose" id="radio-form" autocomplete="off">
             ${chat.erlc ? html`<button type="button" class="icon-btn rc-place ${sendPlace ? 'on' : ''}" id="radio-place" title="${sendPlace ? 'Se añade tu ubicación del juego' : 'Añadir mi ubicación del juego'}" aria-pressed="${sendPlace}">${icon('pin')}</button>` : ''}
+            ${chat.erlc ? html`<button type="button" class="icon-btn rc-place rc-game ${sendGame ? 'on' : ''}" id="radio-game" title="${sendGame ? 'También llega al juego (privado a las unidades de servicio que están dentro)' : 'Mandarlo también al juego'}" aria-pressed="${sendGame}">${icon('gamepad')}</button>` : ''}
             <textarea class="input" name="body" rows="1" maxlength="500" placeholder="Habla por la radio… (Intro para enviar)">${draft}</textarea>
             <button type="submit" class="btn" style="background:${COLOR};border-color:${COLOR};color:#fff" title="Enviar">${icon('send')}</button>
           </form>
@@ -226,10 +229,13 @@ export async function jointView(el, _p, ctx) {
     const send = async (payload, btn) => {
       if (btn) btn.disabled = true;
       try {
-        const r = await post('/joint/chat', { ...payload, location: payload.location ?? sendPlace });
+        const r = await post('/joint/chat', { ...payload, location: payload.location ?? sendPlace, game: !!(chat.erlc && sendGame) });
         addMessage(r.message);
         if (r.duty) { state.me.duty = r.duty; document.querySelectorAll('.duty-switch [data-duty]').forEach((x) => x.classList.toggle('on', x.dataset.duty === r.duty)); }
         if (r.located === false) toast('No se ha encontrado tu posición en el juego: el mensaje ha salido sin ubicación.', 'info');
+        if (r.game?.manual) manualCommand(r.game.manual, 'El mensaje de radio para el juego');
+        else if (r.game?.error) toast(`No ha llegado al juego: ${r.game.error}`, 'info');
+        else if (r.game?.sent) toast(`También enviado al juego (${r.game.to} ${r.game.to === 1 ? 'unidad' : 'unidades'}).`, 'success', { iconName: 'gamepad' });
         return true;
       } catch (ex) { toast(ex.message, 'danger'); return false; }
       finally { if (btn) btn.disabled = false; }
@@ -238,12 +244,28 @@ export async function jointView(el, _p, ctx) {
       e.preventDefault();
       const body = ta.value.trim();
       if (!body) return;
-      if (await send({ body }, form.querySelector('[type=submit]'))) { ta.value = ''; ta.style.height = ''; el.querySelector('#radio-form textarea')?.focus(); }
+      // Se vacía antes de mandar (al llegar el mensaje se repinta y se conservaría el borrador);
+      // si falla, se devuelve el texto.
+      ta.value = ''; ta.style.height = '';
+      const sent = await send({ body }, form.querySelector('[type=submit]'));
+      const cur = el.querySelector('#radio-form textarea');
+      if (!sent && cur && !cur.value) cur.value = body;
+      cur?.focus();
     };
     ta.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); form.requestSubmit(); } });
     ta.addEventListener('input', () => { ta.style.height = 'auto'; ta.style.height = `${Math.min(140, ta.scrollHeight)}px`; });
-    el.querySelectorAll('[data-code]').forEach((b) => { b.onclick = () => send({ code: b.dataset.code, body: ta.value.trim() }, b).then((ok) => { if (ok) ta.value = ''; }); });
+    el.querySelectorAll('[data-code]').forEach((b) => { b.onclick = async () => {
+      const body = ta.value.trim(); ta.value = '';
+      const ok = await send({ code: b.dataset.code, body }, b);
+      const cur = el.querySelector('#radio-form textarea');
+      if (!ok && cur && !cur.value) cur.value = body;
+    }; });
     el.querySelector('#radio-place')?.addEventListener('click', () => { sendPlace = !sendPlace; localStorage.setItem('crp_radio_place', sendPlace ? '1' : '0'); drawChat(); });
+    el.querySelector('#radio-game')?.addEventListener('click', () => {
+      sendGame = !sendGame; localStorage.setItem('crp_radio_game', sendGame ? '1' : '0');
+      toast(sendGame ? 'Tus mensajes de radio llegarán también al juego, por privado a las unidades de servicio que estén dentro.' : 'Tus mensajes de radio ya no se mandan al juego.', 'info', { iconName: 'gamepad' });
+      drawChat();
+    });
     el.querySelector('#radio-more')?.addEventListener('click', async () => {
       const h = sc.scrollHeight;
       const older = await api(`/joint/chat?before=${chat.messages[0]?.id || ''}`);

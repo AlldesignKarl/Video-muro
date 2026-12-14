@@ -7,7 +7,7 @@ import { avatarUrl, HttpError, asyncRoute, bad } from '../util.js';
 import { officerLabel, personSummary } from './common.js';
 import { syncWatch, recordPositions, trailOf, statsSeries } from './watch.js';
 import { sendTo, toPanic } from '../events.js';
-import { erlcConfigured, serverStatus, vehicles, logs, bans, runCommand, clean, health, ErlcError, teamOf, TEAMS, keyInfo, setPanelKey, testKey, liveMap, clearCache as _resetCache, mapMeta, commandProxyOn, commandMode } from '../erlc.js';
+import { erlcConfigured, serverStatus, vehicles, logs, bans, runCommand, clean, health, ErlcError, teamOf, TEAMS, keyInfo, setPanelKey, testKey, liveMap, clearCache as _resetCache, mapMeta, commandProxyOn, commandMode, relayInfo, relayIps, setRelayToken } from '../erlc.js';
 
 export const erlc = express.Router();
 erlc.use(requireAuth, requireRegistered);
@@ -292,7 +292,26 @@ const connectionInfo = async (probe = true, fresh = false) => {
   return out;
 };
 
-erlc.get('/connection', mainOwnerOnly, async (req, res) => res.json({ ...(await connectionInfo(true, req.query.probe === '1')), proxy: commandProxyOn(), commands: commandMode() }));
+const relayState = async () => ({ ...relayInfo(), ips: await relayIps() });
+erlc.get('/connection', mainOwnerOnly, async (req, res) => res.json({ ...(await connectionInfo(true, req.query.probe === '1')), proxy: commandProxyOn(), commands: commandMode(), relay: await relayState() }));
+
+/** Token de Upstash QStash: con él los comandos salen desde IPs fijas (gratis). */
+erlc.post('/connection/relay', mainOwnerOnly, async (req, res) => {
+  const t = String(req.body?.token || '').trim();
+  if (!t) throw new HttpError(400, 'Pega el token de QStash (QSTASH_TOKEN).');
+  if (t.length < 20 || t.length > 400 || /\s/.test(t)) throw new HttpError(400, 'Ese token no parece bueno: cópialo entero, sin espacios.');
+  try { await setRelayToken(t, req.user.id); } catch (e) { if (!(e instanceof ErlcError)) throw e; throw new HttpError(400, e.message); }
+  log(req.user, 'erlc_qstash', null, 'Token de QStash guardado');
+  res.locals.saveNow = true;
+  res.json({ ok: true, commands: commandMode(), relay: await relayState() });
+});
+erlc.post('/connection/relay/delete', mainOwnerOnly, async (req, res) => {
+  if (relayInfo().source !== 'panel') throw new HttpError(400, 'No hay ningún token de QStash puesto desde la tablet.');
+  await setRelayToken(null);
+  log(req.user, 'erlc_qstash', null, 'Token de QStash quitado');
+  res.locals.saveNow = true;
+  res.json({ ok: true, commands: commandMode(), relay: await relayState() });
+});
 
 erlc.post('/connection', mainOwnerOnly, async (req, res) => {
   const k = String(req.body?.key || '').trim();
@@ -325,7 +344,7 @@ erlc.post('/connection/ping', mainOwnerOnly, async (req, res) => {
   try {
     const r = await runCommand(':h La tablet de Castelldefels RP está conectada al servidor.');
     log(req.user, 'erlc_comando', null, 'Aviso de prueba');
-    res.json({ ok: true, manual: r.sent ? null : r.command, commands: commandMode() });
+    res.json({ ok: true, manual: r.sent ? null : r.command, relay: !!r.relay, relayError: r.relayError || null, commands: commandMode() });
   } catch (e) { fail(res, e); }
 });
 

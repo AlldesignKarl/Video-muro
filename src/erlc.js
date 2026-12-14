@@ -5,11 +5,14 @@
 // Opcional: ERLC_API_BASE para cambiar la dirección de la API y ERLC_GLOBAL_KEY si tienes clave global.
 // ERLC_PROXY_URL (o FIXIE_URL / QUOTAGUARDSTATIC_URL): proxy con IP fija por el que salen los comandos.
 // ER:LC solo acepta comandos (:h, :pm, :kick...) desde una IP de confianza y Vercel no tiene IP fija.
+// Sin proxy, los comandos pueden salir por Upstash QStash (gratis, 1.000 al día): QStash los manda a
+// ER:LC desde sus IPs fijas. Su token se pega en «Conectar ER:LC» (o QSTASH_TOKEN en Vercel).
 //
 // La clave nunca sale del servidor: el navegador solo ve los datos ya preparados.
 // Todo va con caché corta para no pasarse de los límites de la API, y si ER:LC no responde
 // se sigue mostrando lo último que se supo (marcado como «sin conexión»).
 
+import crypto from 'node:crypto';
 import { db } from './db.js';
 
 const env = process.env;
@@ -81,7 +84,7 @@ const API_CODES = {
   2003: ['bad_key', 'ER:LC no acepta la clave global de la API.'], 2004: ['bad_key', 'ER:LC ha bloqueado esta clave del servidor. Genera una nueva.'],
   3001: ['invalid', 'ER:LC no entiende ese comando. Revisa cómo está escrito (ej: :h Hola a todos).'],
   3002: ['offline', 'El servidor de ER:LC está vacío o apagado: los comandos solo funcionan con alguien dentro.'],
-  4000: ['ip', 'ER:LC solo acepta comandos desde una IP de confianza y la tablet todavía no tiene el proxy con IP fija. El propietario tiene que ponerlo (ERLC_PROXY_URL en Vercel).'],
+  4000: ['ip', 'ER:LC solo acepta comandos desde una IP de confianza. El creador de la tablet puede poner la IP fija gratis (QStash) en «Conectar ER:LC».'],
   4001: ['rate', MESSAGES.rate],
   4002: ['refused', 'ER:LC no deja usar ese comando desde fuera del juego.'],
   4003: ['refused', 'ER:LC ha bloqueado el mensaje por su texto (palabras no permitidas o enlaces).'],
@@ -307,13 +310,25 @@ export async function runCommand(command) {
   const cmd = String(command || '').trim();
   if (!cmd.startsWith(':')) throw new ErlcError('invalid', 'Los comandos empiezan por «:» (ej: :h Hola a todos).');
   if (cmd.length > 300) throw new ErlcError('invalid', 'El comando es demasiado largo.');
-  if (!commandProxyOn() && Date.now() < directRefusedUntil) return { sent: false, command: cmd };
+  const relay = relayOn();
+  if (relay && Date.now() < relayRefusedUntil()) return { sent: false, command: cmd };
+  if (!commandProxyOn() && !relay && Date.now() < directRefusedUntil) return { sent: false, command: cmd };
   const wait = lastCommand + COMMAND_GAP - Date.now();
   if (wait > 0) {
     if (wait > 6000) throw new ErlcError('rate', MESSAGES.rate);
     await new Promise((r) => setTimeout(r, wait));
   }
   lastCommand = Date.now();
+  if (relay) {
+    if (!key()) throw new ErlcError('no_key', MESSAGES.no_key);
+    try { await relayCommand(cmd); } catch (e) {
+      // Si QStash falla, que no se pierda: se da para pegar en el juego.
+      if (e.code === 'relay' || e.code === 'relay_key' || e.code === 'rate') { console.warn(`QStash: ${e.message}`); return { sent: false, command: cmd, relayError: e.message }; }
+      throw e;
+    }
+    cache.delete('/server/players'); cache.delete('/server/commandlogs');
+    return { sent: true, command: cmd, relay: true };
+  }
   try {
     await call('/server/command', { method: 'POST', body: { command: cmd }, viaProxy: true });
   } catch (e) {
@@ -325,8 +340,117 @@ export async function runCommand(command) {
   cache.delete('/server/players'); cache.delete('/server/commandlogs');
   return { sent: true, command: cmd };
 }
-/** ¿Los comandos se mandan solos ahora mismo? 'proxy' | 'direct' | 'manual' (copiar y pegar). */
-export const commandMode = () => (commandProxyOn() ? 'proxy' : Date.now() < directRefusedUntil ? 'manual' : 'direct');
+/** ¿Los comandos se mandan solos ahora mismo? 'proxy' | 'relay' (QStash) | 'direct' | 'manual' (copiar y pegar). */
+export const commandMode = () => (commandProxyOn() ? 'proxy'
+  : relayOn() ? (Date.now() < relayRefusedUntil() ? 'manual' : 'relay')
+    : Date.now() < directRefusedUntil ? 'manual' : 'direct');
+
+/* ---------- Comandos por Upstash QStash (IP fija gratis) ----------
+   La tablet le pide a QStash que haga el POST a ER:LC; QStash lo hace desde sus IPs fijas, que el
+   dueño pone como IPs de confianza en ER:LC. Es asíncrono: QStash avisa del resultado en
+   /api/erlc/relay-cb (con una firma sacada del token). Si ER:LC lo rechaza por la IP, durante un
+   rato los comandos vuelven a darse para copiar y pegar, y la pantalla de conexión lo explica. */
+const getSetting = (k) => { try { return db.prepare('SELECT value FROM app_settings WHERE key = ?').get(k)?.value || ''; } catch { return ''; } };
+const putSetting = (k, v, by = null) => {
+  if (v == null) db.prepare('DELETE FROM app_settings WHERE key = ?').run(k);
+  else db.prepare(`INSERT INTO app_settings (key, value, updated_at, updated_by) VALUES (?, ?, ?, ?)
+    ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at, updated_by = excluded.updated_by`).run(k, String(v), Date.now(), by);
+};
+const RELAY_TOKEN = 'erlc_relay_token', RELAY_LAST = 'erlc_relay_last', RELAY_REFUSED = 'erlc_relay_refused_until', RELAY_SEEN = 'erlc_relay_seen';
+const relayEnvToken = () => (env.QSTASH_TOKEN || '').trim();
+const relayToken = () => getSetting(RELAY_TOKEN) || relayEnvToken();
+const relayBase = () => (env.QSTASH_URL || 'https://qstash.upstash.io').replace(/\/+$/, '');
+export const relayOn = () => !commandProxyOn() && !!relayToken();
+const relayRefusedUntil = () => Number(getSetting(RELAY_REFUSED)) || 0;
+const relaySig = (token = relayToken()) => crypto.createHash('sha256').update(`crp-relay:${token}`).digest('hex').slice(0, 40);
+export const relayCallbackOk = (t) => {
+  const token = relayToken();
+  if (!token || typeof t !== 'string') return false;
+  const a = Buffer.from(relaySig(token)), b = Buffer.from(t);
+  return a.length === b.length && crypto.timingSafeEqual(a, b);
+};
+const jparse = (v, d) => { try { return JSON.parse(v); } catch { return d; } };
+
+/** Estado para la pantalla de conexión (sin el token: solo de dónde sale y sus 4 últimas letras). */
+export function relayInfo() {
+  const panel = getSetting(RELAY_TOKEN);
+  const t = relayToken();
+  return {
+    on: relayOn(), source: panel ? 'panel' : relayEnvToken() ? 'env' : null, hint: t ? `••••${t.slice(-4)}` : null,
+    last: jparse(getSetting(RELAY_LAST), null), refusedUntil: relayRefusedUntil() > Date.now() ? relayRefusedUntil() : null,
+    seen: jparse(getSetting(RELAY_SEEN), []),
+  };
+}
+
+async function qstash(path, { method = 'GET', token = relayToken(), headers = {}, body } = {}) {
+  let res;
+  try {
+    res = await fetch(`${relayBase()}${path}`, { method, headers: { Authorization: `Bearer ${token}`, ...headers }, body, signal: AbortSignal.timeout(7000) });
+  } catch { throw new ErlcError('relay', 'No se puede contactar con QStash ahora mismo.'); }
+  const text = await res.text();
+  if (res.status === 401 || res.status === 403) throw new ErlcError('relay_key', 'QStash no acepta ese token. Copia el «QSTASH_TOKEN» entero desde console.upstash.com/qstash.');
+  if (res.status === 429) throw new ErlcError('rate', 'Se han gastado los envíos gratis de QStash de hoy. Mañana vuelven.');
+  if (!res.ok) throw new ErlcError('relay', `QStash ha dado un error (${res.status}).`);
+  return jparse(text, text);
+}
+
+/** Comprueba y guarda (o borra con null) el token de QStash. */
+export async function setRelayToken(token, by) {
+  if (token == null) { putSetting(RELAY_TOKEN, null); putSetting(RELAY_REFUSED, null); putSetting(RELAY_LAST, null); return; }
+  await qstash('/v2/schedules', { token });
+  putSetting(RELAY_TOKEN, token, by); putSetting(RELAY_REFUSED, null); putSetting(RELAY_LAST, null);
+}
+
+let ipsCache = null;
+/** IPs desde las que QStash manda las peticiones (lista oficial de Upstash, guardada 6 h). */
+export async function relayIps() {
+  if (ipsCache && Date.now() - ipsCache.at < 6 * 3600e3) return ipsCache.ips;
+  let ips = [];
+  try {
+    const r = await fetch(env.QSTASH_IPS_URL || 'https://api.upstash.com/v2/qstash/ipv4', { headers: { Accept: 'application/json' }, signal: AbortSignal.timeout(5000) });
+    const j = await r.json();
+    const list = Array.isArray(j) ? j : Array.isArray(j?.ipv4) ? j.ipv4 : Array.isArray(j?.addresses) ? j.addresses : [];
+    ips = [...new Set(list.map((x) => String(x).trim().replace(/\/32$/, '')).filter((x) => /^[0-9a-f.:/]+$/i.test(x)))].slice(0, 64);
+  } catch { /* se queda vacía: la pantalla enseña las vistas en los avisos */ }
+  ipsCache = { at: Date.now(), ips };
+  return ips;
+}
+
+async function relayCommand(cmd) {
+  const target = `${BASES()[baseIdx] || BASES()[0]}/server/command`;
+  const cb = `${env.CRP_RELAY_CALLBACK_BASE || env.CRP_BASE_URL || env.BASE_URL || ''}`.replace(/\/+$/, '');
+  const headers = {
+    'Content-Type': 'application/json', 'Upstash-Method': 'POST', 'Upstash-Retries': '0',
+    'Upstash-Forward-Server-Key': key(), 'Upstash-Forward-Accept': 'application/json',
+    ...(globalKey() ? { 'Upstash-Forward-Authorization': globalKey() } : {}),
+    ...(/^https?:\/\//.test(cb) ? { 'Upstash-Callback': `${cb}/api/erlc/relay-cb?t=${relaySig()}`, 'Upstash-Failure-Callback': `${cb}/api/erlc/relay-cb?t=${relaySig()}` } : {}),
+  };
+  await qstash(`/v2/publish/${target}`, { method: 'POST', headers, body: JSON.stringify({ command: cmd }) });
+}
+
+/** Lo que QStash cuenta de un comando (callback). Devuelve { ok, kind, message }. */
+export function relayResult(payload, fromIp) {
+  const status = Number(payload?.status) || 0;
+  let data = null;
+  try { const raw = Buffer.from(String(payload?.body || ''), 'base64').toString('utf8'); data = jparse(raw, raw); } catch { /* sin cuerpo */ }
+  const sent = jparse(Buffer.from(String(payload?.sourceBody || ''), 'base64').toString('utf8'), {})?.command || null;
+  let out;
+  if (status >= 200 && status < 300) { out = { ok: true }; putSetting(RELAY_REFUSED, null); }
+  else {
+    const ec = Number(data?.code);
+    const [kind, msg] = API_CODES[ec] || [status === 422 ? 'offline' : status === 429 ? 'rate' : 'down', data?.message ? `ER:LC: ${data.message}` : `ER:LC ha contestado con error ${status || 'sin respuesta'}.`];
+    const ipRefused = kind === 'ip' || (status === 403 && /allowlist|ip address/i.test(String(data?.message || data || '')));
+    out = { ok: false, kind: ipRefused ? 'ip' : kind, message: ipRefused ? 'ER:LC no acepta todavía las IPs de QStash: añádelas como IPs de confianza.' : msg };
+    if (ipRefused) putSetting(RELAY_REFUSED, Date.now() + MANUAL_MS);
+  }
+  putSetting(RELAY_LAST, JSON.stringify({ at: Date.now(), command: sent ? String(sent).slice(0, 120) : null, ...out }));
+  // IPs vistas de QStash (las de los avisos salen del mismo sitio): ayudan si la lista oficial no carga.
+  if (fromIp && /^[0-9a-f.:]{3,45}$/i.test(fromIp)) {
+    const seen = jparse(getSetting(RELAY_SEEN), []);
+    if (!seen.includes(fromIp)) putSetting(RELAY_SEEN, JSON.stringify([fromIp, ...seen].slice(0, 20)));
+  }
+  return out;
+}
 
 /* ---------- Mapa en directo (API v2) ----------
    Las imágenes oficiales del mapa están en api.erlc.gg/maps (una por estación, con o sin códigos
@@ -394,4 +518,4 @@ export function health() {
 export function clearCache() { cache.clear(); pauseUntil.clear(); }
 
 /** Solo para las pruebas. */
-export function _resetErlc() { cache.clear(); pauseUntil.clear(); blockedUntil = 0; lastCommand = 0; directRefusedUntil = 0; baseIdx = 0; lastOk = 0; lastError = null; }
+export function _resetErlc() { cache.clear(); pauseUntil.clear(); blockedUntil = 0; lastCommand = 0; directRefusedUntil = 0; ipsCache = null; baseIdx = 0; lastOk = 0; lastError = null; }

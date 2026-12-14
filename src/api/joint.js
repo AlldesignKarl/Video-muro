@@ -5,7 +5,7 @@ import { FACTIONS, SERVICES, JOINT_HELP } from '../config.js';
 import { db, q, rpName } from '../db.js';
 import { requireAuth, requireRegistered, requireJoint } from '../auth.js';
 import { toJoint, toZone, onlineIds } from '../events.js';
-import { erlcConfigured, liveMap } from '../erlc.js';
+import { erlcConfigured, liveMap, runCommand, clean, ErlcError } from '../erlc.js';
 import { unitOf } from './units.js';
 import { bad, HttpError, avatarUrl, str, text } from '../util.js';
 import { jobOf } from './common.js';
@@ -161,7 +161,31 @@ async function gamePlace(u) {
   } catch { return null; }
 }
 
-/** POST /joint/chat {body, code, location} -> mensaje a toda la radio. */
+/** Manda el mensaje de radio al juego: un :pm a las unidades de servicio que están dentro del
+ *  servidor (con su cuenta de Roblox vinculada en la tablet), menos quien lo escribe. */
+async function radioToGame(u, msg) {
+  if (!erlcConfigured()) return { error: 'La tablet no está conectada a ER:LC.' };
+  let players;
+  try { players = (await liveMap()).players; } catch (e) { if (!(e instanceof ErlcError)) throw e; return { error: e.message }; }
+  const facs = Object.entries(FACTIONS).filter(([, f]) => ['police', 'emergency', 'tow'].includes(f.zone)).map(([k]) => k);
+  const units = db.prepare(`SELECT id, roblox, roblox_id, duty_status FROM users WHERE registered = 1 AND banned = 0 AND roblox IS NOT NULL AND roblox != '' AND id != ? AND faction IN (${facs.map(() => '?').join(',')})`)
+    .all(u.id, ...facs).filter((x) => x.duty_status !== 'fuera');
+  const byId = new Map(units.filter((x) => x.roblox_id).map((x) => [String(x.roblox_id), x]));
+  const byName = new Map(units.map((x) => [x.roblox.toLowerCase(), x]));
+  const names = [...new Set(players.filter((p) => (p.robloxId && byId.has(String(p.robloxId))) || byName.has(p.name.toLowerCase())).map((p) => p.name))];
+  if (!names.length) return { to: 0, error: 'No hay ninguna unidad de servicio dentro del juego ahora mismo.' };
+  const what = [msg.code ? `${msg.code.key} ${msg.code.label}` : null, msg.body || null].filter(Boolean).join(' · ');
+  const text = clean(`[Radio] ${msg.author.short} ${msg.author.name}: ${what}${msg.location ? ` (${msg.location})` : ''}`, 180);
+  // El comando entero no puede pasar de 300 letras: si hay muchas unidades, a las primeras que quepan.
+  const to = [];
+  for (const n of names) { if (`:pm ${[...to, n].join(',')} ${text}`.length > 300) break; to.push(n); }
+  try {
+    const r = await runCommand(`:pm ${to.join(',')} ${text}`);
+    return r.sent ? { sent: true, to: to.length } : { manual: r.command, to: to.length };
+  } catch (e) { if (!(e instanceof ErlcError)) throw e; return { error: e.message, to: to.length }; }
+}
+
+/** POST /joint/chat {body, code, location, game} -> mensaje a toda la radio (y, si se pide, al juego). */
 joint.post('/chat', async (req, res, next) => {
   try {
     const u = req.user;
@@ -187,7 +211,8 @@ joint.post('/chat', async (req, res, next) => {
     }
     const msg = serializeRadio(db.prepare('SELECT * FROM radio_messages WHERE id = ?').get(Number(info.lastInsertRowid)));
     toJoint('radio:msg', { message: msg, duty });
-    res.json({ message: msg, duty, located: wantsPlace ? !!location : null });
+    const game = req.body?.game ? await radioToGame(u, msg) : null;
+    res.json({ message: msg, duty, located: wantsPlace ? !!location : null, game });
   } catch (e) { next(e); }
 });
 

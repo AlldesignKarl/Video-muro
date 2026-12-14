@@ -81,6 +81,16 @@ app.get('/api/erlc/map', async (req, _res, next) => {
   next();
 });
 app.use(['/api', '/auth'], persistence, loadUser);
+// Resultado de un comando mandado por Upstash QStash (IP fija). Sin sesión: lo firma el token.
+app.post('/api/erlc/relay-cb', express.text({ type: () => true, limit: '64kb' }), async (req, res) => {
+  const { relayCallbackOk, relayResult } = await import('./src/erlc.js');
+  if (!relayCallbackOk(req.query.t)) return res.status(403).json({ error: 'Firma no válida' });
+  const body = typeof req.body === 'string' ? (() => { try { return JSON.parse(req.body); } catch { return {}; } })() : (req.body || {});
+  const ip = String(req.headers['x-real-ip'] || req.headers['x-forwarded-for'] || '').split(',')[0].trim();
+  relayResult(body, process.env.VERCEL ? ip : null);
+  res.locals.saveNow = true;
+  res.json({ ok: true });
+});
 app.use(authRouter);
 app.use('/api', api);
 // En Vercel la carpeta public/ la sirve directamente su CDN.

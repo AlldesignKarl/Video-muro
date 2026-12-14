@@ -410,6 +410,75 @@ const STEPS = [
 export async function connectView(el, _p, ctx) {
   el.innerHTML = loading();
   let c = await api('/erlc/connection');
+  // IP fija gratis: los comandos salen por Upstash QStash desde sus IPs, que se añaden en ER:LC.
+  const relayCard = () => {
+    const r = c.relay || {};
+    const ips = r.ips?.length ? r.ips : (r.seen || []);
+    const refused = !!r.refusedUntil || (r.last && !r.last.ok && r.last.kind === 'ip');
+    const st = !r.on ? ['Sin poner', ''] : refused ? ['ER:LC rechaza las IPs', 'warn'] : r.last?.ok ? ['Funcionando', 'on'] : ['Puesto, falta probar', 'on'];
+    return html`<div class="card mt rl-card ${st[1]}">
+      <div class="card-head"><h2>${icon('globe')} IP fija gratis para los comandos</h2><span class="rl-state ${st[1]}">${st[0]}</span></div>
+      <p class="hint" style="margin-top:0">ER:LC solo acepta comandos (:h, :pm, :kick...) desde IPs de confianza y Vercel no tiene IP fija. Con <b>Upstash QStash</b> (gratis, sin tarjeta, 1.000 comandos al día) los comandos salen desde sus IPs fijas y la tablet los manda sola. Tu IP no se usa ni se ve en ningún sitio.</p>
+      <ol class="cx-steps rl-steps">
+        <li><span class="cx-n">1</span><div><b>${icon('user', 'i-sm')} Entra en Upstash</b><span>Abre <a href="https://console.upstash.com/qstash" target="_blank" rel="noopener">console.upstash.com/qstash</a> y entra con Google o GitHub (es un clic, no hay que rellenar nada).</span></div></li>
+        <li><span class="cx-n">2</span><div><b>${icon('key', 'i-sm')} Copia el token</b><span>En QStash, copia el <b>QSTASH_TOKEN</b> (botón de copiar al lado) y pégalo aquí abajo.</span>
+          ${r.on ? html`<div class="rl-on">${icon('check', 'i-sm')} Token puesto <b class="mono">${r.hint || '••••'}</b>${r.source === 'env' ? ' (desde Vercel)' : ''}
+              <button class="btn btn-sm btn-ghost" id="rl-edit">${icon('edit', 'i-sm')} Cambiar</button>${r.source === 'panel' ? html`<button class="btn btn-sm btn-ghost" id="rl-off">${icon('trash', 'i-sm')} Quitar</button>` : ''}</div>` : ''}
+          <form id="rl-form" class="rl-form" autocomplete="off" data-lpignore="true" ${r.on ? 'hidden' : ''}>
+            <input class="input mono cx-hidden" id="rl-token" type="text" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" data-lpignore="true" data-1p-ignore="true" data-bwignore="true" data-form-type="other" placeholder="Pega aquí el QSTASH_TOKEN" required>
+            <button class="btn btn-primary" id="rl-go">${icon('check', 'i-sm')} Guardar</button>
+          </form></div></li>
+        <li><span class="cx-n">3</span><div><b>${icon('shield', 'i-sm')} Añade estas IPs en ER:LC</b><span>En <a href="https://api.erlc.gg/server-owners" target="_blank" rel="noopener">api.erlc.gg/server-owners</a> → tu servidor → ajustes → <b>IPs de confianza</b>, añade cada una (comentario: «QStash tablet»).</span>
+          ${ips.length ? html`<div class="rl-ips">${ips.map((ip) => html`<button type="button" class="rl-ip mono" data-ipcopy="${ip}" title="Copiar">${ip} ${icon('copy', 'i-sm')}</button>`)}</div>
+            <button type="button" class="btn btn-sm btn-ghost" data-ipcopy="${ips.join('\n')}">${icon('copy', 'i-sm')} Copiar todas (${ips.length})</button>`
+            : html`<p class="hint">La lista sale aquí en cuanto pongas el token y pulses «Probar» (paso 4).</p>`}</div></li>
+        <li><span class="cx-n">4</span><div><b>${icon('megaphone', 'i-sm')} Prueba</b><span>Pulsa el botón: sale un aviso (:h) dentro del juego. Hace falta alguien en el servidor.</span>
+          <div class="btn-row mt-s"><button class="btn btn-sm" id="rl-test" ${!r.on || !c.connected ? 'disabled' : ''}>${icon('megaphone', 'i-sm')} Probar</button></div>
+          ${r.last ? html`<div class="rl-last ${r.last.ok ? 'ok' : 'bad'}">${icon(r.last.ok ? 'check' : 'alert', 'i-sm')} ${r.last.ok ? 'Último comando: ER:LC lo ha aceptado' : r.last.message} <span class="dim">· ${timeAgo(r.last.at)}</span></div>` : ''}
+          ${refused ? html`<p class="hint">Mientras tanto los comandos se dan para copiar y pegar. Cuando añadas las IPs, pulsa «Probar» otra vez.</p>` : ''}</div></li>
+      </ol>
+    </div>`;
+  };
+  const bindRelay = () => {
+    el.querySelectorAll('[data-ipcopy]').forEach((b) => { b.onclick = async () => { try { await navigator.clipboard.writeText(b.dataset.ipcopy); toast(b.dataset.ipcopy.includes('\n') ? 'IPs copiadas.' : `IP ${b.dataset.ipcopy} copiada.`, 'success'); } catch { toast(b.dataset.ipcopy, 'info'); } }; });
+    const f = el.querySelector('#rl-form');
+    if (!f) return;
+    el.querySelector('#rl-edit')?.addEventListener('click', () => { f.hidden = false; el.querySelector('#rl-token').focus(); });
+    f.onsubmit = async (e) => {
+      e.preventDefault();
+      const b = el.querySelector('#rl-go'); b.disabled = true;
+      try {
+        const r = await post('/erlc/connection/relay', { token: el.querySelector('#rl-token').value.trim() });
+        c.relay = r.relay; c.commands = r.commands;
+        toast('Token de QStash guardado. Ahora añade las IPs en ER:LC y pulsa «Probar».', 'success', { iconName: 'globe' });
+        draw();
+      } catch (err) { toast(err.message, 'error'); b.disabled = false; }
+    };
+    el.querySelector('#rl-off')?.addEventListener('click', async () => {
+      if (!await confirmDialog({ title: '¿Quitar QStash?', message: 'Los comandos volverán a darse para copiar y pegar en el juego.', confirmText: 'Quitar', danger: true })) return;
+      try { const r = await post('/erlc/connection/relay/delete', {}); c.relay = r.relay; c.commands = r.commands; toast('QStash quitado.', 'success'); draw(); } catch (err) { toast(err.message, 'error'); }
+    });
+    el.querySelector('#rl-test')?.addEventListener('click', (e) => sendPing(e.currentTarget));
+  };
+  // Aviso de prueba en el juego. Por QStash el resultado llega unos segundos después.
+  const sendPing = async (btn) => {
+    btn.disabled = true;
+    try {
+      const r = await post('/erlc/connection/ping', {});
+      if (r.relayError) toast(`QStash: ${r.relayError}`, 'error');
+      afterCommand(r, 'El aviso de prueba', r.relay ? 'Enviado por QStash: en unos segundos sale aquí si ER:LC lo ha aceptado.' : 'Aviso enviado: míralo dentro del juego.');
+      if (r.commands && r.commands !== c.commands) { c.commands = r.commands; draw(); }
+      if (r.relay) {
+        const before = c.relay?.last?.at || 0;
+        for (let i = 0; i < 6; i++) {
+          await new Promise((res) => setTimeout(res, 2500));
+          const n = await api('/erlc/connection').catch(() => null);
+          if (n && (n.relay?.last?.at || 0) > before) { c = { ...c, relay: n.relay, commands: n.commands }; draw(); toast(n.relay.last.ok ? '¡ER:LC ha aceptado el comando por QStash!' : n.relay.last.message, n.relay.last.ok ? 'success' : 'error'); return; }
+        }
+      }
+    } catch (err) { toast(err.message, 'error'); }
+    btn.disabled = false;
+  };
   const draw = () => {
     const live = c.connected && c.ok && c.server;
     el.innerHTML = html`
@@ -443,7 +512,7 @@ export async function connectView(el, _p, ctx) {
               <span>${icon('key', 'i-sm')} Clave <b class="mono">${c.hint || '••••'}</b></span>
               <span>${icon('user', 'i-sm')} ${c.source === 'env' ? 'Puesta en Vercel (ERLC_SERVER_KEY)' : `${c.updatedBy ? `Puesta por ${c.updatedBy}` : 'Puesta desde la tablet'}${c.updatedAt ? ` · ${timeAgo(c.updatedAt)}` : ''}`}</span>
               <span>${icon('map', 'i-sm')} Mapa en directo ${c.mapOk === false ? 'sin posiciones' : 'activado'}</span>
-              <span>${icon('terminal', 'i-sm')} Comandos ${c.proxy ? 'automáticos (proxy con IP fija)' : c.commands === 'manual' ? 'listos para copiar y pegar en el juego' : 'automáticos'}</span>
+              <span>${icon('terminal', 'i-sm')} Comandos ${c.proxy ? 'automáticos (proxy con IP fija)' : c.commands === 'relay' ? 'automáticos (QStash, IP fija)' : c.commands === 'manual' ? 'listos para copiar y pegar en el juego' : 'automáticos'}</span>
             </div>
             <div class="cx-item-actions">
               <button class="btn btn-sm" id="cx-test">${icon('refresh', 'i-sm')} Probar</button>
@@ -469,6 +538,8 @@ export async function connectView(el, _p, ctx) {
           <div class="cx-safe">${icon('shield')}<div><b>Tu clave está a salvo</b><span>Se guarda en el servidor de la tablet y nunca llega al navegador de nadie, ni siquiera al tuyo. No la pegues en Discord ni se la pases a nadie: quien la tenga puede mandar comandos a tu servidor.</span></div></div>
         </div>
       </div>
+
+      ${c.proxy ? '' : relayCard()}
 
       <div class="card mt">
         <div class="card-head"><h2>${icon('sparkles')} Qué hace la tablet con tu servidor</h2></div>
@@ -512,12 +583,8 @@ export async function connectView(el, _p, ctx) {
       draw();
       toast(c.ok ? `ER:LC responde bien${c.mapOk === false ? ', pero sin posiciones para el mapa' : ' y el mapa recibe posiciones'}.` : (c.error || 'ER:LC no responde.'), c.ok ? 'success' : 'error');
     });
-    const ping = el.querySelector('#cx-ping');
-    ping?.addEventListener('click', async () => {
-      ping.disabled = true;
-      try { const r = await post('/erlc/connection/ping', {}); afterCommand(r, 'El aviso de prueba', 'Aviso enviado: míralo dentro del juego.'); if (r.commands && r.commands !== c.commands) { c.commands = r.commands; draw(); } } catch (err) { toast(err.message, 'error'); }
-      ping.disabled = false;
-    });
+    el.querySelector('#cx-ping')?.addEventListener('click', (e) => sendPing(e.currentTarget));
+    bindRelay();
     const editor = el.querySelector('#cx-editor');
     el.querySelector('#cx-edit')?.addEventListener('click', () => { editor.hidden = false; keyInput.focus(); });
     el.querySelector('#cx-cancel')?.addEventListener('click', () => { form.reset(); msg.innerHTML = ''; editor.hidden = true; });
