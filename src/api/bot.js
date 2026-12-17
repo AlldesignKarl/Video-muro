@@ -9,6 +9,7 @@ import { HttpError, asyncRoute, bad, str, text } from '../util.js';
 import { toCreator } from '../events.js';
 import { announceDni } from '../discord.js';
 import { readDniForm, issueDni } from './citizen.js';
+import { botLinkState } from './botlink.js';
 
 const KEEP_EVENTS = 300;
 const MAX_KEYS = 10;
@@ -28,7 +29,7 @@ const serializeEvent = (e) => ({
   user: e.user_id ? (() => { const u = q.user(e.user_id); return u ? { id: u.id, dni: u.dni, name: [u.first_name, u.last_name1, u.last_name2].filter(Boolean).join(' ') || u.display_name || u.username } : null; })() : null,
   data: jparse(e.data), createdAt: e.created_at,
 });
-function addEvent({ key, kind, status, title, detail = null, userId = null, data = null }) {
+export function addEvent({ key, kind, status, title, detail = null, userId = null, data = null }) {
   const info = db.prepare('INSERT INTO bot_events (key_name, kind, status, title, detail, user_id, data, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
     .run(key?.name || null, kind, status, String(title).slice(0, 140), detail ? String(detail).slice(0, 600) : null, userId, data ? JSON.stringify(data).slice(0, 4000) : null, Date.now());
   db.prepare(`DELETE FROM bot_events WHERE id NOT IN (SELECT id FROM bot_events ORDER BY id DESC LIMIT ${KEEP_EVENTS})`).run();
@@ -48,7 +49,7 @@ const baseUrl = (req) => `${(settings.baseUrl || `${req.protocol}://${req.get('h
 botAdmin.get('/', (req, res) => {
   const before = Number(req.query.before) || null;
   const rows = db.prepare(`SELECT * FROM bot_events ${before ? 'WHERE id < ?' : ''} ORDER BY id DESC LIMIT 60`).all(...(before ? [before] : []));
-  res.json({ keys: keysOf(), events: rows.map(serializeEvent), more: rows.length === 60, base: baseUrl(req) });
+  res.json({ keys: keysOf(), events: rows.map(serializeEvent), more: rows.length === 60, base: baseUrl(req), official: botLinkState() });
 });
 
 botAdmin.post('/keys', (req, res) => {

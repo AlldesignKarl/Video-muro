@@ -41,7 +41,7 @@ else await interaction.reply({ content: data.error, ephemeral: true });`;
 
 export async function botView(el, _p, ctx) {
   el.innerHTML = loading();
-  let d = await api('/bot');
+  let d = await api('/botpanel');
   let filter = 'todo';
 
   const eventHtml = (e) => {
@@ -64,8 +64,15 @@ export async function botView(el, _p, ctx) {
       ${zoneBanner({ color: COLOR, iconName: 'discord', title: 'Bot de Discord', subtitle: 'Solo lo ves tú. Crea una clave, ponla en tu bot y lo que haga en Discord (DNI, avisos…) llega aquí y a la tablet.', end: html`<span class="pill pill-gold">${icon('crown', 'i-sm')} Solo el creador</span>` })}
       <div class="grid bt-grid">
         <div>
-          <div class="card" style="--c:${COLOR}">
-            <div class="card-head"><h2>${icon('key')} Claves del bot</h2><span class="card-sub">${d.keys.length} ${d.keys.length === 1 ? 'clave' : 'claves'}</span></div>
+          <div class="card bt-official" style="--c:${COLOR}">
+            <div class="card-head"><h2>${icon('discord')} Tu bot de Castelldefels RP</h2>${d.official?.connected ? html`<span class="pill pill-ok">Conectado</span>` : html`<span class="pill pill-warn">Sin clave</span>`}</div>
+            <p class="hint" style="margin-top:0">El bot que hace los DNI con <b>/dni crear</b>. Su clave se crea en <b>Administración → Discord</b> y se pega en el panel del bot. Cada DNI que mande sale en el canal de aquí al lado.</p>
+            ${d.official?.connected ? html`<p class="hint">Clave <span class="mono">crp_••••${d.official.hint || ''}</span>${d.official.source === 'env' ? ' (puesta en Vercel)' : ''}${d.official.last ? html` · última vez ${timeAgo(d.official.last.at)}: ${d.official.last.creado || 0} creados, ${d.official.last.actualizado || 0} completados${d.official.last.error ? `, ${d.official.last.error} con error` : ''}` : ' · todavía no ha mandado nada'}</p>` : ''}
+            <button class="btn btn-sm" data-go="admin/discord">${icon('key', 'i-sm')} ${d.official?.connected ? 'Cambiar su clave' : 'Crear su clave'}</button>
+          </div>
+
+          <div class="card mt" style="--c:${COLOR}">
+            <div class="card-head"><h2>${icon('key')} Claves para otros bots (API)</h2><span class="card-sub">${d.keys.length} ${d.keys.length === 1 ? 'clave' : 'claves'}</span></div>
             <form class="bt-new" id="bt-new" autocomplete="off">
               <input class="input" name="name" maxlength="40" placeholder="Nombre (ej: Bot DNI)">
               <button class="btn btn-primary">${icon('plus', 'i-sm')} Crear clave</button>
@@ -74,7 +81,7 @@ export async function botView(el, _p, ctx) {
                 <div class="grow" style="min-width:0"><b>${k.name}</b><span class="mono dim">${k.hint}</span>
                   <small class="dim">Creada ${timeAgo(k.createdAt)} · ${k.lastUsedAt ? `usada ${timeAgo(k.lastUsedAt)} (${k.uses} ${k.uses === 1 ? 'vez' : 'veces'})` : 'sin usar todavía'}</small></div>
                 <button class="btn btn-sm btn-ghost" data-kdel="${k.id}" title="Borrar: el bot que la use deja de poder entrar">${icon('trash', 'i-sm')} Borrar</button>
-              </div>`) : html`<p class="hint">Todavía no hay ninguna clave. Crea una y pégala en tu bot.</p>`}</div>
+              </div>`) : html`<p class="hint">Para cualquier otro bot o programa que quieras conectar. Crea una clave y pégala en él.</p>`}</div>
             <p class="hint">La clave entera solo se ve al crearla: la tablet guarda una huella, no la clave. Si la pierdes o alguien la ve, bórrala y crea otra.</p>
           </div>
 
@@ -142,22 +149,22 @@ export async function botView(el, _p, ctx) {
       e.preventDefault();
       const btn = e.target.querySelector('button'); btn.disabled = true;
       try {
-        const r = await post('/bot/keys', { name: e.target.name.value.trim() || 'Bot de Discord' });
+        const r = await post('/botpanel/keys', { name: e.target.name.value.trim() || 'Bot de Discord' });
         d.keys = r.keys; draw(); showKey(r.key);
       } catch (ex) { toast(ex.message, 'danger'); btn.disabled = false; }
     };
     el.querySelectorAll('[data-kdel]').forEach((b) => {
       b.onclick = async () => {
         if (!await confirmDialog({ title: '¿Borrar la clave?', message: 'El bot que la use dejará de poder mandar nada a la tablet.', confirmText: 'Borrar', danger: true, iconName: 'key' })) return;
-        try { d.keys = (await post(`/bot/keys/${b.dataset.kdel}/delete`, {})).keys; draw(); toast('Clave borrada.', 'success'); } catch (ex) { toast(ex.message, 'danger'); }
+        try { d.keys = (await post(`/botpanel/keys/${b.dataset.kdel}/delete`, {})).keys; draw(); toast('Clave borrada.', 'success'); } catch (ex) { toast(ex.message, 'danger'); }
       };
     });
     el.querySelector('#bt-clear')?.addEventListener('click', async () => {
       if (!await confirmDialog({ title: '¿Vaciar el canal?', message: 'Se borra el historial de lo recibido. Los DNI ya creados se quedan.', confirmText: 'Vaciar', danger: true })) return;
-      try { await post('/bot/events/clear', {}); d.events = []; d.more = false; draw(); } catch (ex) { toast(ex.message, 'danger'); }
+      try { await post('/botpanel/events/clear', {}); d.events = []; d.more = false; draw(); } catch (ex) { toast(ex.message, 'danger'); }
     });
     el.querySelector('#bt-more')?.addEventListener('click', async () => {
-      const r = await api(`/bot?before=${d.events.at(-1)?.id || ''}`);
+      const r = await api(`/botpanel?before=${d.events.at(-1)?.id || ''}`);
       d.events = [...d.events, ...r.events]; d.more = r.more; draw();
     });
   };
