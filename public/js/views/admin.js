@@ -488,9 +488,8 @@ export async function logsView(el, _p, ctx) {
 export async function discordView(el, _p, ctx) {
   el.innerHTML = loading();
   let st = await api('/admin/discord');
-  // Bot de Discord de Castelldefels RP (los DNI del bot llegan a la tablet). newKey: la clave recién generada (solo se ve una vez)
+  // Bot de Discord de Castelldefels RP: su clave se gestiona en la pantalla «Bot de Discord».
   let bot = await api('/admin/discord/bot').catch(() => null);
-  let newKey = null;
   const editing = { dni: false, pj: false, armas: false };
   const naming = { dni: false, pj: false, armas: false };
   // Cada tipo de aviso va a su canal: 'dni' (DNI nuevos), 'pj' (personajes dados por la moderación;
@@ -550,23 +549,11 @@ export async function discordView(el, _p, ctx) {
   };
   const botCard = () => {
     if (!bot) return '';
-    const last = bot.last ? `Último envío ${timeAgo(bot.last.at)}: ${bot.last.creado || 0} DNI nuevos, ${bot.last.actualizado || 0} completados, ${bot.last['ya-tenia'] || 0} ya los tenían.` : 'Aún no ha llegado ningún DNI del bot.';
-    return html`<div class="card" style="--c:#22c55e">
-      <div class="card-head"><h2>${icon('key')} Bot de Discord (DNI)</h2><span class="pill ${bot.connected ? 'pill-ok' : ''}">${bot.connected ? 'Conectado' : 'Sin conectar'}</span></div>
-      <p class="muted" style="margin-top:0">Cuando alguien se hace el DNI con el bot de Discord (<b>/dni crear</b>), le llega aquí: al entrar en la tablet con Discord ya lo tiene, con el mismo número. Si ya tenía un DNI completo en la tablet, no se toca.</p>
-      ${newKey ? html`
-        <div class="form-info">${icon('warning')} Copia estos dos datos y pégalos en el panel del bot → <b>PDA</b>. La clave solo se enseña ahora.</div>
-        <label class="field"><span>Dirección de la tablet</span><div class="btn-row" style="margin:0"><input class="input grow" readonly value="${bot.url}"><button class="btn" data-copy="${bot.url}">${icon('copy')} Copiar</button></div></label>
-        <label class="field"><span>Clave del bot</span><div class="btn-row" style="margin:0"><input class="input grow" readonly value="${newKey}"><button class="btn btn-primary" data-copy="${newKey}">${icon('copy')} Copiar</button></div></label>`
-      : bot.connected ? html`
-        <div class="form-info">${icon('check')} Clave activa (acaba en <code>${bot.hint || '····'}</code>)${bot.source === 'env' ? ' · puesta en Vercel' : ''}. ${last}</div>` : ''}
-      ${!newKey ? html`<p class="hint">${!bot.seen ? '⚠️ El bot todavía no ha llamado nunca a la tablet: en el panel del bot (PDA) pon la dirección y la clave, activa el interruptor, guarda y pulsa «Probar conexión».'
-        : bot.seen.status === 200 ? `✅ Última llamada del bot ${timeAgo(bot.seen.at)}: clave correcta.`
-        : bot.seen.status === 401 ? `❌ El bot llamó ${timeAgo(bot.seen.at)} con una clave que no vale: genera otra y pégala entera en el panel del bot.` : `Última llamada del bot ${timeAgo(bot.seen.at)}.`}</p>` : ''}
-      ${bot.source !== 'env' ? html`<div class="btn-row mt">
-        <button class="btn ${bot.connected ? '' : 'btn-primary'}" data-bot-gen>${icon(bot.connected ? 'refresh' : 'key')} ${bot.connected ? 'Generar otra clave' : 'Generar clave para el bot'}</button>
-        ${bot.connected ? html`<button class="btn btn-danger" data-bot-off>${icon('x')} Desconectar</button>` : ''}
-      </div>` : ''}
+    const ok = bot.connected && bot.seen?.status === 200;
+    return html`<div class="card" style="--c:#5865f2">
+      <div class="card-head"><h2>${icon('key')} Bot de Discord (DNI)</h2><span class="pill ${ok ? 'pill-ok' : 'pill-warn'}">${ok ? 'Conectado' : bot.connected ? 'Esperando al bot' : 'Sin clave'}</span></div>
+      <p class="muted" style="margin-top:0">La clave que une la tablet con el panel del bot está en <b>Bot de Discord</b>. Estos canales de aquí son otra cosa: son los avisos que la tablet publica en Discord.</p>
+      <div class="btn-row mt"><button class="btn btn-primary" data-go="bot">${icon('discord')} Ir a Bot de Discord</button></div>
     </div>`;
   };
   const draw = () => {
@@ -594,17 +581,6 @@ export async function discordView(el, _p, ctx) {
         try { await navigator.clipboard.writeText(b.dataset.copy); toast('Copiado.', 'success'); } catch { toast('No se pudo copiar: selecciónalo y cópialo a mano.', 'danger'); }
       };
     });
-    const gen = el.querySelector('[data-bot-gen]');
-    if (gen) gen.onclick = async () => {
-      if (bot.connected && !await confirmDialog({ title: 'Generar otra clave', message: 'La clave de ahora dejará de valer: tendrás que pegar la nueva en el panel del bot.', confirmText: 'Generar', iconName: 'key' })) return;
-      gen.disabled = true;
-      try { const r = await post('/admin/discord/bot', {}); newKey = r.key; bot = r; toast('Clave generada: cópiala en el panel del bot.', 'success'); draw(); } catch (ex) { toast(ex.message, 'danger'); gen.disabled = false; }
-    };
-    const off = el.querySelector('[data-bot-off]');
-    if (off) off.onclick = async () => {
-      if (!await confirmDialog({ title: 'Desconectar el bot', message: 'Los DNI que se hagan con el bot dejarán de llegar a la tablet. Los que ya llegaron se quedan.', confirmText: 'Desconectar', danger: true, iconName: 'key' })) return;
-      try { bot = await del('/admin/discord/bot'); newKey = null; toast('Bot desconectado.', 'success'); draw(); } catch (ex) { toast(ex.message, 'danger'); }
-    };
     el.querySelectorAll('[data-form]').forEach((form) => {
       const kind = form.dataset.form;
       form.onsubmit = async (e) => {

@@ -7,9 +7,9 @@ import { settings, SERVER_NAME } from '../config.js';
 import { requireAuth } from '../auth.js';
 import { HttpError, asyncRoute, bad, str, text } from '../util.js';
 import { toCreator } from '../events.js';
-import { announceDni } from '../discord.js';
+import { announceDni, setSetting } from '../discord.js';
 import { readDniForm, issueDni } from './citizen.js';
-import { botLinkState } from './botlink.js';
+import { botLinkState, newBotLinkKey, removeBotLinkKey } from './botlink.js';
 
 const KEEP_EVENTS = 300;
 const MAX_KEYS = 10;
@@ -49,7 +49,26 @@ const baseUrl = (req) => `${(settings.baseUrl || `${req.protocol}://${req.get('h
 botAdmin.get('/', (req, res) => {
   const before = Number(req.query.before) || null;
   const rows = db.prepare(`SELECT * FROM bot_events ${before ? 'WHERE id < ?' : ''} ORDER BY id DESC LIMIT 60`).all(...(before ? [before] : []));
-  res.json({ keys: keysOf(), events: rows.map(serializeEvent), more: rows.length === 60, base: baseUrl(req), official: botLinkState() });
+  res.json({ keys: keysOf(), events: rows.map(serializeEvent), more: rows.length === 60, base: baseUrl(req), origin: origin(req), official: botLinkState() });
+});
+
+/* ---------- La clave (una sola) que une la tablet con el panel del bot ---------- */
+const origin = (req) => (settings.baseUrl || `${req.protocol}://${req.get('host')}`).replace(/\/+$/, '');
+botAdmin.post('/link', (req, res) => {
+  if (botLinkState().source === 'env') throw bad('La clave está puesta en Vercel (BOT_LINK_KEY): cámbiala allí.');
+  const key = newBotLinkKey(req.user.id);
+  setSetting('botlink_seen', null, req.user.id); // con la clave nueva, se espera a que el bot vuelva a llamar
+  log(req.user, 'discord_conectado', null, 'Bot de Discord (clave nueva)');
+  res.locals.saveNow = true;
+  res.json({ key, origin: origin(req), official: botLinkState() });
+});
+botAdmin.post('/link/delete', (req, res) => {
+  if (botLinkState().source === 'env') throw bad('La clave está puesta en Vercel (BOT_LINK_KEY): quítala allí.');
+  removeBotLinkKey(req.user.id);
+  setSetting('botlink_seen', null, req.user.id);
+  log(req.user, 'discord_desconectado', null, 'Bot de Discord');
+  res.locals.saveNow = true;
+  res.json({ official: botLinkState() });
 });
 
 botAdmin.post('/keys', (req, res) => {
