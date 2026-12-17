@@ -71,6 +71,8 @@ export const botlink = express.Router();
 // Cada vez que el bot llama a la tablet se apunta (para saber si está conectado y con qué clave).
 const SEEN_KEY = 'botlink_seen';
 function seen(req, res, status) {
+  // Sin clave = alguien abriendo la dirección en el navegador, no el bot: no se apunta.
+  if (!String(req.get('authorization') || '').trim()) return;
   const now = Date.now();
   let prev = null;
   try { prev = JSON.parse(getSetting(SEEN_KEY) || 'null'); } catch { /* nada */ }
