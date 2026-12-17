@@ -560,6 +560,9 @@ export async function discordView(el, _p, ctx) {
         <label class="field"><span>Clave del bot</span><div class="btn-row" style="margin:0"><input class="input grow" readonly value="${newKey}"><button class="btn btn-primary" data-copy="${newKey}">${icon('copy')} Copiar</button></div></label>`
       : bot.connected ? html`
         <div class="form-info">${icon('check')} Clave activa (acaba en <code>${bot.hint || '····'}</code>)${bot.source === 'env' ? ' · puesta en Vercel' : ''}. ${last}</div>` : ''}
+      ${!newKey ? html`<p class="hint">${!bot.seen ? '⚠️ El bot todavía no ha llamado nunca a la tablet: en el panel del bot (PDA) pon la dirección y la clave, activa el interruptor, guarda y pulsa «Probar conexión».'
+        : bot.seen.status === 200 ? `✅ Última llamada del bot ${timeAgo(bot.seen.at)}: clave correcta.`
+        : bot.seen.status === 401 ? `❌ El bot llamó ${timeAgo(bot.seen.at)} con una clave que no vale: genera otra y pégala entera en el panel del bot.` : `Última llamada del bot ${timeAgo(bot.seen.at)}.`}</p>` : ''}
       ${bot.source !== 'env' ? html`<div class="btn-row mt">
         <button class="btn ${bot.connected ? '' : 'btn-primary'}" data-bot-gen>${icon(bot.connected ? 'refresh' : 'key')} ${bot.connected ? 'Generar otra clave' : 'Generar clave para el bot'}</button>
         ${bot.connected ? html`<button class="btn btn-danger" data-bot-off>${icon('x')} Desconectar</button>` : ''}

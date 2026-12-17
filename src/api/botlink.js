@@ -11,6 +11,8 @@ import { getSetting, setSetting } from '../discord.js';
 import { generateDni, generateSoporte, generateCan, generateEquipo, generateIban } from '../util.js';
 import { addEvent } from './bot.js';
 
+// En el «Canal del bot» del creador sale como este nombre.
+const OFFICIAL = { name: 'Bot de Castelldefels RP' };
 const HASH_KEY = 'botlink_key_hash';
 const HINT_KEY = 'botlink_key_hint';
 const LAST_KEY = 'botlink_last';
@@ -24,9 +26,10 @@ const envKey = () => (process.env.BOT_LINK_KEY || '').trim();
 
 export function botLinkState() {
   const last = (() => { try { return JSON.parse(getSetting(LAST_KEY) || 'null'); } catch { return null; } })();
-  if (envKey()) return { connected: true, source: 'env', hint: envKey().slice(-4), last };
+  const seenNow = (() => { try { return JSON.parse(getSetting('botlink_seen') || 'null'); } catch { return null; } })();
+  if (envKey()) return { connected: true, source: 'env', hint: envKey().slice(-4), last, seen: seenNow };
   const hash = getSetting(HASH_KEY);
-  return { connected: !!hash, source: hash ? 'panel' : null, hint: getSetting(HINT_KEY) || null, last };
+  return { connected: !!hash, source: hash ? 'panel' : null, hint: getSetting(HINT_KEY) || null, last, seen: seenNow };
 }
 
 /** Genera una clave nueva (la anterior deja de valer). Devuelve la clave: solo se enseña esta vez. */
@@ -64,12 +67,28 @@ function limited(req) {
 }
 
 export const botlink = express.Router();
-// En el «Canal del bot» del creador sale como este nombre.
-const OFFICIAL = { name: 'Bot de Castelldefels RP' };
+
+// Cada vez que el bot llama a la tablet se apunta (para saber si está conectado y con qué clave).
+const SEEN_KEY = 'botlink_seen';
+function seen(req, res, status) {
+  const now = Date.now();
+  let prev = null;
+  try { prev = JSON.parse(getSetting(SEEN_KEY) || 'null'); } catch { /* nada */ }
+  console.log(`[bot] ${req.method} /api/bot${req.path} -> ${status}`);
+  setSetting(SEEN_KEY, JSON.stringify({ at: now, path: req.path, method: req.method, status }), null);
+  res.locals.saveNow = true;
+  // Al canal del creador: las claves malas como mucho una vez por minuto.
+  if (status === 401 && !(prev?.status === 401 && now - prev.at < 60000)) {
+    addEvent({ key: OFFICIAL, kind: 'test', status: 'error', title: 'El bot ha llamado con una clave que no vale',
+      detail: getSetting(HASH_KEY) || envKey() ? 'La clave pegada en el panel del bot no es la de la tablet. Genera otra en Administración → Discord y pégala entera en el panel del bot (PDA).' : 'La tablet aún no tiene clave del bot: genérala en Administración → Discord y pégala en el panel del bot (PDA).' });
+  }
+}
+export const botLinkSeen = () => { try { return JSON.parse(getSetting(SEEN_KEY) || 'null'); } catch { return null; } };
 
 botlink.use((req, res, next) => {
-  if (limited(req)) return res.status(429).json({ error: 'Demasiadas peticiones' });
-  if (!keyOk(req)) return res.status(401).json({ error: 'Clave del bot no válida. Genera una en la tablet (Administración → Discord) y pégala en el panel del bot.' });
+  if (limited(req)) { seen(req, res, 429); return res.status(429).json({ error: 'Demasiadas peticiones' }); }
+  if (!keyOk(req)) { seen(req, res, 401); return res.status(401).json({ error: 'Clave del bot no válida. Genera una en la tablet (Administración → Discord) y pégala en el panel del bot.' }); }
+  seen(req, res, 200);
   next();
 });
 

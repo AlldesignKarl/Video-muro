@@ -68,6 +68,9 @@ export async function botView(el, _p, ctx) {
             <div class="card-head"><h2>${icon('discord')} Tu bot de Castelldefels RP</h2>${d.official?.connected ? html`<span class="pill pill-ok">Conectado</span>` : html`<span class="pill pill-warn">Sin clave</span>`}</div>
             <p class="hint" style="margin-top:0">El bot que hace los DNI con <b>/dni crear</b>. Su clave se crea en <b>Administración → Discord</b> y se pega en el panel del bot. Cada DNI que mande sale en el canal de aquí al lado.</p>
             ${d.official?.connected ? html`<p class="hint">Clave <span class="mono">crp_••••${d.official.hint || ''}</span>${d.official.source === 'env' ? ' (puesta en Vercel)' : ''}${d.official.last ? html` · última vez ${timeAgo(d.official.last.at)}: ${d.official.last.creado || 0} creados, ${d.official.last.actualizado || 0} completados${d.official.last.error ? `, ${d.official.last.error} con error` : ''}` : ' · todavía no ha mandado nada'}</p>` : ''}
+            ${(() => { const sn = d.official?.seen; if (!sn) return html`<div class="bt-seen bad">${icon('alert', 'i-sm')} <span>El bot <b>todavía no ha llamado nunca</b> a la tablet. Revisa en el panel del bot (apartado PDA) que estén puestas la dirección <span class="mono">${new URL(d.base).origin}</span> y la clave, que el interruptor esté activado y pulsa «Probar conexión».</span></div>`;
+              const ok = sn.status === 200;
+              return html`<div class="bt-seen ${ok ? 'ok' : 'bad'}">${icon(ok ? 'check' : 'alert', 'i-sm')} <span>Última llamada del bot: <b>${timeAgo(sn.at)}</b> (${sn.method} ${sn.path}) · ${ok ? 'clave correcta' : sn.status === 401 ? html`<b>clave incorrecta</b>: vuelve a generar la clave y pégala entera en el panel del bot` : 'demasiadas peticiones'}</span></div>`; })()}
             <button class="btn btn-sm" data-go="admin/discord">${icon('key', 'i-sm')} ${d.official?.connected ? 'Cambiar su clave' : 'Crear su clave'}</button>
           </div>
 
