@@ -21,6 +21,7 @@ import { hospital } from './hospital.js';
 import { complaints } from './complaints.js';
 import { erlc } from './erlc.js';
 import { social } from './social.js';
+import { botlink } from './botlink.js';
 
 export const api = express.Router();
 
@@ -44,6 +45,8 @@ api.use(async (req, res, next) => {
   res.status(403).json({ error: 'Primero tienes que sacarte el DNI.' });
 });
 
+// Entrada del bot de Discord (sin sesión: va firmada con la clave del bot)
+api.use('/bot', botlink);
 api.get('/events', requireAuth, poll);
 api.use('/push', push);
 api.use('/', citizen);

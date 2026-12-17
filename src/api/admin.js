@@ -8,6 +8,7 @@ import { personSummary, jobOf } from './common.js';
 import { permsOf } from '../perms.js';
 import { storeUsage } from '../store.js';
 import { dniWebhook, saveDniWebhook, pjWebhook, savePjWebhook, weaponsWebhook, saveWeaponsWebhook, weaponRequestMessage, getSetting, setSetting, maskWebhook, sendWebhook, dniEmbed, pjSlotsEmbed, WEBHOOK_RE, announcePjSlots } from '../discord.js';
+import { botLinkState, newBotLinkKey, removeBotLinkKey } from './botlink.js';
 import { accountOf, accountIdOf, charsOf, slotsOf, isLocked, sendToAccount, accountCharIds, MAX_SLOTS } from '../characters.js';
 
 export const admin = express.Router();
@@ -358,6 +359,26 @@ admin.delete('/discord', (req, res) => {
   setSetting(NAME_KEY(kind), null, req.user.id);
   log(req.user, 'discord_desconectado', null, TITLE[kind]);
   res.json(discordState());
+});
+
+/* Bot de Discord de Castelldefels RP: los DNI hechos con el bot llegan a la tablet (solo el creador). */
+const botBase = (req) => `${req.protocol}://${req.get('host')}`;
+admin.get('/discord/bot', (req, res) => { onlyMainOwner(req); res.json({ ...botLinkState(), url: botBase(req) }); });
+admin.post('/discord/bot', (req, res) => {
+  onlyMainOwner(req);
+  if (botLinkState().source === 'env') throw bad('La clave está puesta en Vercel (BOT_LINK_KEY): cámbiala allí.');
+  res.locals.saveNow = true;
+  const key = newBotLinkKey(req.user.id);
+  log(req.user, 'discord_conectado', null, 'Bot de Discord (clave nueva)');
+  res.json({ ...botLinkState(), url: botBase(req), key });
+});
+admin.delete('/discord/bot', (req, res) => {
+  onlyMainOwner(req);
+  if (botLinkState().source === 'env') throw bad('La clave está puesta en Vercel (BOT_LINK_KEY): quítala allí.');
+  res.locals.saveNow = true;
+  removeBotLinkKey(req.user.id);
+  log(req.user, 'discord_desconectado', null, 'Bot de Discord');
+  res.json({ ...botLinkState(), url: botBase(req) });
 });
 
 /** Mensaje de prueba: la ficha del DNI del propio propietario, un aviso de PJ o una solicitud de licencia de ejemplo. */
