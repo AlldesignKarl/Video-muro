@@ -41,6 +41,7 @@ export function appsFor(me, p) {
   if (p.joint) service.push(['conjunta', 'Radio', 'radio', '#2dd4bf', '#0f766e']);
   if (p.admin) service.push(['admin', 'Admin', 'crown', '#fcd34d', '#a16207']);
   if (p.creator) service.push(['erlc/conectar', 'Conectar', 'plug', '#818cf8', '#3730a3', me.erlc ? '' : '!']);
+  if (p.creator) service.push(['bot', 'Bot', 'discord', '#5865f2', '#3c45a5', '']);
   return { apps, service };
 }
 

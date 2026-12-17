@@ -383,6 +383,29 @@ CREATE TABLE IF NOT EXISTS erlc_stats (
   staff INTEGER NOT NULL DEFAULT 0
 );
 
+-- Bot de Discord del creador: claves de la API (solo se guarda su huella) y lo que ha llegado.
+CREATE TABLE IF NOT EXISTS bot_keys (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  name TEXT NOT NULL,
+  hash TEXT NOT NULL UNIQUE,
+  last4 TEXT NOT NULL,
+  created_at INTEGER NOT NULL,
+  created_by TEXT,
+  last_used_at INTEGER,
+  uses INTEGER NOT NULL DEFAULT 0
+);
+CREATE TABLE IF NOT EXISTS bot_events (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  key_name TEXT,
+  kind TEXT NOT NULL,
+  status TEXT NOT NULL,
+  title TEXT NOT NULL,
+  detail TEXT,
+  user_id TEXT,
+  data TEXT,
+  created_at INTEGER NOT NULL
+);
+
 -- Chat de la radio conjunta (policía, bomberos, sanitarios y grúa).
 CREATE TABLE IF NOT EXISTS radio_messages (
   id INTEGER PRIMARY KEY AUTOINCREMENT,

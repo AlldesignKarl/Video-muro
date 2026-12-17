@@ -22,6 +22,7 @@ import * as MAP from './views/erlcmap.js';
 import * as GAME from './views/game.js';
 import * as SU from './views/support.js';
 import * as PU from './views/push.js';
+import * as BOT from './views/bot.js';
 
 const root = document.getElementById('root');
 // Avisos en tiempo real: la tablet pregunta al servidor cada pocos segundos.
@@ -225,6 +226,7 @@ function connectEvents() {
   });
   on('erlc:modcall', (d) => notify({ title: 'Llamada al staff en ER:LC', message: `@${d.caller} pide un moderador en el juego.`, color: '#818cf8', iconName: 'bell', sound: 'info', link: 'admin/erlc' }));
   on('ticket:new', (d) => notify({ title: `Ticket de soporte #${d.id}`, message: `${d.who} · ${d.category}: ${d.subject}`, color: '#f2b84b', iconName: 'chat', sound: 'info', link: `admin/tickets/${d.id}` }));
+  on('bot:event', (d) => { if (location.hash !== '#/bot' && d.status === 'ok' && d.kind !== 'test') notify({ title: 'Bot de Discord', message: d.title, color: '#5865f2', iconName: 'discord', sound: 'info', link: 'bot' }); });
   on('ticket:msg', (d) => { if (location.hash !== `#/admin/tickets/${d.id}`) notify({ title: `Ticket #${d.id} · ${d.subject}`, message: d.closed ? `${d.who} ha cerrado el ticket.` : `${d.who} ha contestado.`, color: '#f2b84b', iconName: 'chat', sound: 'info', link: `admin/tickets/${d.id}` }); });
   on('ticket:update');
   on('ticket:reply', (d) => { if (location.hash !== `#/soporte/${d.id}`) notify({ title: `Soporte · ${d.subject}`, message: d.closed ? `${d.by} ha cerrado tu ticket.` : `${d.by}: ${d.text}`, color: '#f2b84b', iconName: 'chat', sound: 'info', link: `soporte/${d.id}` }); });
@@ -607,6 +609,7 @@ const ROUTES = [
   { path: 'admin/equipo', title: 'Administración · Moderadores', view: A.teamView, perm: 'admin', zone: '#f2b84b' },
   { path: 'admin/registro', title: 'Administración · Registro', view: A.logsView, perm: 'admin', zone: '#f2b84b' },
   { path: 'erlc/conectar', title: 'Conectar ER:LC', view: ER.connectView, perm: 'creator', zone: '#818cf8' },
+  { path: 'bot', title: 'Bot de Discord', view: BOT.botView, perm: 'creator', zone: '#5865f2' },
   { path: 'admin/erlc', title: 'Administración · Servidor ER:LC', view: A.erlcView, perm: 'admin', zone: '#f2b84b' },
   { path: 'admin/licencias', title: 'Administración · Licencias de armas', view: A.weaponRequestsView, perm: 'admin', zone: '#f2b84b' },
   { path: 'admin/licencias/:id', title: 'Administración · Licencias de armas', view: A.weaponRequestsView, perm: 'admin', zone: '#f2b84b' },
@@ -731,6 +734,7 @@ function renderShell() {
           ${p.joint ? navItem('conjunta', 'Radio conjunta', 'radio', '#14b8a6') : ''}
           ${p.admin ? html`<div class="nav-sec">Administración</div>${navItem('admin', 'Panel de Administración', 'crown', '#f2b84b', { end: p.owner ? html`<span class="pill pill-gold">${p.mainOwner ? 'Dueño' : 'Control total'}</span>` : '' })}` : ''}
           ${p.creator ? navItem('erlc/conectar', 'Conectar ER:LC', 'plug', '#818cf8', { end: me.erlc ? html`<span class="pill pill-ok">Conectado</span>` : html`<span class="pill pill-warn">Sin conectar</span>` }) : ''}
+          ${p.creator ? navItem('bot', 'Bot de Discord', 'discord', '#5865f2', { end: html`<span class="pill pill-gold">Solo tú</span>` }) : ''}
           ${me.chars?.slots > 1 || me.chars?.count > 1 ? html`<div class="nav-sec">Personajes</div>${navItem('personajes', 'Mis personajes', 'users', '#e879f9', { end: html`<span class="pill pill-pj">PJ ${me.chars.slot}/${me.chars.slots}</span>` })}` : ''}
         </nav>
         <div class="drawer-foot"><a class="nav-item" id="logout"><span class="nav-ico" style="--c:#ef4444">${icon('logout')}</span>Cerrar sesión</a></div>

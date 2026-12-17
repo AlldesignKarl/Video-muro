@@ -34,6 +34,8 @@ function push(type, data, audience) {
 
 /** Envía a un usuario concreto. */
 export const sendTo = (userId, type, data) => push(type, data, `user:${userId}`);
+/** Envía solo al creador de la tablet (con cualquiera de sus personajes). */
+export const toCreator = (type, data) => push(type, data, 'creator');
 /** Envía a todos los agentes de policía (y administración). */
 export const toPolice = (type, data) => push(type, data, 'police');
 /** Envía a quien atiende un servicio del 112 (policia, bomberos, sanitarios). */
@@ -60,6 +62,7 @@ export function canSee(audience, user, perms) {
   if (audience === 'police') return perms.police;
   if (audience === 'joint') return perms.joint;
   if (audience === 'staff') return perms.admin;
+  if (audience === 'creator') return perms.creator;
   if (audience === 'panic') return perms.police || perms.emergency || perms.hospital || perms.admin;
   if (audience.startsWith('user:')) return audience.slice(5) === user.id;
   if (audience.startsWith('service:')) return perms.services.includes(audience.slice(8));

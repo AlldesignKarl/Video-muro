@@ -110,7 +110,7 @@ citizen.get('/roblox/lookup', requireAuth, asyncRoute(async (req, res) => {
 
 /* ---------- Expedición del DNI ---------- */
 // Datos del formulario del DNI (los mismos al sacarlo y al completarlo). Comprueba el usuario de Roblox.
-async function readDniForm(b = {}) {
+export async function readDniForm(b = {}, { robloxOptional = false } = {}) {
   const firstName = personName(b.firstName, 'Nombre');
   const lastName1 = personName(b.lastName1, 'Primer apellido');
   const lastName2 = b.lastName2 ? personName(b.lastName2, 'Segundo apellido') : '';
@@ -124,6 +124,7 @@ async function readDniForm(b = {}) {
 
   const birthPlace = str(b.birthPlace || 'Castelldefels', { max: 30, field: 'Lugar de nacimiento' });
   const address = str(b.address || '', { max: 40, field: 'Domicilio', required: false }) || 'C. Major 1';
+  if (robloxOptional && !String(b.roblox || '').trim()) return { firstName, lastName1, lastName2, sex, birth, birthPlace, address, roblox: null, robloxId: null };
   let roblox = str(b.roblox, { max: 20, field: 'Usuario de Roblox' });
   if (!ROBLOX_NAME_RE.test(roblox)) throw bad('Usuario de Roblox no válido');
   // Se comprueba que exista para poner su foto en el DNI. Si Roblox no responde, se pone más tarde.
@@ -141,7 +142,7 @@ async function readDniForm(b = {}) {
 }
 
 /** Guarda el DNI nuevo (número, soporte, IBAN...) con estos datos. */
-function issueDni(u, f, { auto = false } = {}) {
+export function issueDni(u, f, { auto = false } = {}) {
   const now = Date.now();
   const expires = new Date(now);
   expires.setFullYear(expires.getFullYear() + 10);

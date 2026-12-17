@@ -139,6 +139,11 @@ ER:LC solo acepta comandos (`:h`, `:pm`, `:kick`...) que lleguen desde una **IP 
 
 **Radio conectada al juego:** la radio tiene los mismos canales que la del juego (FIRE, POLICÍA, DDT y TODOS). Con el botón del mando activado (por defecto), cada mensaje llega al juego por `:pm` a todos los jugadores del equipo de ese canal que están en el servidor (FIRE → Fire, POLICÍA → Police y Sheriff, DDT → DOT), y debajo se ve si ha llegado. Las llamadas al 911 del juego entran solas en el canal de su equipo. Arriba se ve el estado del enlace y cuánta gente hay de cada canal en el juego. La API de ER:LC no deja escribir ni leer la radio del propio juego: el `:pm` es lo más parecido. Para que llegue hace falta la IP fija (QStash).
 
+**Bot de Discord (solo el creador):** en el menú, «Bot de Discord». El creador crea claves (`crp_…`, se enseñan una sola vez; la tablet guarda solo su huella SHA-256 y se pueden borrar). Un bot externo manda con `Authorization: Bearer <clave>` a `/api/bot/v1`:
+- `POST /dni` `{discordId, firstName, lastName1, lastName2?, sex, birthDate, birthPlace?, address?, roblox?, discordName?, update?, announce?}` (también vale en español: nombre, apellido1, sexo, fechaNacimiento…): expide el DNI de esa cuenta de Discord (aunque no haya entrado nunca en la tablet), completa el automático o, con `update: true`, cambia uno existente (mismo número).
+- `GET /dni/:discordId`, `POST /mensaje {title, text}` y `GET /ping`.
+Todo lo que llega (y lo rechazado, con el motivo) sale en directo en el «Canal del bot», que solo ve el creador. Límite: 60 peticiones por minuto y clave.
+
 **Sin proxy ni QStash no falla nada:** si ER:LC rechaza la IP, la tablet da el comando listo para **copiar y pegar** en el chat del juego (ventana «Pégalo en el juego»), y durante 15 minutos ni lo intenta.
 
 **Conectar ER:LC** y **Discord** solo los ve el creador de la tablet (por su ID de Discord, en `src/config.js` → `creatorIds`); ni los dueños con control total ni los moderadores.

@@ -21,6 +21,7 @@ import { hospital } from './hospital.js';
 import { complaints } from './complaints.js';
 import { erlc } from './erlc.js';
 import { social } from './social.js';
+import { botAdmin } from './bot.js';
 
 export const api = express.Router();
 
@@ -59,6 +60,7 @@ api.use('/characters', characters);
 api.use('/hospital', hospital);
 api.use('/complaints', complaints);
 api.use('/erlc', erlc);
+api.use('/bot', botAdmin);
 api.use('/', social);
 api.use('/corps/sections', sections);
 api.use('/corps', corps);

@@ -6,6 +6,7 @@ import './src/db.js';
 import { persistence } from './src/store.js';
 import { authRouter, loadUser } from './src/auth.js';
 import { api } from './src/api/index.js';
+import { botApi } from './src/api/bot.js';
 import { robloxAvatar } from './src/roblox.js';
 import { logo } from './src/logos.js';
 import { longPoll } from './src/events.js';
@@ -91,6 +92,8 @@ app.post('/api/erlc/relay-cb', express.text({ type: () => true, limit: '64kb' })
   res.locals.saveNow = true;
   res.json({ ok: true });
 });
+// API del bot de Discord del creador: entra con su clave (no con sesión).
+app.use('/api/bot/v1', botApi);
 app.use(authRouter);
 app.use('/api', api);
 // En Vercel la carpeta public/ la sirve directamente su CDN.
