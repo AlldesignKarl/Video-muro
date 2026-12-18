@@ -44,7 +44,7 @@ En cada zona, **cada miembro se pone a sí mismo Disponible, Ocupado o Fuera de 
 - Buscar a cualquier persona registrada (nombre, DNI, **matrícula**, Roblox o Discord) y ver su ficha con su DNI, sus **vehículos** y sus **licencias de armas** (se pueden retirar con motivo).
 - **Consultar matrícula** en la DGT: vehículo y titular.
 - **Agentes**: todos los policías registrados, en línea y su estado.
-- Poner **multas** (máximo 25.000 € cada una), **arrestos** (meses, motivo y descripción) e **incautaciones**. Queda guardado qué agente lo hizo. Hay un código penal rápido que rellena el motivo, el importe y los meses.
+- Poner **multas** (máximo 100.000 € cada una), **arrestos** (meses, motivo y descripción) e **incautaciones**. Queda guardado qué agente lo hizo. Hay un código penal rápido que rellena el motivo, el importe y los meses.
 - **Busca y captura**: automática con **más de 25.000 €** en multas sin pagar, o por orden manual de un agente. Se avisa a todos los policías.
 - **Vehículos buscados** (matrícula, o tipo de coche y color): todos los agentes reciben una notificación.
 
@@ -180,7 +180,7 @@ Pon `DEV_LOGIN=true` en `.env` y aparecerá un acceso de pruebas en la pantalla 
 
 Todo está en [`src/config.js`](src/config.js):
 - `FACTIONS`: empleos, rangos y sueldos. `zone: 'police'` da acceso a la Zona Policial y `zone: 'emergency'` a la de Emergencias.
-- `rules`: multa máxima (25.000 €), límite de busca y captura (25.000 €), horas entre nóminas (24) y dinero inicial.
+- `rules`: multa máxima (100.000 €), límite de busca y captura (25.000 €), horas entre nóminas (24) y dinero inicial.
 - `PENAL_CODE`: el código penal rápido de multas y arrestos.
 
 ## Estructura

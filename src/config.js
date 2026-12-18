@@ -70,7 +70,7 @@ export const settings = {
 
 // Reglas de juego
 export const rules = {
-  maxFine: 25000,              // importe máximo de una sola multa (€)
+  maxFine: 100000,             // importe máximo de una sola multa (€)
   wantedFineThreshold: 25000,  // con MÁS de esto en multas sin pagar -> busca y captura automática
   salaryCooldownHours: 24,     // cada cuánto se puede cobrar el sueldo
   startingMoney: 2000,         // dinero con el que empieza cada ciudadano al sacarse el DNI

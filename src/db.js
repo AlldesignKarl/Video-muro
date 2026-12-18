@@ -689,8 +689,8 @@ export function startSession() {
 }
 
 /** Aplica los cambios que guardó otra copia del servidor. Devuelve false si no encajan. */
-export function applyChanges(bytes) {
-  return conn.applyChangeset(bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes));
+export function applyChanges(bytes, options) {
+  return conn.applyChangeset(bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes), options);
 }
 
 export const q = {

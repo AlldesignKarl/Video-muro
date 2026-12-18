@@ -11,6 +11,7 @@ import path from 'node:path';
 import zlib from 'node:zlib';
 import { settings } from './config.js';
 import { waitUntil } from '@vercel/functions';
+import { constants as SQL } from 'node:sqlite';
 import { db, replaceDatabase, databaseBytes, totalChanges, startSession, applyChanges } from './db.js';
 
 class Conflict extends Error {}
@@ -247,6 +248,51 @@ function syncInterval() {
   return settings.syncMs;
 }
 
+// Cambios hechos desde el último guardado (o desde que se cargó la copia). Si otra instancia guarda
+// a la vez, con esto se juntan sus cambios y los nuestros en vez de perder los nuestros.
+let session = null;
+function track() {
+  try { session?.close(); } catch { /* ya estaba cerrada (se cambió la base de datos) */ }
+  session = startSession();
+}
+
+/** Qué hacer si un cambio nuestro choca con uno de la otra instancia. */
+let applyingTable = '';
+function onConflict(type) {
+  // La misma fila cambiada por las dos: gana el nuestro (es el más nuevo).
+  if (type === SQL.SQLITE_CHANGESET_DATA) return SQL.SQLITE_CHANGESET_REPLACE;
+  // La otra la borró, o metió una fila con el mismo número: se deja lo suyo.
+  if (type === SQL.SQLITE_CHANGESET_CONFLICT) console.error(`Cambio repetido con el de otra instancia (${applyingTable}): se queda el suyo.`);
+  return SQL.SQLITE_CHANGESET_OMIT;
+}
+
+/** Otra instancia guardó antes: se cargan sus datos y se vuelven a poner encima nuestros cambios. */
+async function rebase() {
+  let changes = null;
+  try { changes = session?.changeset(); } catch { /* sin cambios apuntados */ }
+  pending = false;
+  version = DIRTY;
+  await pull(true);
+  if (changes?.length) {
+    applyChanges(changes, { onConflict, filter: (t) => { applyingTable = t; return true; } });
+    pending = true;
+  }
+}
+
+/** Guarda; si otra instancia guardó a la vez, junta los cambios de las dos y vuelve a guardar. */
+async function saveMerging() {
+  for (let i = 0; ; i++) {
+    try {
+      await save();
+      return;
+    } catch (err) {
+      if (!(err instanceof Conflict) || i >= 3) throw err;
+      console.error('Otra instancia guardó a la vez: se juntan sus cambios con los de esta.');
+      await rebase();
+    }
+  }
+}
+
 async function pull(force) {
   // Con cambios propios sin subir, manda la copia local: al guardar se verá si otra instancia guardó antes.
   if (pending) return;
@@ -258,11 +304,13 @@ async function pull(force) {
   if (version === DIRTY) {
     replaceDatabase(r.bytes ? zlib.gunzipSync(r.bytes) : null);
     version = r.version ?? null;
+    track();
     return;
   }
   if (!r.changed) return;
   replaceDatabase(r.bytes ? zlib.gunzipSync(r.bytes) : null);
   version = r.version ?? null;
+  track();
 }
 
 async function save() {
@@ -275,6 +323,7 @@ async function save() {
   version = await a.save(zlib.gzipSync(databaseBytes()), version);
   pending = false;
   checkedAt = Date.now();
+  track();
 }
 
 // Las peticiones se atienden de una en una dentro de cada instancia.
@@ -301,12 +350,12 @@ async function flushNow() {
   const release = await lock();
   try {
     if (!pending) return false;
-    await save();
+    await saveMerging();
     flushFailures = 0;
     return false;
   } catch (err) {
     if (err instanceof Conflict) {
-      console.error('Otra instancia guardó a la vez: se cargan sus datos y se descartan los cambios sin subir de esta.');
+      console.error('No se ha podido juntar con los cambios de otra instancia: se cargan sus datos.');
       pending = false;
       version = DIRTY;
       try { await pull(true); } catch { /* se recargará en la siguiente petición */ }
@@ -548,7 +597,7 @@ export async function persistence(req, res, next) {
       // Hay cambios propios sin subir: se suben ya. Si otra instancia guardó antes, se cargan sus
       // datos (lo mismo que pasaría al subirlos unos segundos después).
       try {
-        await save();
+        await saveMerging();
       } catch (err) {
         if (!(err instanceof Conflict)) throw err;
         console.error('Otra instancia guardó antes: se cargan sus datos.');
@@ -586,7 +635,7 @@ export async function persistence(req, res, next) {
     }
     if (settings.frugal) pending = true;
     saving = true;
-    save().then(
+    saveMerging().then(
       () => end.apply(res, args),
       async (err) => {
         const conflict = err instanceof Conflict;
