@@ -1,6 +1,6 @@
-# Tablet · Castelldefels RP
+# Tablet · Madrid Life
 
-Tablet web para el servidor privado de rol **Castelldefels RP** (Emergency Response: Liberty County).
+Tablet web para el servidor privado de rol **Madrid Life** (Emergency Response: Liberty County).
 Se entra con Discord y cada jugador tiene su DNI con su foto de perfil de Discord.
 
 ## Qué incluye
@@ -29,7 +29,7 @@ Se entra con Discord y cada jugador tiene su DNI con su foto de perfil de Discor
 - **Soporte**: tickets al staff desde la PDA (dudas, reportar a un jugador, apelar una sanción, fallos) y *Mis sanciones* con los avisos y warns que le ha puesto el staff.
 - **Emergencias 112**: avisos a Policía, Bomberos o Sanitarios con ubicación y descripción.
 - **Llamar a la grúa**: aviso al Taller y Grúa eligiendo uno de tus vehículos, el motivo y la ubicación.
-- **Hospital de Viladecans**: tarjeta sanitaria (grupo sanguíneo, alergias, contacto de emergencia, donante), pedir cita por especialidad y ver el historial de informes médicos.
+- **Hospital de Madrid**: tarjeta sanitaria (grupo sanguíneo, alergias, contacto de emergencia, donante), pedir cita por especialidad y ver el historial de informes médicos.
 - **Carnet por puntos**: tarjeta del permiso de conducir (como el DNI, con sello de puntos y reverso con categorías). 12 puntos. La policía quita puntos desde la ficha de la persona; al llegar a 0 se retira el carnet y se pone una multa de 1.000 €. Al pagarla (o si un agente-moderador la anula) se recuperan los 12 puntos.
 - **Controles de alcoholemia**: la policía hace la prueba con un etilómetro (tasa al azar, tasa del rol o negativa). Si da positivo se pone la multa y se quitan los puntos solos (≥ 0,25: 500 € y −4; ≥ 0,51: 1.000 € y −6; ≥ 0,61 o negarse: delito, con atajo para arrestar).
 - **Denuncias**: cualquier ciudadano pone una denuncia con su nombre y apellidos, el tipo (robo, agresión, amenazas...), contra quién va (o «autor desconocido» con su descripción), lugar, cuándo, los hechos, testigos y pruebas. Llega al **canal de denuncias** de la Zona Policial, donde cada denuncia tiene 3 botones: **Pendiente**, **Investigando** y **Cerrada** (con resolución). La policía puede llevarla, escribir notas internas y mandar mensajes al denunciante, que ve el estado y le llega un aviso. Las denuncias contra una persona salen en su ficha policial.
@@ -52,7 +52,7 @@ En cada zona, **cada miembro se pone a sí mismo Disponible, Ocupado o Fuera de 
 
 **Zona Grúa** (Taller y Grúa): avisos de grúa de los ciudadanos y lista de gruistas.
 
-**Panel del hospital** (empleo «Hospital de Viladecans», 7 rangos de Celador/a a Director/a médico/a): pestaña **Informes médicos** con todos los informes guardados en un sitio (motivo, diagnóstico, lo que se le ha hecho —cirugía, sutura...—, medicación y recuperación, y estado al salir), con buscador y filtros; dar fecha y consulta a las citas, atender pacientes con su informe, buscar pacientes por nombre, DNI o tarjeta, y personal de servicio. Desde Enfermero/a se escriben informes; desde Jefe/a de servicio se borran informes y se anulan tarjetas.
+**Panel del hospital** (empleo «Hospital de Madrid», 7 rangos de Celador/a a Director/a médico/a): pestaña **Informes médicos** con todos los informes guardados en un sitio (motivo, diagnóstico, lo que se le ha hecho —cirugía, sutura...—, medicación y recuperación, y estado al salir), con buscador y filtros; dar fecha y consulta a las citas, atender pacientes con su informe, buscar pacientes por nombre, DNI o tarjeta, y personal de servicio. Desde Enfermero/a se escriben informes; desde Jefe/a de servicio se borran informes y se anulan tarjetas.
 
 **Radio conjunta** (todos los servicios: policía, bomberos, sanitarios y grúa): se piden ayuda entre ellos eligiendo el servicio y el tipo de ayuda (refuerzos, herido grave, incendio, retirar vehículo...), la ubicación y si es urgente. Le suena al servicio al que se pide; sus miembros pulsan «Voy en camino» y a quien la pidió le llega el aviso. La cierra quien la pidió o el servicio que la atiende.
 
@@ -170,7 +170,7 @@ La tablet pide los avisos con una espera larga: la petición se queda abierta ha
 - `OWNER_DISCORD_IDS` (IDs de Discord separados por comas) hace propietario principal para siempre a esas cuentas, pase lo que pase con los datos. Cada uno ve su ID de Discord en el menú lateral (toca para copiarlo).
 - **Moderadores**: en *Panel de Administración → Moderadores* se busca a un jugador y se le añade. Los moderadores también pueden añadir a otros; cada uno solo puede quitar a quien añadió él, y el propietario a cualquiera.
 - **Recuperar cuenta**: si alguien entra con otra cuenta de Discord (o la suya era la provisional), el propietario abre la cuenta vieja en *Jugadores → Gestionar → Recuperar cuenta* y la pasa a la nueva: DNI, dinero, empleo, vehículos, licencias, multas y permisos. La vieja se borra.
-- Al abrir la tablet sale primero el logo del servidor (`public/img/castelldefels-rp.png`) con el botón **Entrar**: si ya hay sesión entra directo; si no, entra con Discord y recupera su cuenta.
+- Al abrir la tablet sale primero el logo del servidor (`public/img/madrid-life.png`) con el botón **Entrar**: si ya hay sesión entra directo; si no, entra con Discord y recupera su cuenta.
 
 ### Probar en local sin Discord
 

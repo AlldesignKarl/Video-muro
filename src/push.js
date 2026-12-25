@@ -52,7 +52,7 @@ const TYPES = {
   'ticket:reply': { cat: 'personal', build: (d) => ({ title: `Soporte · ${d.subject}`, body: cut(d.closed ? `${d.by} ha cerrado tu ticket.` : `${d.by}: ${d.text}`), url: `soporte/${d.id}` }) },
   'sanction:new': { cat: 'personal', build: (d) => ({ title: d.revoked ? 'Sanción retirada' : `Has recibido un ${String(d.typeName || 'aviso').toLowerCase()} del staff`, body: cut(`«${d.reason}» · ${d.by}`), url: 'soporte' }) },
   'complaint:you': { cat: 'personal', build: (d) => ({ title: 'Tu denuncia', body: cut(d.message), url: 'denuncias' }) },
-  'hospital:you': { cat: 'personal', build: (d) => ({ title: 'Hospital de Viladecans', body: cut(d.message), url: 'hospital' }) },
+  'hospital:you': { cat: 'personal', build: (d) => ({ title: 'Hospital de Madrid', body: cut(d.message), url: 'hospital' }) },
 };
 
 /* ---------- Claves VAPID ---------- */

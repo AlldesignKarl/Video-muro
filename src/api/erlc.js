@@ -344,7 +344,7 @@ erlc.post('/connection/delete', mainOwnerOnly, (req, res) => {
 erlc.post('/connection/ping', mainOwnerOnly, async (req, res) => {
   if (!erlcConfigured()) throw new HttpError(400, 'Primero conecta la tablet con tu servidor.');
   try {
-    const r = await runCommand(':h La tablet de Castelldefels RP está conectada al servidor.');
+    const r = await runCommand(':h La tablet de Madrid Life está conectada al servidor.');
     log(req.user, 'erlc_comando', null, 'Aviso de prueba');
     res.json({ ok: true, manual: r.sent ? null : r.command, relay: !!r.relay, relayError: r.relayError || null, commands: commandMode() });
   } catch (e) { fail(res, e); }

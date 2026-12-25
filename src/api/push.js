@@ -70,7 +70,7 @@ push.post('/unsubscribe', (req, res) => {
 push.post('/test', asyncRoute(async (req, res) => {
   const sub = mine(req, req.body?.endpoint);
   if (!sub) throw new HttpError(404, 'Primero activa los avisos en este dispositivo.');
-  const ok = await sendPush(sub, { title: '✅ Avisos al móvil activados', body: 'Así te llegarán los avisos de la tablet de Castelldefels RP, aunque la tengas cerrada.', url: '/#/avisos', tag: 'test' });
+  const ok = await sendPush(sub, { title: '✅ Avisos al móvil activados', body: 'Así te llegarán los avisos de la tablet de Madrid Life, aunque la tengas cerrada.', url: '/#/avisos', tag: 'test' });
   if (!ok) throw new HttpError(502, 'No se ha podido mandar el aviso de prueba. Desactiva y vuelve a activar los avisos.');
   res.json({ ok: true });
 }));

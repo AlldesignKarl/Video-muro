@@ -4,5 +4,5 @@
 export const LOCK = {
   on: false,
   title: 'Tablet bloqueada temporalmente',
-  message: 'La tablet de Castelldefels RP está bloqueada temporalmente y no se puede usar por ahora. Volverá a estar disponible en cuanto se resuelva. Disculpad las molestias.',
+  message: 'La tablet de Madrid Life está bloqueada temporalmente y no se puede usar por ahora. Volverá a estar disponible en cuanto se resuelva. Disculpad las molestias.',
 };

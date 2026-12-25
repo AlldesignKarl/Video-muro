@@ -36,7 +36,7 @@ export async function vehiclesView(el, _p, ctx) {
                 <label><input type="radio" name="kind" value="custom"><span>Personalizada · ${money(r.customPlateFee)}</span></label>
               </div>
             </div>
-            <div class="field" id="custom-box" hidden><span>Tu matrícula <em>(2 a 8 letras o números)</em></span><input class="input mono" name="plate" maxlength="10" placeholder="Ej: CRP 01" style="text-transform:uppercase;font-size:17px"></div>
+            <div class="field" id="custom-box" hidden><span>Tu matrícula <em>(2 a 8 letras o números)</em></span><input class="input mono" name="plate" maxlength="10" placeholder="Ej: ML 01" style="text-transform:uppercase;font-size:17px"></div>
             <div class="form-error" hidden></div>
             <button class="btn btn-primary btn-lg" ${full ? raw('disabled') : ''}>${icon('card')} <span id="veh-btn">Matricular por ${money(r.plateFee)}</span></button>
             ${full ? html`<p class="hint" style="margin:0">Has llegado al máximo de ${r.maxVehicles} vehículos. Da de baja alguno para matricular otro.</p>` : html`<p class="hint" style="margin:0">La matrícula aleatoria es como las españolas (4 números y 3 letras). Se cobra de tu cuenta del banco.</p>`}
@@ -217,7 +217,7 @@ export async function towView(el, _p, ctx) {
   const draw = () => {
     const calls = mine.filter((a) => a.service === 'grua');
     el.innerHTML = html`
-      <div class="page-head"><div><h1>Llamar a la grúa</h1><p>Taller y Grúa de Castelldefels · Te avisamos cuando la grúa vaya de camino</p></div></div>
+      <div class="page-head"><div><h1>Llamar a la grúa</h1><p>Taller y Grúa de Madrid · Te avisamos cuando la grúa vaya de camino</p></div></div>
       <div class="grid grid-2">
         <div class="card" style="--c:#a855f7">
           <form class="form" id="tow-form" autocomplete="off">

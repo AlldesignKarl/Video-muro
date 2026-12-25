@@ -1,4 +1,4 @@
-// Tablet · Castelldefels RP — arranque, menú, rutas y notificaciones en tiempo real.
+// Tablet · Madrid Life — arranque, menú, rutas y notificaciones en tiempo real.
 import { state, api, post, saveNotifications } from './api.js';
 import { html, icon, toast, timeAgo, emptyState, esc } from './ui.js';
 import { dniCard, bindDniFlip } from './dni.js';
@@ -206,7 +206,7 @@ function connectEvents() {
     });
   });
   on('duty:update');
-  // Hospital de Viladecans: al personal le avisa de cada cita nueva; al paciente, de su cita o informe.
+  // Hospital de Madrid: al personal le avisa de cada cita nueva; al paciente, de su cita o informe.
   on('weapons:request', (d) => notify({ title: 'Licencias de armas · Nueva solicitud', message: `${d.who} pide la licencia de la ${d.weapon}`, color: '#f2b84b', iconName: 'gun', sound: 'info', link: `admin/licencias/${d.id}` }));
   on('weapons:decided', () => {});
   // Botón de pánico: suena fuerte para policía, sanitarios y hospital (menos a quien lo pulsó).
@@ -245,7 +245,7 @@ function connectEvents() {
   });
   on('msg:read');
   on('complaint:you', (d) => notify({ title: 'Tu denuncia', message: d.message, kind: d.kind || 'info', color: '#2f6bff', iconName: 'gavel', sound: 'info', link: 'denuncias' }));
-  on('hospital:you', (d) => notify({ title: 'Hospital de Viladecans', message: d.message, kind: d.kind || 'info', color: '#10b981', iconName: 'hospital', sound: 'info', link: 'hospital' }));
+  on('hospital:you', (d) => notify({ title: 'Hospital de Madrid', message: d.message, kind: d.kind || 'info', color: '#10b981', iconName: 'hospital', sound: 'info', link: 'hospital' }));
   // Radio conjunta: suena para el servicio al que se pide ayuda; a quien la pidió le avisa cuando alguien va.
   on('joint:new', (r) => {
     if (r.from?.id === state.me.id) return;
@@ -460,8 +460,8 @@ function renderRegister() {
                 <div class="field"><span>Fecha de nacimiento</span><input class="input" type="date" name="birthDate" required min="1926-01-01" max="${new Date(Date.now() - 16 * 365.25 * 864e5).toISOString().slice(0, 10)}"></div>
               </div>
               <div class="form-row">
-                <div class="field"><span>Lugar de nacimiento</span><input class="input" name="birthPlace" maxlength="30" value="Castelldefels"></div>
-                <div class="field"><span>Domicilio <em>(opcional)</em></span><input class="input" name="address" maxlength="40" placeholder="C. Major 1"></div>
+                <div class="field"><span>Lugar de nacimiento</span><input class="input" name="birthPlace" maxlength="30" value="Madrid"></div>
+                <div class="field"><span>Domicilio <em>(opcional)</em></span><input class="input" name="address" maxlength="40" placeholder="C. Mayor 1"></div>
               </div>
               <div class="field"><span>Usuario de Roblox</span><input class="input" name="roblox" maxlength="20" required placeholder="Tu usuario en ERLC" autocapitalize="off" spellcheck="false"><small class="hint" id="rbx-hint">Se usará tu avatar de Roblox como foto. La policía podrá buscarte por este usuario.</small></div>
               <div class="form-error" hidden></div>
@@ -529,7 +529,7 @@ function renderRegister() {
       state.me = data.user; state.perms = data.perms;
       location.hash = '#/dni';
       connectEvents(); renderShell(); route();
-      toast('Tu DNI se ha expedido correctamente. ¡Bienvenido/a a Castelldefels!', 'success', { title: 'DNI expedido' });
+      toast('Tu DNI se ha expedido correctamente. ¡Bienvenido/a a Madrid!', 'success', { title: 'DNI expedido' });
     } catch (ex) {
       err.textContent = ex.message; err.hidden = false;
     } finally { btn.disabled = false; }
@@ -579,7 +579,7 @@ const ROUTES = [
   { path: '112', title: 'Emergencias 112', view: C.emergencyView },
   { path: 'denuncias', title: 'Denuncias', view: DN.complaintsView, zone: '#2f6bff' },
   { path: 'grua', title: 'Llamar a la grúa', view: V.towView },
-  { path: 'hospital', title: 'Hospital de Viladecans', view: HV.hospitalView, zone: '#10b981' },
+  { path: 'hospital', title: 'Hospital de Madrid', view: HV.hospitalView, zone: '#10b981' },
   { path: 'policia', title: 'Zona Policial', view: P.dashboardView, perm: 'police', zone: '#2f6bff' },
   { path: 'policia/canal', title: 'Zona Policial · Canal del cuerpo', view: K.corpsView, perm: 'police', zone: '#2f6bff' },
   { path: 'policia/seccion/:key', title: 'Zona Policial · Sección', view: S.sectionView, perm: 'police', zone: '#2f6bff' },
@@ -720,7 +720,7 @@ function renderShell() {
           ${navItem('carnet', 'Carnet de conducir', 'id', '#38bdf8', { end: me.license?.has ? '' : html`<span class="pill pill-warn">Sin carnet</span>` })}
           ${navItem('vehiculos', 'Mis vehículos', 'car', '#38bdf8')}
           ${navItem('armas', 'Licencias de armas', 'gun', '#0ea5e9')}
-          ${navItem('hospital', 'Hospital de Viladecans', 'hospital', '#10b981')}
+          ${navItem('hospital', 'Hospital de Madrid', 'hospital', '#10b981')}
           ${navItem('denuncias', 'Poner una denuncia', 'gavel', '#2f6bff')}
           ${navItem('112', 'Emergencias 112', 'siren', '#ef4444')}
           ${navItem('grua', 'Llamar a la grúa', 'logo:mapfre', '#a855f7')}
@@ -783,7 +783,7 @@ function updateChrome() {
    Arranque
    ========================================================= */
 /* ---------- Pantalla de entrada: logo del servidor y «Entrar» ---------- */
-const SERVER_LOGO = '/img/castelldefels-rp.webp';
+const SERVER_LOGO = '/img/madrid-life.webp';
 
 function renderSplash(data) {
   root.innerHTML = html`
@@ -794,7 +794,7 @@ function renderSplash(data) {
       <small class="splash-sub">${data.authenticated ? html`Entrarás como <b>${data.user.name}</b>` : 'Entrarás con tu cuenta de Discord: si ya tienes cuenta, recuperas todo lo que tenías.'}</small>
     </div>`;
   const img = document.getElementById('splash-logo');
-  img.addEventListener('error', () => { img.src = '/img/castelldefels-rp.png'; }, { once: true });
+  img.addEventListener('error', () => { img.src = '/img/madrid-life.png'; }, { once: true });
   document.getElementById('enter').onclick = () => {
     sessionStorage.setItem('crp_entered', '1');
     if (data.authenticated) return enter(data);

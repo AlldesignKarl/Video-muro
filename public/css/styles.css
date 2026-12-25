@@ -1,5 +1,5 @@
 /* =========================================================
-   Tablet · Castelldefels RP
+   Tablet · Madrid Life
    ========================================================= */
 :root {
   --desk: #05070b;
@@ -132,7 +132,7 @@ svg { flex-shrink: 0; }
 
 /* ---------- Arranque ---------- */
 .boot { flex: 1; display: grid; place-items: center; }
-.boot-logo { width: 96px; height: 96px; border-radius: 50%; background: url(/img/icon-192.png) center/contain no-repeat; animation: pulse 1.6s ease-in-out infinite; }
+.boot-logo { width: 180px; height: 110px; background: url(/img/madrid-life.webp) center/contain no-repeat; animation: pulse 1.6s ease-in-out infinite; }
 @keyframes pulse { 50% { opacity: .45; transform: scale(.96); } }
 
 /* ---------- Iconos ---------- */
@@ -154,7 +154,7 @@ svg { flex-shrink: 0; }
 .lock-clock { font-size: clamp(64px, 9vw, 128px); font-weight: 200; letter-spacing: -.04em; line-height: 1; }
 .lock-date { font-size: clamp(16px, 1.6vw, 22px); color: var(--muted); margin-top: 8px; text-transform: capitalize; }
 .lock-brand { display: flex; align-items: center; gap: 16px; margin-top: 40px; }
-.lock-brand img { width: 68px; height: 68px; border-radius: 50%; object-fit: contain; }
+.lock-brand img { width: 120px; height: auto; object-fit: contain; filter: drop-shadow(0 8px 20px rgba(0, 0, 0, .45)); }
 .lock-brand b { display: block; font-size: 22px; letter-spacing: .01em; }
 .lock-brand span { color: var(--muted); font-size: 14px; }
 .login-card {
@@ -732,12 +732,12 @@ table.table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
   padding: 30px 20px; text-align: center; overflow: hidden;
   background:
     radial-gradient(620px 420px at 50% 38%, rgba(47, 107, 255, .32), transparent 70%),
-    radial-gradient(520px 360px at 50% 92%, rgba(249, 115, 22, .16), transparent 70%);
+    radial-gradient(520px 360px at 50% 92%, rgba(220, 38, 38, .2), transparent 70%);
 }
 .splash-glow { position: absolute; width: min(70vmin, 460px); aspect-ratio: 1; border-radius: 50%; top: 50%; left: 50%; transform: translate(-50%, -62%); background: radial-gradient(circle, rgba(59, 130, 246, .45), transparent 65%); filter: blur(30px); animation: splash-pulse 4s ease-in-out infinite; pointer-events: none; }
 .splash-logo {
-  position: relative; width: min(58vmin, 380px); aspect-ratio: 1; border-radius: 50%; object-fit: cover;
-  box-shadow: 0 0 0 1px rgba(255, 255, 255, .06), 0 24px 70px rgba(0, 0, 0, .55), 0 0 60px rgba(47, 107, 255, .35);
+  position: relative; width: min(86vw, 560px); height: auto; object-fit: contain;
+  filter: drop-shadow(0 22px 40px rgba(0, 0, 0, .55)) drop-shadow(0 0 40px rgba(220, 38, 38, .25));
   animation: splash-in .7s cubic-bezier(.2, .8, .2, 1) both; user-select: none;
 }
 .btn-enter {
@@ -1008,7 +1008,7 @@ table.table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
 .auto-dni-banner span { font-size: 13px; color: #a5b8ff; }
 
 /* =========================================================
-   Hospital de Viladecans
+   Hospital de Madrid
    ========================================================= */
 .btn-hv { background: #10b981; border-color: #10b981; color: #fff; }
 .btn-hv:hover:not(:disabled) { background: #0ea271; border-color: #0ea271; }
@@ -1378,7 +1378,7 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .
     linear-gradient(135deg, rgba(30, 41, 72, .9), rgba(17, 22, 40, .9));
   border: 1px solid rgba(124, 155, 255, .22); box-shadow: 0 20px 50px rgba(0, 0, 0, .35), inset 0 1px 0 rgba(255, 255, 255, .06);
 }
-.hh-main::after { content: ""; position: absolute; right: -40px; top: -40px; width: 220px; height: 220px; background: url(/img/icon-192.png) center/contain no-repeat; opacity: .07; transform: rotate(-12deg); pointer-events: none; }
+.hh-main::after { content: ""; position: absolute; right: -40px; top: -40px; width: 220px; height: 220px; background: url(/img/madrid-life.webp) center/contain no-repeat; opacity: .07; transform: rotate(-12deg); pointer-events: none; }
 .hh-date { color: #a5b4fc; font-size: 13px; font-weight: 650; letter-spacing: .02em; }
 .hh-date::first-letter { text-transform: uppercase; }
 .hh-main h1 { margin: 6px 0 10px; font-size: clamp(26px, 3vw, 36px); letter-spacing: -.03em; line-height: 1.1; }
@@ -1982,7 +1982,7 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .
   background: radial-gradient(1200px 600px at 50% -10%, rgba(239, 68, 68, .18), transparent 60%), #05070b; color: #e5e7eb; }
 .lockdown-card { max-width: 520px; width: 100%; text-align: center; padding: 36px 28px; border-radius: 28px;
   background: rgba(17, 24, 39, .72); border: 1px solid rgba(239, 68, 68, .28); box-shadow: 0 30px 80px rgba(0, 0, 0, .5); }
-.lockdown-logo { width: 96px; height: 96px; object-fit: contain; margin: 0 auto 18px; display: block; }
+.lockdown-logo { width: 220px; height: auto; object-fit: contain; margin: 0 auto 18px; display: block; }
 .lockdown-ico { width: 64px; height: 64px; margin: 0 auto 16px; border-radius: 20px; display: grid; place-items: center;
   background: rgba(239, 68, 68, .14); border: 1px solid rgba(239, 68, 68, .35); color: #fca5a5; }
 .lockdown-ico svg { width: 32px; height: 32px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }

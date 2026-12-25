@@ -1,4 +1,4 @@
-// Hospital de Viladecans: tarjeta sanitaria, citas médicas e historial (ciudadano)
+// Hospital de Madrid: tarjeta sanitaria, citas médicas e historial (ciudadano)
 // y el panel del personal (citas, pacientes, informes y personal de servicio).
 import { state, api, post } from '../api.js';
 import { html, raw, icon, date, dateTime, timeAgo, toast, emptyState, loading, confirmDialog, modal, debounce, age } from '../ui.js';
@@ -38,7 +38,7 @@ export function healthCard(person, c, { preview = false } = {}) {
         </svg>
         <div class="hc-top">
           <div class="hc-logo">${icon('hospital')}</div>
-          <div class="hc-title"><b>TARJETA SANITARIA</b><span>Hospital de Viladecans · Castelldefels RP</span></div>
+          <div class="hc-title"><b>TARJETA SANITARIA</b><span>Hospital de Madrid · Madrid Life</span></div>
           <div class="hc-chip"></div>
         </div>
         <div class="hc-body">
@@ -104,7 +104,7 @@ const readForm = (form) => {
 };
 
 /* =========================================================
-   Ciudadano · Hospital de Viladecans
+   Ciudadano · Hospital de Madrid
    ========================================================= */
 export async function hospitalView(el, _p, ctx) {
   el.innerHTML = loading();
@@ -116,7 +116,7 @@ export async function hospitalView(el, _p, ctx) {
   const hero = () => html`
     <div class="hv-hero">
       <div class="hv-ico">${icon('hospital')}</div>
-      <div class="grow"><h1>Hospital de Viladecans</h1><p>Tarjeta sanitaria, citas médicas e historial clínico</p></div>
+      <div class="grow"><h1>Hospital de Madrid</h1><p>Tarjeta sanitaria, citas médicas e historial clínico</p></div>
       <div class="hv-duty"><span class="duty-dot" style="--c:${data.onDuty ? '#22c55e' : '#64748b'}"></span>${data.onDuty ? `${data.onDuty} sanitario${data.onDuty > 1 ? 's' : ''} de servicio` : 'Sin personal de servicio ahora'}</div>
     </div>
     <div class="form-info mb">${icon('siren')} <span>¿Es una urgencia? No pidas cita: llama al <a data-go="112"><b>112</b></a> y te mandan una ambulancia.</span></div>`;
@@ -182,7 +182,7 @@ export async function hospitalView(el, _p, ctx) {
       btn.disabled = true;
       try {
         await post('/hospital/card', d);
-        toast('Ya tienes tu tarjeta sanitaria. Ahora puedes pedir cita.', 'success', { title: 'Hospital de Viladecans', iconName: 'hospital', color: GREEN });
+        toast('Ya tienes tu tarjeta sanitaria. Ahora puedes pedir cita.', 'success', { title: 'Hospital de Madrid', iconName: 'hospital', color: GREEN });
         tab = 'tarjeta';
         await reload();
       } catch (ex) { err.textContent = ex.message; err.hidden = false; btn.disabled = false; }
@@ -261,7 +261,7 @@ export async function hospitalView(el, _p, ctx) {
       try {
         const d = Object.fromEntries(new FormData(form).entries());
         await post('/hospital/appointments', d);
-        toast(`Cita de ${spOf(d.specialty).name} pedida. Te avisaremos cuando tenga fecha.`, 'success', { title: 'Hospital de Viladecans', iconName: 'calendar', color: GREEN });
+        toast(`Cita de ${spOf(d.specialty).name} pedida. Te avisaremos cuando tenga fecha.`, 'success', { title: 'Hospital de Madrid', iconName: 'calendar', color: GREEN });
         await reload();
       } catch (ex) { err.textContent = ex.message; err.hidden = false; }
     });
@@ -335,7 +335,7 @@ const rankName = (i) => state.config.factions.hospital?.ranks[i]?.name || '';
 
 export function hvBanner() {
   return zoneBanner({
-    color: GREEN, iconName: 'hospital', title: 'Hospital de Viladecans · Personal',
+    color: GREEN, iconName: 'hospital', title: 'Hospital de Madrid · Personal',
     subtitle: 'Citas, pacientes, informes médicos y personal de servicio.',
     end: zoneEnd(state.me.job.zone === 'hospital'),
   });

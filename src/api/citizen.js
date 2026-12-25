@@ -122,8 +122,8 @@ export async function readDniForm(b = {}, { robloxOptional = false } = {}) {
   const age = (Date.now() - Date.parse(birth)) / (365.25 * 864e5);
   if (age < 16 || age > 100) throw bad('La edad del personaje debe estar entre 16 y 100 años');
 
-  const birthPlace = str(b.birthPlace || 'Castelldefels', { max: 30, field: 'Lugar de nacimiento' });
-  const address = str(b.address || '', { max: 40, field: 'Domicilio', required: false }) || 'C. Major 1';
+  const birthPlace = str(b.birthPlace || 'Madrid', { max: 30, field: 'Lugar de nacimiento' });
+  const address = str(b.address || '', { max: 40, field: 'Domicilio', required: false }) || 'C. Mayor 1';
   if (robloxOptional && !String(b.roblox || '').trim()) return { firstName, lastName1, lastName2, sex, birth, birthPlace, address, roblox: null, robloxId: null };
   let roblox = str(b.roblox, { max: 20, field: 'Usuario de Roblox' });
   if (!ROBLOX_NAME_RE.test(roblox)) throw bad('Usuario de Roblox no válido');
@@ -152,7 +152,7 @@ export function issueDni(u, f, { auto = false } = {}) {
     iban = COALESCE(iban, ?), money = money + ?, auto_dni = ? WHERE id = ?`)
     .run(f.firstName, f.lastName1, f.lastName2, f.sex, f.birth, f.birthPlace, f.address, f.roblox, f.robloxId, generateDni(), generateSoporte(),
       generateCan(), generateEquipo(), now, expires.getTime(), generateIban(), firstTime ? rules.startingMoney : 0, auto ? 1 : 0, u.id);
-  if (firstTime) addTransaction(u.id, rules.startingMoney, 'ingreso', 'Ayuda de bienvenida a Castelldefels');
+  if (firstTime) addTransaction(u.id, rules.startingMoney, 'ingreso', 'Ayuda de bienvenida a Madrid');
   return q.user(u.id);
 }
 
@@ -168,7 +168,7 @@ function namesFromDiscord(u) {
 
 /**
  * DNI automático: quien entra con Discord ya tiene su DNI sin rellenar nada (con su nombre de Discord,
- * 18 años y nacido en Castelldefels). Luego puede completar sus datos una vez desde su DNI.
+ * 18 años y nacido en Madrid). Luego puede completar sus datos una vez desde su DNI.
  * Solo para el PJ 1 de cuentas de Discord; los PJ nuevos se crean con el formulario.
  */
 async function autoDni(req, res) {
@@ -180,7 +180,7 @@ async function autoDni(req, res) {
   birth.setDate(birth.getDate() - 1);
   const fresh = issueDni(u, {
     ...namesFromDiscord(u), lastName2: '', sex: 'M', birth: birth.toISOString().slice(0, 10),
-    birthPlace: 'Castelldefels', address: 'C. Major 1', roblox: null, robloxId: null,
+    birthPlace: 'Madrid', address: 'C. Mayor 1', roblox: null, robloxId: null,
   }, { auto: true });
   log(fresh, 'dni_expedido', fresh, `${fresh.dni} · automático al entrar con Discord`);
   await announceDni(fresh);
