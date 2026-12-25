@@ -14,6 +14,14 @@
 
 import crypto from 'node:crypto';
 import { db } from './db.js';
+import { SERVER_NAME } from './config.js';
+
+// En la tablet el servidor siempre se llama como la tablet (Madrid Life), aunque en ER:LC tenga otro
+// nombre. Se mantiene lo que vaya detrás de « | » (por ejemplo «Serio»).
+function serverName(raw) {
+  const extra = String(raw || '').split('|').slice(1).join('|').trim();
+  return extra ? `${SERVER_NAME} | ${extra}` : SERVER_NAME;
+}
 
 const env = process.env;
 const SETTING = 'erlc_server_key';
@@ -63,7 +71,7 @@ export function setPanelKey(value, by) {
 /** Prueba una clave contra ER:LC sin guardarla. Devuelve el servidor o lanza ErlcError. */
 export async function testKey(k) {
   const data = await call('/server', { key: k });
-  return { name: clean(data?.Name, 80) || 'Servidor privado', current: Number(data?.CurrentPlayers) || 0, max: Number(data?.MaxPlayers) || 0, joinKey: clean(data?.JoinKey, 20) };
+  return { name: serverName(clean(data?.Name, 80)), current: Number(data?.CurrentPlayers) || 0, max: Number(data?.MaxPlayers) || 0, joinKey: clean(data?.JoinKey, 20) };
 }
 
 export class ErlcError extends Error {
@@ -230,7 +238,7 @@ export async function serverStatus() {
   const teams = {};
   for (const p of ps) teams[p.team] = (teams[p.team] || 0) + 1;
   return {
-    name: s.Name || 'Servidor privado',
+    name: serverName(s.Name),
     joinKey: s.JoinKey || null,
     current: Number(s.CurrentPlayers ?? ps.length) || 0,
     max: Number(s.MaxPlayers) || 0,
@@ -518,7 +526,7 @@ export async function liveMap() {
   }).filter((c) => c.x != null && c.z != null);
   const vs = (Array.isArray(d.Vehicles) ? d.Vehicles : []).map((v) => ({ name: v.Name || '', owner: parsePlayer(v.Owner).name, color: /^#[0-9a-f]{6}$/i.test(v.ColorHex || '') ? v.ColorHex : null, colorName: v.ColorName || null }));
   return {
-    name: d.Name || 'Servidor privado', current: Number(d.CurrentPlayers ?? ps.length) || 0, max: Number(d.MaxPlayers) || 0,
+    name: serverName(d.Name), current: Number(d.CurrentPlayers ?? ps.length) || 0, max: Number(d.MaxPlayers) || 0,
     players: ps, calls, vehicles: vs, updatedAt: r.at, stale: !!r.stale,
   };
 }
