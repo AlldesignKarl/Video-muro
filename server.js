@@ -16,6 +16,18 @@ const root = path.dirname(fileURLToPath(import.meta.url));
 const app = express();
 
 app.set('trust proxy', 1);
+
+// Dirección antigua de la tablet: las páginas pasan a la dirección nueva (CRP_BASE_URL). La API se
+// queda contestando en las dos, para que el bot de Discord y lo que ya esté conectado siga igual.
+const OLD_HOSTS = ['castelldefels-rp.vercel.app'];
+const MAIN_HOST = (() => { try { return new URL(settings.baseUrl).host; } catch { return ''; } })();
+app.use((req, res, next) => {
+  const host = String(req.headers.host || '').toLowerCase();
+  if (MAIN_HOST && host !== MAIN_HOST && OLD_HOSTS.includes(host) && ['GET', 'HEAD'].includes(req.method) && !req.path.startsWith('/api/')) {
+    return res.redirect(302, `${settings.baseUrl}${req.originalUrl}`);
+  }
+  next();
+});
 app.disable('x-powered-by');
 
 app.use((req, res, next) => {

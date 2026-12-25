@@ -165,6 +165,9 @@ export const authRouter = express.Router();
 
 authRouter.get('/auth/discord', (req, res) => {
   if (!settings.discordClientId || !settings.discordClientSecret) return res.redirect('/?error=config');
+  // Discord solo vuelve a la dirección principal: el inicio de sesión empieza siempre allí.
+  const main = (() => { try { return new URL(settings.baseUrl).host; } catch { return ''; } })();
+  if (main && req.get('host') && req.get('host').toLowerCase() !== main) return res.redirect(`${settings.baseUrl}/auth/discord`);
   const state = randomHex(16);
   res.cookie('oauth_state', state, cookieOpts(10 * 60 * 1000));
   const params = new URLSearchParams({
