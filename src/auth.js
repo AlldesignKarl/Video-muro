@@ -11,6 +11,9 @@ const BUTTON_URL_LINE = "$global:URL = 'https://castelldefels-rp.vercel.app/?ful
 const DISCORD = 'https://discord.com/api/v10';
 const secure = settings.baseUrl.startsWith('https://');
 const redirectUri = `${settings.baseUrl}/auth/discord/callback`;
+const MAIN_HOST = (() => { try { return new URL(settings.baseUrl).host; } catch { return ''; } })();
+// Direcciones de la tablet (todas llevan a la misma tablet).
+const TABLET_HOSTS = ['madrid-life-rp.vercel.app', 'castelldefels-rp.vercel.app'];
 
 export function parseCookies(req) {
   const out = {};
@@ -165,9 +168,16 @@ export const authRouter = express.Router();
 
 authRouter.get('/auth/discord', (req, res) => {
   if (!settings.discordClientId || !settings.discordClientSecret) return res.redirect('/?error=config');
-  // Discord solo vuelve a la dirección principal: el inicio de sesión empieza siempre allí.
-  const main = (() => { try { return new URL(settings.baseUrl).host; } catch { return ''; } })();
-  if (main && req.get('host') && req.get('host').toLowerCase() !== main) return res.redirect(`${settings.baseUrl}/auth/discord`);
+  // Discord solo vuelve a la dirección principal: el inicio de sesión empieza siempre allí, y al
+  // acabar se vuelve a la dirección desde la que se entró (con la sesión ya iniciada también allí).
+  const host = String(req.get('host') || '').toLowerCase();
+  if (MAIN_HOST && host && host !== MAIN_HOST) {
+    const from = TABLET_HOSTS.includes(host) ? `?from=${encodeURIComponent(host)}` : '';
+    return res.redirect(`${settings.baseUrl}/auth/discord${from}`);
+  }
+  const from = String(req.query.from || '').toLowerCase();
+  if (TABLET_HOSTS.includes(from) && from !== MAIN_HOST) res.cookie('oauth_from', from, cookieOpts(10 * 60 * 1000));
+  else if (!req.query.again) res.clearCookie('oauth_from', { path: '/' });
   const state = randomHex(16);
   res.cookie('oauth_state', state, cookieOpts(10 * 60 * 1000));
   const params = new URLSearchParams({
@@ -176,7 +186,7 @@ authRouter.get('/auth/discord', (req, res) => {
     response_type: 'code',
     scope: 'identify',
     state,
-    prompt: 'consent', // Discord enseña con qué cuenta se entra (y deja cambiarla)
+    prompt: req.query.again ? 'consent' : 'none', // si ya se autorizó una vez, Discord no vuelve a preguntar
   });
   res.redirect(`https://discord.com/oauth2/authorize?${params}`);
 });
@@ -185,6 +195,11 @@ authRouter.get('/auth/discord/callback', asyncRoute(async (req, res) => {
   const { code, state, error } = req.query;
   const expected = parseCookies(req).oauth_state;
   res.clearCookie('oauth_state', { path: '/' });
+  // Si Discord no ha podido saltarse la pantalla de autorizar, se pide otra vez enseñándola.
+  if (error && error !== 'access_denied' && !parseCookies(req).oauth_again) {
+    res.cookie('oauth_again', '1', cookieOpts(60 * 1000));
+    return res.redirect('/auth/discord?again=1');
+  }
   if (error) return res.redirect('/?error=cancelled');
   if (!code || !state || state !== expected) return res.redirect('/?error=state');
 
@@ -218,6 +233,31 @@ authRouter.get('/auth/discord/callback', asyncRoute(async (req, res) => {
   createSession(res, user.id);
   claimPendingOwner(req, res, user);
   log(user, 'login', null, 'Inicio de sesión con Discord');
+  const from = String(parseCookies(req).oauth_from || '').toLowerCase();
+  res.clearCookie('oauth_from', { path: '/' });
+  if (TABLET_HOSTS.includes(from) && from !== MAIN_HOST) {
+    // Pase de un solo uso (2 minutos) para dejar la sesión iniciada en la otra dirección.
+    const pass = randomHex(32);
+    const now = Date.now();
+    db.prepare('INSERT INTO sessions (token_hash, user_id, created_at, expires_at) VALUES (?, ?, ?, ?)')
+      .run(sha256(pass), user.id, now, now + 2 * 60 * 1000);
+    return res.redirect(`https://${from}/auth/pase?t=${pass}`);
+  }
+  res.redirect('/');
+}));
+
+/** Llegada desde la dirección principal después de entrar con Discord. */
+authRouter.get('/auth/pase', asyncRoute(async (req, res) => {
+  const t = String(req.query.t || '');
+  if (!/^[0-9a-f]{64}$/.test(t)) return res.redirect('/?error=state');
+  const find = () => db.prepare('SELECT * FROM sessions WHERE token_hash = ?').get(sha256(t));
+  let s = find();
+  if (!s && res.locals.resync) { try { await res.locals.resync(); s = find(); } catch { /* se queda sin */ } }
+  if (!s || s.expires_at <= Date.now()) return res.redirect('/?error=state');
+  db.prepare('DELETE FROM sessions WHERE token_hash = ?').run(sha256(t));
+  const u = q.user(s.user_id);
+  if (!usable(u)) return res.redirect('/?error=banned');
+  createSession(res, u.id);
   res.redirect('/');
 }));
 

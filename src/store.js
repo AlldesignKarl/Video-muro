@@ -612,9 +612,12 @@ export async function persistence(req, res, next) {
   if (settings.frugal) {
     // Para loadUser: si no encuentra la sesión, puede que la haya creado otra instancia hace poco.
     res.locals.resync = async () => {
-      if (pending || Date.now() - lastResync < 30000) return;
+      if (Date.now() - lastResync < 10000) return;
       lastResync = Date.now();
-      await pull(true);
+      // Con cambios propios sin subir también se recarga: se traen los datos nuevos y se vuelven a
+      // poner encima los cambios de esta instancia (antes no se recargaba y pedía iniciar sesión otra vez).
+      if (pending) await rebase();
+      else await pull(true);
       before = totalChanges();
     };
   }
