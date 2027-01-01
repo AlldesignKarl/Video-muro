@@ -1,4 +1,4 @@
-<# : Madrid Life - boton de la PDA / Tablet encima de ER:LC
+<# : Valencia RP - boton de la PDA / Tablet encima de ER:LC
 @echo off
 rem Saca un boton pequeno encima de Roblox. Al pulsarlo se abre la PDA o la Tablet a pantalla completa.
 rem No necesita instalar nada: usa Windows PowerShell y tu navegador (Chrome, Edge o Brave).
@@ -7,7 +7,7 @@ exit /b
 #>
 
 # ---------------------------------------------------------------------------------------------
-#  Madrid Life · botón flotante para ER:LC (Windows) · versión 2
+#  Valencia RP · botón flotante para ER:LC (Windows) · versión 2
 #  - Sale solo encima de Roblox mientras juegas (y se esconde cuando no).
 #  - Clic: abre la PDA (civiles) o la Tablet (servicios) a pantalla completa. Otro clic: la cierra.
 #  - Se abre en TU navegador de siempre, con tu sesión: no hay que volver a entrar con Discord.
@@ -43,7 +43,7 @@ public static class CrpWin {
   [DllImport("user32.dll")] static extern bool EnumWindows(EnumProc cb, IntPtr l);
 
   // Ventana de la tablet abierta como app (Chrome/Edge/Brave con --app): su título es
-  // "PDA · Madrid Life" o "Tablet · Madrid Life", sin el " - Google Chrome" de las pestañas.
+  // "PDA · Valencia RP" o "Tablet · Valencia RP", sin el " - Google Chrome" de las pestañas.
   public static IntPtr FindTab() {
     IntPtr found = IntPtr.Zero;
     EnumWindows(delegate (IntPtr h, IntPtr l) {
@@ -52,7 +52,7 @@ public static class CrpWin {
       if (c.ToString() != "Chrome_WidgetWin_1") return true;
       StringBuilder t = new StringBuilder(256); GetWindowText(h, t, 256);
       string s = t.ToString();
-      if (s.IndexOf("Madrid Life", StringComparison.OrdinalIgnoreCase) >= 0 && s.IndexOf(" - ") < 0) { found = h; return false; }
+      if (s.IndexOf("Valencia RP", StringComparison.OrdinalIgnoreCase) >= 0 && s.IndexOf(" - ") < 0) { found = h; return false; }
       return true;
     }, IntPtr.Zero);
     return found;
@@ -74,7 +74,7 @@ public class CrpBubble : Form {
 
   public CrpBubble() {
     FormBorderStyle = FormBorderStyle.None; ShowInTaskbar = false; StartPosition = FormStartPosition.Manual;
-    TopMost = true; Text = "Madrid Life"; Cursor = Cursors.Hand;
+    TopMost = true; Text = "Valencia RP"; Cursor = Cursors.Hand;
   }
   protected override bool ShowWithoutActivation { get { return true; } }
   protected override CreateParams CreateParams {
@@ -226,7 +226,7 @@ function global:Paint-Bubble {
 
 $tip = New-Object Windows.Forms.ToolTip
 $tip.ShowAlways = $true
-$tip.SetToolTip($form, 'Madrid Life: abrir o cerrar la PDA / Tablet (clic derecho: opciones)')
+$tip.SetToolTip($form, 'Valencia RP: abrir o cerrar la PDA / Tablet (clic derecho: opciones)')
 
 function global:Save-Pos { Set-Content -Path $global:POSFILE -Value ("{0},{1}" -f $global:FORM.Left, $global:FORM.Top) }
 function global:Default-Pos {
@@ -298,7 +298,7 @@ $tsz = [int][Math]::Round(32 * $global:SCALE)
 $tbmp = [CrpBubble]::Render($tsz, 0, $false, $false)
 $tray = New-Object Windows.Forms.NotifyIcon
 $tray.Icon = [Drawing.Icon]::FromHandle($tbmp.GetHicon())
-$tray.Text = 'Madrid Life - botón de la PDA / Tablet'
+$tray.Text = 'Valencia RP - botón de la PDA / Tablet'
 $tray.ContextMenuStrip = $menu
 $tray.Add_MouseClick({ param($s, $e) if ($e.Button -eq [Windows.Forms.MouseButtons]::Left) { Toggle-Tab } })
 $tray.Visible = $true
@@ -338,7 +338,7 @@ $timer.Start()
 Update-State
 
 if ($first) {
-  $tray.ShowBalloonTip(9000, 'Madrid Life', 'Listo. El botón saldrá encima de Roblox cuando juegues a ER:LC. Clic: abre la PDA / Tablet. Clic derecho: opciones.', 'Info')
+  $tray.ShowBalloonTip(9000, 'Valencia RP', 'Listo. El botón saldrá encima de Roblox cuando juegues a ER:LC. Clic: abre la PDA / Tablet. Clic derecho: opciones.', 'Info')
 }
 
 [Windows.Forms.Application]::Run()

@@ -75,7 +75,7 @@ const ICONS = {
     <circle cx="30" cy="30" r="17.5" fill="#fff"/><circle cx="30" cy="30" r="13.5" fill="#dc2626"/><circle cx="30" cy="30" r="9.5" fill="#fff"/><circle cx="30" cy="30" r="5.2" fill="#dc2626"/>
     <path d="M30 6.5v7M30 46.5v7M6.5 30h7M46.5 30h7" stroke="#e5e7eb" stroke-width="2.2" stroke-linecap="round"/>`,
 
-  // Hospital: edificio con la H, en verde (el color del Hospital de Madrid).
+  // Hospital: edificio con la H, en verde (el color del Hospital de Valencia).
   hospital: bg('hosp', '#34d399', '#047857') + `
     <rect x="13" y="16" width="34" height="34" rx="3" fill="#fff"/><rect x="13" y="16" width="34" height="6" rx="3" fill="#d1fae5"/>
     <path d="M24 27v14M36 27v14M24 34h12" stroke="#059669" stroke-width="4" stroke-linecap="round"/>

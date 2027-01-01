@@ -46,7 +46,7 @@ export async function dashboardView(el, _p, ctx) {
       <div class="grid grid-2 mt">
         <div class="card">
           <div class="card-head"><h2>${icon('siren')} Avisos 112 recientes</h2><button class="btn btn-sm btn-ghost" data-go="policia/avisos">Ver todos ${icon('chevron', 'i-sm')}</button></div>
-          <div class="list">${alerts.length ? alerts.slice(0, 3).map((a) => alertCard(a, { actions: false })) : emptyState('check', 'Sin avisos activos', 'Todo tranquilo en Madrid.')}</div>
+          <div class="list">${alerts.length ? alerts.slice(0, 3).map((a) => alertCard(a, { actions: false })) : emptyState('check', 'Sin avisos activos', 'Todo tranquilo en Valencia.')}</div>
         </div>
         <div class="card">
           <div class="card-head"><h2>${icon('list')} Actividad reciente</h2><span class="card-sub">Hoy: ${s.finesToday.n} multas (${money(s.finesToday.total)}) · ${s.arrestsToday} arrestos</span></div>
@@ -453,7 +453,7 @@ function breathForm(p, lic, done, openArrest) {
       <div class="breathalyzer" id="bz">
         <div class="bz-tube"></div>
         <div class="bz-body">
-          <div class="bz-brand">ETILÓMETRO <b>ML-7110</b></div>
+          <div class="bz-brand">ETILÓMETRO <b>VRP-7110</b></div>
           <div class="bz-screen"><span class="bz-status" id="bz-status">LISTO</span><b id="bz-val">0,00</b><small>mg/l aire espirado</small></div>
           <div class="bz-bar"><i id="bz-fill"></i></div>
           <div class="bz-leds"><i class="g"></i><i class="a"></i><i class="r"></i></div>

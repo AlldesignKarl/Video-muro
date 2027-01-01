@@ -6,7 +6,7 @@ self.addEventListener('push', (e) => {
   let d = {};
   try { d = e.data ? e.data.json() : {}; } catch { d = { body: e.data ? e.data.text() : '' }; }
   const urgent = !!d.urgent;
-  e.waitUntil(self.registration.showNotification(d.title || 'Madrid Life', {
+  e.waitUntil(self.registration.showNotification(d.title || 'Valencia RP', {
     body: d.body || '',
     icon: '/img/icon-192.png',
     badge: '/img/favicon.png',

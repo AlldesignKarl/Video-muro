@@ -18,7 +18,7 @@ export const QUESTIONS = [
   ['Oyes la sirena y ves las luces de una ambulancia detrás de ti. ¿Qué haces?', ['Sigo igual, tengo preferencia', 'Freno de golpe donde esté', 'Me aparto a la derecha con cuidado y le dejo pasar', 'Acelero para que no me alcance'], 2],
   ['¿Qué significa una señal de STOP?', ['Ceder el paso solo si viene alguien', 'Detenerse por completo siempre y ceder el paso', 'Reducir la velocidad a 20 km/h', 'Prohibido girar'], 1],
   ['¿Cuál es la tasa máxima de alcohol en aire espirado para un conductor general?', ['0,15 mg/l', '0,25 mg/l', '0,50 mg/l', '0,80 mg/l'], 1],
-  ['¿Cuántos puntos tiene el carnet de un conductor con experiencia en Madrid Life?', ['8', '10', '12', '15'], 2],
+  ['¿Cuántos puntos tiene el carnet de un conductor con experiencia en Valencia RP?', ['8', '10', '12', '15'], 2],
   ['La policía te da el alto con las luces y la sirena. ¿Qué haces?', ['Paro en un sitio seguro, apago el motor y espero sus indicaciones', 'Sigo hasta casa y allí paro', 'Bajo del coche y voy hacia el agente', 'Acelero, no he hecho nada'], 0],
   ['En una rotonda, ¿quién tiene preferencia?', ['Quien quiere entrar', 'Quien ya está circulando dentro', 'El vehículo más grande', 'Quien va más rápido'], 1],
   ['¿Es obligatorio llevar el cinturón de seguridad en ciudad?', ['No, solo en carretera', 'Solo el conductor', 'Sí, todos los ocupantes', 'Solo de noche'], 2],

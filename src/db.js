@@ -507,7 +507,7 @@ CREATE TABLE IF NOT EXISTS store_usage (
   reads INTEGER NOT NULL DEFAULT 0
 );
 
--- Hospital de Madrid: tarjeta sanitaria (una por personaje), citas médicas e informes (historial).
+-- Hospital de Valencia: tarjeta sanitaria (una por personaje), citas médicas e informes (historial).
 CREATE TABLE IF NOT EXISTS health_cards (
   user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
   number TEXT NOT NULL UNIQUE,

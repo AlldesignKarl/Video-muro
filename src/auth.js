@@ -13,7 +13,7 @@ const secure = settings.baseUrl.startsWith('https://');
 const redirectUri = `${settings.baseUrl}/auth/discord/callback`;
 const MAIN_HOST = (() => { try { return new URL(settings.baseUrl).host; } catch { return ''; } })();
 // Direcciones de la tablet (todas llevan a la misma tablet).
-const TABLET_HOSTS = ['madrid-life-rp.vercel.app', 'castelldefels-rp.vercel.app'];
+const TABLET_HOSTS = ['valencia-rp.vercel.app', 'madrid-life-rp.vercel.app', 'castelldefels-rp.vercel.app'];
 
 export function parseCookies(req) {
   const out = {};

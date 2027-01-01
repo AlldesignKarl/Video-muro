@@ -31,7 +31,7 @@ const storage = tursoUrl && forced !== 'file' && forced !== 'dir' ? 'turso'
 const frugal = storage === 'blob' || env.CRP_FRUGAL === 'true';
 const vercelUrl = env.VERCEL_PROJECT_PRODUCTION_URL || env.VERCEL_URL;
 
-export const SERVER_NAME = 'Madrid Life';
+export const SERVER_NAME = 'Valencia RP';
 
 export const settings = {
   port: Number(env.PORT) || 3000,
@@ -92,7 +92,7 @@ export const rules = {
 export const DRIVING_EXAM_FROM = Number(process.env.DRIVING_EXAM_FROM) || Date.parse('2026-12-12T20:30:00Z');
 
 // zone: 'police' da acceso a la Zona Policial, 'emergency' a la Zona de Emergencias, 'tow' a la Zona Grúa
-// y 'hospital' al panel del Hospital de Madrid (citas, pacientes e informes).
+// y 'hospital' al panel del Hospital de Valencia (citas, pacientes e informes).
 // service: tipo de aviso 112 que recibe esa facción en la Zona de Emergencias.
 // El sueldo es por cada cobro (cada 24 h). Cuanto más alto el rango, más cobra.
 export const FACTIONS = {
@@ -125,7 +125,7 @@ export const FACTIONS = {
     ],
   },
   policia_local: {
-    name: 'Policía Local de Barcelona', short: 'GUB', zone: 'police', service: 'policia', color: '#0ea5e9', icon: 'shield', logo: 'gub',
+    name: 'Policía Local de Valencia', short: 'PLV', zone: 'police', service: 'policia', color: '#0ea5e9', icon: 'shield', logo: 'gub',
     ranks: [
       { name: 'Agente', salary: 1100 },
       { name: 'Oficial', salary: 1300 },
@@ -157,7 +157,7 @@ export const FACTIONS = {
     ],
   },
   hospital: {
-    name: 'Hospital de Madrid', short: 'HV', zone: 'hospital', color: '#10b981', icon: 'hospital',
+    name: 'Hospital de Valencia', short: 'HV', zone: 'hospital', color: '#10b981', icon: 'hospital',
     ranks: [
       { name: 'Celador/a', salary: 900 },
       { name: 'Técnico/a en Cuidados (TCAE)', salary: 1050 },
@@ -229,10 +229,10 @@ export const SECTIONS = {
     inv: sec('INV', 'Investigació', '#a855f7', 'search', 'Investigació criminal.'),
   },
   policia_local: {
-    upas: sec('UPAS', 'UPAS', '#0ea5e9', 'siren', 'Unitat de Policia Administrativa i de Seguretat: reforç i ordre.'),
-    transit: sec('TRÀNSIT', 'Trànsit', '#eab308', 'gauge', 'Trànsit, atestats i controls.'),
-    nocturna: sec('UNOC', 'Unitat Nocturna', '#6366f1', 'moon', 'Servei de nit i oci nocturn.'),
-    motos: sec('MOTO', 'Motoristes', '#22c55e', 'bike', 'Patrulles en moto.'),
+    upas: sec('GOE', 'Grupo Operativo Especial', '#0ea5e9', 'siren', 'Refuerzo, orden público y servicios especiales.'),
+    transit: sec('TRÁFICO', 'Tráfico', '#eab308', 'gauge', 'Tráfico, atestados y controles.'),
+    nocturna: sec('UNOC', 'Unidad Nocturna', '#6366f1', 'moon', 'Servicio de noche y ocio nocturno.'),
+    motos: sec('MOTO', 'Motoristas', '#22c55e', 'bike', 'Patrullas en moto.'),
   },
 };
 // Emblema oficial de cada sección (public/img/logos/sec/*.png, sacados de Wikimedia Commons).
@@ -390,13 +390,13 @@ export const PENAL_CODE = [
   { id: 'V6', group: 'Personas', title: 'Evasión de la custodia policial', fine: 4000, months: 15 },
 ];
 
-// Hospital de Madrid: especialidades para pedir cita, tipos de informe y grupos sanguíneos.
+// Hospital de Valencia: especialidades para pedir cita, tipos de informe y grupos sanguíneos.
 // Permisos del personal por rango (0 = Celador/a ... 6 = Director/a médico/a):
 //  - todos: ver citas y pacientes, confirmar o rechazar citas;
 //  - desde reportRank (Enfermero/a): escribir informes y dar por atendida una cita;
 //  - desde chiefRank (Jefe/a de servicio): borrar informes y anular tarjetas sanitarias.
 export const HOSPITAL = {
-  name: 'Hospital de Madrid',
+  name: 'Hospital de Valencia',
   reportRank: 2,
   chiefRank: 5,
   maxOpenAppointments: 3,

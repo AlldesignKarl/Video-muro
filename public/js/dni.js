@@ -104,7 +104,7 @@ export function dniCard(d, photo, { flip = true, size = '', id = '' } = {}) {
   d = d || {};
   const ph = (v, fallback) => (v ? v : raw(`<span class="dni-placeholder">${fallback}</span>`));
   const [l1, l2, l3] = mrz(d);
-  const micro = 'MADRID LIFE · '.repeat(20);
+  const micro = 'VALENCIA RP · '.repeat(20);
   return html`
   <div class="dni-wrap ${size}" ${flip ? raw('data-flip') : ''} ${id ? raw(`id="${id}"`) : ''}>
     <div class="dni-inner">
@@ -135,15 +135,15 @@ export function dniCard(d, photo, { flip = true, size = '', id = '' } = {}) {
         <div class="dni-sign">${signature(d)}</div>
         <div class="dni-ghost">${photo ? html`<img src="${photo}" alt="" referrerpolicy="no-referrer">` : ''}</div>
         <div class="dni-can"><label>CAN</label><b>${d.can || '000000'}</b></div>
-        <div class="dni-rp">MADRID LIFE · DOCUMENTO DE ROL</div>
+        <div class="dni-rp">VALENCIA RP · DOCUMENTO DE ROL</div>
         <div class="dni-shine"></div>
       </div>
       <div class="dni dni-back">
         ${guilloche(true)}
         <div class="dni-chip">${chip}</div>
         <div class="dni-bfields">
-          <div class="dni-f"><label>DOMICILIO / ADDRESS</label><div>${ph(d.address, 'C. MAYOR 1')}</div><div>MADRID</div><div>MADRID</div></div>
-          <div class="dni-f"><label>LUGAR DE NACIMIENTO / PLACE OF BIRTH</label><div>${ph(d.birthPlace, 'MADRID')}</div></div>
+          <div class="dni-f"><label>DOMICILIO / ADDRESS</label><div>${ph(d.address, 'C. MAYOR 1')}</div><div>VALENCIA</div><div>VALENCIA</div></div>
+          <div class="dni-f"><label>LUGAR DE NACIMIENTO / PLACE OF BIRTH</label><div>${ph(d.birthPlace, 'VALENCIA')}</div></div>
           <div class="dni-f"><label>EQUIPO</label><div>${d.equipo || '08000A1B1'}</div></div>
         </div>
         <div class="dni-mrz">${l1}\n${l2}\n${l3}</div>

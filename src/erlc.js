@@ -16,7 +16,7 @@ import crypto from 'node:crypto';
 import { db } from './db.js';
 import { SERVER_NAME } from './config.js';
 
-// En la tablet el servidor siempre se llama como la tablet (Madrid Life), aunque en ER:LC tenga otro
+// En la tablet el servidor siempre se llama como la tablet (Valencia RP), aunque en ER:LC tenga otro
 // nombre. Se mantiene lo que vaya detrás de « | » (por ejemplo «Serio»).
 function serverName(raw) {
   const extra = String(raw || '').split('|').slice(1).join('|').trim();

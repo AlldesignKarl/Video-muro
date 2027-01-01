@@ -1,7 +1,7 @@
 {
-  "name": "Tablet · Madrid Life",
-  "short_name": "Madrid Life",
-  "description": "Tablet del servidor de rol Madrid Life (ER:LC).",
+  "name": "Tablet · Valencia RP",
+  "short_name": "Valencia RP",
+  "description": "Tablet del servidor de rol Valencia RP (ER:LC).",
   "start_url": "/#/juego",
   "scope": "/",
   "display": "standalone",
@@ -9,6 +9,6 @@
   "theme_color": "#05070b",
   "icons": [
     { "src": "/img/icon-192.png", "sizes": "192x192", "type": "image/png" },
-    { "src": "/img/madrid-life-512.png", "sizes": "512x512", "type": "image/png" }
+    { "src": "/img/valencia-rp-512.png", "sizes": "512x512", "type": "image/png" }
   ]
 }

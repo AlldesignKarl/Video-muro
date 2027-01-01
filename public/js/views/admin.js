@@ -488,7 +488,7 @@ export async function logsView(el, _p, ctx) {
 export async function discordView(el, _p, ctx) {
   el.innerHTML = loading();
   let st = await api('/admin/discord');
-  // Bot de Discord de Madrid Life: su clave se gestiona en la pantalla «Bot de Discord».
+  // Bot de Discord de Valencia RP: su clave se gestiona en la pantalla «Bot de Discord».
   let bot = await api('/admin/discord/bot').catch(() => null);
   const editing = { dni: false, pj: false, armas: false };
   const naming = { dni: false, pj: false, armas: false };

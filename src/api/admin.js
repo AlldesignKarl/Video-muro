@@ -320,9 +320,9 @@ const kindOf = (req) => { const k = String(req.body?.kind || req.query.kind || '
 const SAVE = { dni: saveDniWebhook, pj: savePjWebhook, armas: saveWeaponsWebhook };
 const TITLE = { dni: 'Avisos de DNI', pj: 'Avisos de PJ', armas: 'Licencias de armas' };
 const HELLO = {
-  dni: '✅ Tablet de **Madrid Life** conectada: aquí saldrán los DNI nuevos.',
-  pj: '✅ Tablet de **Madrid Life** conectada: aquí saldrán los personajes (PJ) que dé la moderación.',
-  armas: '✅ Tablet de **Madrid Life** conectada: aquí saldrán las solicitudes de licencia de armas, con botones para aceptarlas o rechazarlas.',
+  dni: '✅ Tablet de **Valencia RP** conectada: aquí saldrán los DNI nuevos.',
+  pj: '✅ Tablet de **Valencia RP** conectada: aquí saldrán los personajes (PJ) que dé la moderación.',
+  armas: '✅ Tablet de **Valencia RP** conectada: aquí saldrán las solicitudes de licencia de armas, con botones para aceptarlas o rechazarlas.',
 };
 const cleanName = (v) => String(v || '').trim().replace(/\s+/g, ' ').slice(0, 60);
 
@@ -361,7 +361,7 @@ admin.delete('/discord', (req, res) => {
   res.json(discordState());
 });
 
-/* Bot de Discord de Madrid Life: los DNI hechos con el bot llegan a la tablet (solo el creador). */
+/* Bot de Discord de Valencia RP: los DNI hechos con el bot llegan a la tablet (solo el creador). */
 const botBase = (req) => `${req.protocol}://${req.get('host')}`;
 admin.get('/discord/bot', (req, res) => { onlyMainOwner(req); res.json({ ...botLinkState(), url: botBase(req) }); });
 admin.post('/discord/bot', (req, res) => {

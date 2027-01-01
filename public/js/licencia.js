@@ -26,7 +26,7 @@ export function licenseCard(d, photo, lic, { flip = true, size = '', id = '' } =
   const issued = d.issuedAt || Date.now();
   const expires = new Date(issued); expires.setFullYear(expires.getFullYear() + 10);
   const tone = lic.suspended ? 'void' : lic.points <= 4 ? 'low' : 'ok';
-  const micro = 'PERMISO DE CONDUCCIÓN · MADRID LIFE · '.repeat(14);
+  const micro = 'PERMISO DE CONDUCCIÓN · VALENCIA RP · '.repeat(14);
   const valid = (c) => c[2] && !lic.suspended;
   return html`
   <div class="dni-wrap lic-wrap ${size} ${lic.suspended ? 'is-void' : ''}" ${flip ? raw('data-flip') : ''} ${id ? raw(`id="${id}"`) : ''}>
@@ -36,13 +36,13 @@ export function licenseCard(d, photo, lic, { flip = true, size = '', id = '' } =
         <div class="dni-micro">${micro}</div>
         <div class="lic-head">
           <div class="eu-flag">${euFlag()}<span>E</span></div>
-          <div class="lic-title"><b>PERMISO DE CONDUCCIÓN</b><span>REINO DE ESPAÑA</span><small>DRIVING LICENCE · MADRID LIFE</small></div>
+          <div class="lic-title"><b>PERMISO DE CONDUCCIÓN</b><span>REINO DE ESPAÑA</span><small>DRIVING LICENCE · VALENCIA RP</small></div>
         </div>
         <div class="dni-photo lic-photo">${photo ? html`<img src="${photo}" alt="" referrerpolicy="no-referrer">` : html`<div class="dni-photo-empty">FOTO</div>`}</div>
         <div class="lic-fields">
           <div class="lic-f"><i>1.</i><span>${[d.lastName1, d.lastName2].filter(Boolean).join(' ') || '—'}</span></div>
           <div class="lic-f"><i>2.</i><span>${d.firstName || '—'}</span></div>
-          <div class="lic-f"><i>3.</i><span>${dmy(d.birthDate) || '—'} · ${d.birthPlace || 'MADRID'}</span></div>
+          <div class="lic-f"><i>3.</i><span>${dmy(d.birthDate) || '—'} · ${d.birthPlace || 'VALENCIA'}</span></div>
           <div class="lic-row">
             <div class="lic-f"><i>4a.</i><span>${dmy(issued)}</span></div>
             <div class="lic-f"><i>4c.</i><span>DGT</span></div>

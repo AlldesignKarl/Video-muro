@@ -1,4 +1,4 @@
-// Hospital de Madrid: tarjeta sanitaria, citas médicas e historial (informes).
+// Hospital de Valencia: tarjeta sanitaria, citas médicas e historial (informes).
 // Los ciudadanos se sacan la tarjeta y piden cita; el personal del hospital las confirma,
 // atiende a los pacientes y escribe los informes.
 import express from 'express';
@@ -13,7 +13,7 @@ export const hospital = express.Router();
 
 const SPECIALTIES = Object.fromEntries(HOSPITAL.specialties.map((s) => [s.id, s]));
 const OPEN = ['pendiente', 'confirmada'];
-const requireHospital = needPerm((p) => p.hospital, 'Acceso restringido al personal del Hospital de Madrid.');
+const requireHospital = needPerm((p) => p.hospital, 'Acceso restringido al personal del Hospital de Valencia.');
 const rankOfStaff = (u) => jobOf(u).rank;
 const rankName = (i) => FACTIONS.hospital?.ranks[i]?.name || 'de más rango';
 function requireRank(req, min, what) {
@@ -373,7 +373,7 @@ staff.post('/patients/:id/reports', (req, res) => {
   if (!u || !u.registered) throw new HttpError(404, 'Paciente no encontrado.');
   const f = readReport(req.body || {});
   const id = addReport(req, u.id, f);
-  sendTo(u.id, 'hospital:you', { message: `El Hospital de Madrid ha añadido un informe (${HOSPITAL.reportKinds[f.kind]}) a tu historial.`, kind: 'info' });
+  sendTo(u.id, 'hospital:you', { message: `El Hospital de Valencia ha añadido un informe (${HOSPITAL.reportKinds[f.kind]}) a tu historial.`, kind: 'info' });
   res.locals.saveNow = true;
   res.json({ report: serializeReport(db.prepare('SELECT * FROM medical_reports WHERE id = ?').get(id)) });
 });

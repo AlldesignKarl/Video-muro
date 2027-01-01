@@ -217,7 +217,7 @@ export async function towView(el, _p, ctx) {
   const draw = () => {
     const calls = mine.filter((a) => a.service === 'grua');
     el.innerHTML = html`
-      <div class="page-head"><div><h1>Llamar a la grúa</h1><p>Taller y Grúa de Madrid · Te avisamos cuando la grúa vaya de camino</p></div></div>
+      <div class="page-head"><div><h1>Llamar a la grúa</h1><p>Taller y Grúa de Valencia · Te avisamos cuando la grúa vaya de camino</p></div></div>
       <div class="grid grid-2">
         <div class="card" style="--c:#a855f7">
           <form class="form" id="tow-form" autocomplete="off">

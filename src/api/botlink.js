@@ -1,4 +1,4 @@
-// Conexión con el bot de Discord de Madrid Life: cuando alguien se hace el DNI con el bot
+// Conexión con el bot de Discord de Valencia RP: cuando alguien se hace el DNI con el bot
 // (/dni crear), el bot lo manda aquí y la persona ya lo tiene en la tablet al entrar con Discord.
 //
 // Solo el bot puede usar esta entrada: firma cada petición con la clave que el creador de la tablet
@@ -12,7 +12,7 @@ import { generateDni, generateSoporte, generateCan, generateEquipo, generateIban
 import { addEvent } from './bot.js';
 
 // En el «Canal del bot» del creador sale como este nombre.
-const OFFICIAL = { name: 'Bot de Madrid Life' };
+const OFFICIAL = { name: 'Bot de Valencia RP' };
 const HASH_KEY = 'botlink_key_hash';
 const HINT_KEY = 'botlink_key_hint';
 const LAST_KEY = 'botlink_last';
@@ -97,9 +97,9 @@ botlink.use((req, res, next) => {
 /** Para el botón «Probar conexión» del panel del bot. */
 botlink.get('/ping', (_req, res) => {
   const users = db.prepare('SELECT COUNT(*) AS n FROM users WHERE registered = 1').get().n;
-  addEvent({ key: OFFICIAL, kind: 'test', status: 'ok', title: 'Prueba de conexión', detail: 'El bot de Madrid Life ha probado la conexión.' });
+  addEvent({ key: OFFICIAL, kind: 'test', status: 'ok', title: 'Prueba de conexión', detail: 'El bot de Valencia RP ha probado la conexión.' });
   res.locals.saveNow = true;
-  res.json({ ok: true, name: 'Tablet · Madrid Life', citizens: users });
+  res.json({ ok: true, name: 'Tablet · Valencia RP', citizens: users });
 });
 
 /* ---------- DNI ---------- */
@@ -133,7 +133,7 @@ function readItem(it) {
       lastName2: surnames.slice(1).join(' ').slice(0, 24),
       sex,
       birth,
-      birthPlace: cleanText(d.lugarNacimiento, 30) || 'Madrid',
+      birthPlace: cleanText(d.lugarNacimiento, 30) || 'Valencia',
       address: cleanText(d.domicilio, 40) || 'C. Mayor 1',
       number: DNI_RE.test(String(d.numero || '')) ? String(d.numero) : null,
       soporte: /^[A-Z0-9]{6,12}$/.test(String(d.soporte || '')) ? String(d.soporte) : null,
@@ -169,7 +169,7 @@ function applyDni({ id, user, f }) {
       .run(f.firstName, f.lastName1, f.lastName2, f.sex, f.birth, f.birthPlace, f.address,
         numberFree(f.number) ? f.number : generateDni(), f.soporte || generateSoporte(), f.can || generateCan(), generateEquipo(),
         issued, expires, generateIban(), firstTime ? rules.startingMoney : 0, id);
-    if (firstTime) addTransaction(id, rules.startingMoney, 'ingreso', 'Ayuda de bienvenida a Madrid');
+    if (firstTime) addTransaction(id, rules.startingMoney, 'ingreso', 'Ayuda de bienvenida a Valencia');
     const fresh = q.user(id);
     log(null, 'dni_expedido', fresh, `${fresh.dni} · desde el bot de Discord`);
     return { status: 'creado', dni: fresh.dni };

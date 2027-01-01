@@ -22,7 +22,7 @@ export async function openFloating() {
   if ('documentPictureInPicture' in window) {
     try {
       const pip = await window.documentPictureInPicture.requestWindow({ width: W, height: H });
-      pip.document.title = `${deviceName()} · Madrid Life`;
+      pip.document.title = `${deviceName()} · Valencia RP`;
       const st = pip.document.createElement('style');
       st.textContent = 'html,body{margin:0;height:100%;background:#05070b}iframe{border:0;width:100%;height:100%;display:block}';
       pip.document.head.append(st);
@@ -183,7 +183,7 @@ export async function gameView(el, _p, ctx) {
       ${embedded ? '' : html`<div class="card gm-dlcard">
         <div class="card-head"><h2>${icon('gamepad')} El botón dentro de ER:LC, para todos</h2></div>
         <ol class="cx-steps">
-          <li><span class="cx-n">1</span><div><b>Descarga el botón</b><span>Pulsa <b>Descargar el botón para ER:LC</b>. Es un archivo pequeño de Madrid Life, hecho para tu cuenta: la ${deviceName()} se abre ya con tu sesión, sin volver a entrar con Discord. No hay que instalar nada. <b>Es solo tuyo: no lo pases a nadie</b> (cada uno lo descarga desde su ${deviceName()}).</span></div></li>
+          <li><span class="cx-n">1</span><div><b>Descarga el botón</b><span>Pulsa <b>Descargar el botón para ER:LC</b>. Es un archivo pequeño de Valencia RP, hecho para tu cuenta: la ${deviceName()} se abre ya con tu sesión, sin volver a entrar con Discord. No hay que instalar nada. <b>Es solo tuyo: no lo pases a nadie</b> (cada uno lo descarga desde su ${deviceName()}).</span></div></li>
           <li><span class="cx-n">2</span><div><b>Ábrelo con doble clic</b><span>Si Windows avisa («Windows protegió su PC»), pulsa <b>Más información</b> → <b>Ejecutar de todas formas</b>. Solo hace falta una vez: después arranca solo con Windows.</span></div></li>
           <li><span class="cx-n">3</span><div><b>Entra en ER:LC</b><span>Sale un botón redondo encima del juego. Clic: se abre tu ${deviceName()} a pantalla completa. Otro clic: se cierra y vuelves a jugar. Arrástralo donde quieras; clic derecho para opciones.</span></div></li>
         </ol>
@@ -220,7 +220,7 @@ export async function gameView(el, _p, ctx) {
   });
   el.querySelector('#gm-announce')?.addEventListener('click', async (e) => {
     const btn = e.currentTarget; btn.disabled = true;
-    try { afterCommand(await post('/erlc/command', { command: ':m PDA y Tablet de Madrid Life: descarga el boton en la web del servidor (Modo juego) y te sale encima del juego.' }), 'El aviso para todos', 'Aviso enviado a todos en ER:LC.'); }
+    try { afterCommand(await post('/erlc/command', { command: ':m PDA y Tablet de Valencia RP: descarga el boton en la web del servidor (Modo juego) y te sale encima del juego.' }), 'El aviso para todos', 'Aviso enviado a todos en ER:LC.'); }
     catch (err) { toast(err.message, 'error'); } finally { btn.disabled = false; }
   });
   el.querySelector('#gm-install')?.addEventListener('click', async () => {

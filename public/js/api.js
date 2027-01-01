@@ -47,7 +47,7 @@ function showLock({ title, message }) {
   document.title = title || 'Tablet bloqueada';
   document.body.innerHTML = `<div class="lockdown" id="crp-lock" role="alertdialog" aria-modal="true" aria-labelledby="crp-lock-t">
     <div class="lockdown-card">
-      <img class="lockdown-logo" src="/img/madrid-life.webp" alt="Madrid Life">
+      <img class="lockdown-logo" src="/img/valencia-rp.webp" alt="Valencia RP">
       <div class="lockdown-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg></div>
       <h1 id="crp-lock-t">${esc(title)}</h1>
       <p>${esc(message)}</p>
